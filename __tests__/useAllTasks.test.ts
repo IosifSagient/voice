@@ -2,6 +2,8 @@ import * as React from 'react';
 import { act, create } from 'react-test-renderer';
 import { useAllTasks } from '../src/hooks/useAllTasks';
 import { completeTask, reopenTask } from '../src/hooks/taskCompletion';
+import { removeReminder } from '../src/services/calendar';
+import { cancelReminder } from '../src/services/notifications';
 import { notesRepository } from '../src/services/notesRepository';
 import type { TaskWithContext } from '../src/types/tasks';
 
@@ -9,8 +11,12 @@ jest.mock('../src/services/notesRepository', () => ({
   notesRepository: {
     getAllOpenTasks: jest.fn(),
     getAllDoneTasks: jest.fn(),
+    deleteActionItem: jest.fn(),
   },
 }));
+
+jest.mock('../src/services/calendar', () => ({ removeReminder: jest.fn() }));
+jest.mock('../src/services/notifications', () => ({ cancelReminder: jest.fn() }));
 
 jest.mock('../src/hooks/taskCompletion', () => ({
   completeTask: jest.fn(),
@@ -34,6 +40,9 @@ const mockGetOpen = notesRepository.getAllOpenTasks as jest.Mock;
 const mockGetDone = notesRepository.getAllDoneTasks as jest.Mock;
 const mockCompleteTask = completeTask as jest.Mock;
 const mockReopenTask = reopenTask as jest.Mock;
+const mockDelete = notesRepository.deleteActionItem as jest.Mock;
+const mockRemoveReminder = removeReminder as jest.Mock;
+const mockCancelReminder = cancelReminder as jest.Mock;
 
 function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
   return {
@@ -338,5 +347,115 @@ describe('useAllTasks — reopen', () => {
     expect(result).toBe(false);
     expect(mockGetOpen).toHaveBeenCalledTimes(1);
     expect(getResult().error).toBeNull();
+  });
+});
+
+describe('useAllTasks — remove', () => {
+  it('deletes the row from whichever list holds it, and cleans up its reminders', async () => {
+    const open = mkTask({ id: 'open' });
+    const done = mkTask({ id: 'done', status: 'done' });
+    mockGetOpen.mockResolvedValue([open]);
+    mockGetDone.mockResolvedValue([done]);
+    mockDelete.mockResolvedValue({ calendarEventId: 'event-1', notificationId: 'notif-1' });
+    const { getResult } = await renderUseAllTasks();
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().remove(open);
+    });
+
+    expect(ok).toBe(true);
+    expect(mockDelete).toHaveBeenCalledWith('open');
+    expect(mockRemoveReminder).toHaveBeenCalledWith('event-1');
+    expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
+    expect(ids(getResult().openTasks)).toEqual([]);
+    expect(ids(getResult().doneTasks)).toEqual(['done']);
+
+    mockDelete.mockResolvedValue(null);
+    await act(async () => {
+      await getResult().remove(done);
+    });
+    expect(ids(getResult().doneTasks)).toEqual([]);
+  });
+
+  it('skips reminder cleanup when there is nothing to clean up', async () => {
+    mockGetOpen.mockResolvedValue([mkTask()]);
+    mockDelete.mockResolvedValue({ calendarEventId: null, notificationId: null });
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().remove(mkTask());
+    });
+
+    expect(mockRemoveReminder).not.toHaveBeenCalled();
+    expect(mockCancelReminder).not.toHaveBeenCalled();
+  });
+
+  it('returns false, logs, and leaves the lists unchanged when the delete fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('boom');
+    mockGetOpen.mockResolvedValue([mkTask()]);
+    mockDelete.mockRejectedValue(failure);
+    const { getResult } = await renderUseAllTasks();
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().remove(mkTask());
+    });
+
+    expect(ok).toBe(false);
+    expect(errorSpy).toHaveBeenCalledWith('[useAllTasks:remove] delete failed', failure);
+    expect(ids(getResult().openTasks)).toEqual(['t1']);
+    errorSpy.mockRestore();
+  });
+
+  it('returns true and removes the row when reminder cleanup fails after the delete', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetOpen.mockResolvedValue([mkTask()]);
+    mockDelete.mockResolvedValue({ calendarEventId: 'event-1', notificationId: 'notif-1' });
+    mockRemoveReminder.mockRejectedValue(new Error('calendar'));
+    mockCancelReminder.mockRejectedValue(new Error('notification'));
+    const { getResult } = await renderUseAllTasks();
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().remove(mkTask());
+    });
+
+    expect(ok).toBe(true);
+    expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
+    expect(ids(getResult().openTasks)).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[useAllTasks:remove] failed to remove calendar reminder',
+      expect.any(Error),
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[useAllTasks:remove] failed to cancel reminder',
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("doesn't let a load already in flight put the row back", async () => {
+    mockGetOpen.mockResolvedValue([mkTask()]);
+    mockDelete.mockResolvedValue(null);
+    const { getResult } = await renderUseAllTasks();
+
+    const inFlight = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValue(inFlight.promise);
+    let refreshing!: Promise<void>;
+    act(() => {
+      refreshing = getResult().refresh();
+    });
+
+    await act(async () => {
+      await getResult().remove(mkTask());
+    });
+    await act(async () => {
+      inFlight.resolve([mkTask()]);
+      await refreshing;
+    });
+
+    expect(ids(getResult().openTasks)).toEqual([]);
   });
 });

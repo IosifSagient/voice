@@ -18,8 +18,6 @@ import type { RootStackParamList, MainTabParamList } from "../../App";
 import { notesRepository } from "../services/notesRepository";
 import { useDeleteNote } from "../hooks/useDeleteNote";
 import { useNoteActions } from "../hooks/useNoteActions";
-import { useTodayTasks } from "../hooks/useTodayTasks";
-import { TodaySection } from "../components/TodaySection";
 import { NoteListRow } from "../components/NoteListRow";
 import { NoteListSectionHeader } from "../components/NoteListSectionHeader";
 import { AnimatedSearchInput } from "../components/AnimatedSearchInput";
@@ -110,16 +108,6 @@ export function NotesListScreen({ navigation }: Props) {
     entryTokenRef.current += 1;
   };
 
-  const {
-    overdue,
-    today,
-    upcoming,
-    loading: todayLoading,
-    error: todayError,
-    refresh: refreshTodayTasks,
-    complete: completeTodayTask,
-    reopen: reopenTodayTask,
-  } = useTodayTasks();
   const { deleteNote } = useDeleteNote();
 
   // The row a long-press's action sheet is currently acting on. useNoteActions
@@ -182,7 +170,6 @@ export function NotesListScreen({ navigation }: Props) {
                 await deleteNote(note.id, {
                   onDeleted: () => {
                     search(query);
-                    refreshTodayTasks();
                   },
                 });
               },
@@ -270,7 +257,6 @@ export function NotesListScreen({ navigation }: Props) {
       // per LOCKED DECISION 4 (chips must not shift while the user searches).
       if (!isSearching) setAllNotesSnapshot(results);
       setError(null);
-      refreshTodayTasks();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -325,20 +311,6 @@ export function NotesListScreen({ navigation }: Props) {
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.accent}
-          />
-        }
-        ListHeaderComponent={
-          <TodaySection
-            overdue={overdue}
-            today={today}
-            upcoming={upcoming}
-            loading={todayLoading}
-            error={todayError}
-            onPressTask={(noteId) =>
-              navigation.navigate("NoteDetail", { id: noteId })
-            }
-            onComplete={completeTodayTask}
-            onUndo={reopenTodayTask}
           />
         }
         ListEmptyComponent={

@@ -24,20 +24,6 @@ jest.mock('../src/services/notifications', () => ({
   cancelReminder: jest.fn(),
 }));
 
-const mockRefreshTodayTasks = jest.fn();
-jest.mock('../src/hooks/useTodayTasks', () => ({
-  useTodayTasks: () => ({
-    overdue: [],
-    today: [],
-    upcoming: [],
-    loading: false,
-    error: null,
-    refresh: mockRefreshTodayTasks,
-    complete: jest.fn(),
-    reopen: jest.fn(),
-  }),
-}));
-
 // useFocusEffect only fires on navigation focus events, which don't exist
 // outside a NavigationContainer. Reduce it to a plain mount-time effect so
 // NotesListScreen's initial fetch runs the same way it would on first focus.
@@ -151,16 +137,6 @@ function renderedText(renderer: ReactTestRenderer): string {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDelete.mockResolvedValue([]);
-});
-
-describe('NotesListScreen — task refresh', () => {
-  it('leaves focus refresh to useTodayTasks', async () => {
-    mockRefreshTodayTasks.mockClear();
-    mockListAll.mockResolvedValue([]);
-    await renderScreen();
-    expect(mockListAll).toHaveBeenCalled();
-    expect(mockRefreshTodayTasks).not.toHaveBeenCalled();
-  });
 });
 
 describe('NotesListScreen — initial listAll() failure', () => {
@@ -433,9 +409,6 @@ describe('NotesListScreen — long-press delete cleans up child reminders', () =
     expect(mockCancelReminder).toHaveBeenCalledTimes(2);
     expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
     expect(mockCancelReminder).toHaveBeenCalledWith('notif-2');
-    // Today section must refresh alongside the list so a deleted note's
-    // today/overdue/upcoming action item doesn't linger until next focus.
-    expect(mockRefreshTodayTasks).toHaveBeenCalled();
   });
 
   it('calls neither cleanup function when the note had no action items', async () => {

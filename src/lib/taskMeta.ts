@@ -11,17 +11,24 @@ function dateLabel(dueDate: string, now: Date): string {
   return formatShortDueDate(dueDate, now);
 }
 
-// DESIGN_SPEC.md section 5 meta line: date · person · time. Missing parts are
-// left out with their separator, and nothing is backfilled from the summary.
-// "Timed" matches getAllOpenTasks: all_day = 0 AND a due_time.
-export function formatTaskMeta(task: TaskWithContext, now: Date): string {
+// DESIGN_SPEC.md section 5 meta line, split so a row can colour the date on its
+// own. `rest` is person · time, and any missing part is left out with its
+// separator. Nothing is backfilled from the summary. "Timed" matches
+// getAllOpenTasks: all_day = 0 AND a due_time.
+export function formatTaskMetaParts(
+  task: TaskWithContext,
+  now: Date,
+): { date: string | null; rest: string } {
   const time =
     !task.allDay && task.dueTime ? task.dueTime.replace(/^(\d):/, "0$1:") : null;
-  return [
-    task.dueDate ? dateLabel(task.dueDate, now) : null,
-    task.notePeople[0],
-    time,
-  ]
-    .filter(Boolean)
-    .join(SEPARATOR);
+  return {
+    date: task.dueDate ? dateLabel(task.dueDate, now) : null,
+    rest: [task.notePeople[0], time].filter(Boolean).join(SEPARATOR),
+  };
+}
+
+// date · person · time.
+export function formatTaskMeta(task: TaskWithContext, now: Date): string {
+  const { date, rest } = formatTaskMetaParts(task, now);
+  return [date, rest].filter(Boolean).join(SEPARATOR);
 }

@@ -10,7 +10,6 @@ import {
   createBottomTabNavigator,
   type BottomTabBarProps,
 } from "@react-navigation/bottom-tabs";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -39,18 +38,17 @@ import { NotesListScreen } from "./src/screens/NotesListScreen";
 import { RecordScreen } from "./src/screens/RecordScreen";
 import { NoteDetailScreen } from "./src/screens/NoteDetailScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
-import { TasksScreen } from "./src/screens/TasksScreen";
+import { HomeScreen } from "./src/screens/HomeScreen";
 import { AuthScreen } from "./src/screens/AuthScreen";
 import { LockScreen } from "./src/screens/LockScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ShareReceiveScreen } from "./src/screens/ShareReceiveScreen";
-import { AvatarButton } from "./src/components/AvatarButton";
 import { CaptureButton } from "./src/components/CaptureButton";
 import {
   FloatingTabBar,
   type FloatingTab,
 } from "./src/components/FloatingTabBar";
-import { colors, floatingBar, spacing, type } from "./src/config/theme";
+import { colors, floatingBar, type } from "./src/config/theme";
 import { initDb } from "./src/db";
 import { useAuth } from "./src/hooks/useAuth";
 import { useAppLock } from "./src/hooks/useAppLock";
@@ -62,7 +60,6 @@ import {
   LINKING_PREFIXES,
   getLinkingActionFromState,
 } from "./src/lib/linking";
-import { avatarInitial } from "./src/lib/avatarInitial";
 import { floatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
 import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
@@ -209,23 +206,10 @@ function MainTabs({ email }: { email?: string }) {
     >
       <Tab.Screen
         name="Tasks"
-        component={TasksScreen}
-        options={({ navigation }) => ({
-          title: "Εργασίες",
-          headerRight: () => (
-            <View style={styles.avatarSlot}>
-              <AvatarButton
-                initial={avatarInitial(email)}
-                onPress={() =>
-                  navigation
-                    .getParent<NativeStackNavigationProp<RootStackParamList>>()
-                    ?.navigate("Settings")
-                }
-              />
-            </View>
-          ),
-        })}
-      />
+        options={{ title: "Εργασίες", headerShown: false }}
+      >
+        {(props) => <HomeScreen {...props} email={email} />}
+      </Tab.Screen>
       <Tab.Screen
         name="NotesList"
         component={NotesListScreen}
@@ -385,9 +369,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  avatarSlot: {
-    marginRight: spacing.base,
   },
   recordHeaderBackground: {
     ...StyleSheet.absoluteFillObject,

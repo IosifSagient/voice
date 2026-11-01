@@ -86,7 +86,15 @@ jest.mock("../src/screens/NotesListScreen", () => mockScreen("NotesListScreen"))
 jest.mock("../src/screens/RecordScreen", () => mockScreen("RecordScreen"));
 jest.mock("../src/screens/NoteDetailScreen", () => mockScreen("NoteDetailScreen"));
 jest.mock("../src/screens/ChatScreen", () => mockScreen("ChatScreen"));
-jest.mock("../src/screens/TasksScreen", () => mockScreen("TasksScreen"));
+// Shows its email prop, so App's wiring is visible from here.
+jest.mock("../src/screens/HomeScreen", () => {
+  const { Text } = require("react-native");
+  const React = require("react");
+  return {
+    HomeScreen: ({ email }: { email?: string }) =>
+      React.createElement(Text, null, `screen:HomeScreen email:${email}`),
+  };
+});
 jest.mock("../src/screens/AuthScreen", () => mockScreen("AuthScreen"));
 jest.mock("../src/screens/SettingsScreen", () => mockScreen("SettingsScreen"));
 jest.mock("../src/screens/ShareReceiveScreen", () => mockScreen("ShareReceiveScreen"));
@@ -132,21 +140,6 @@ function setup(initialUrl: string | null = null) {
     showing: (text: string) =>
       renderer.root.findAll(
         (node) => typeof node.type === "string" && node.children.includes(text),
-      ).length > 0,
-    pressSettingsAvatar: async () => {
-      const avatar = renderer.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel === "Ρυθμίσεις" &&
-          typeof node.props.onPress === "function",
-      )[0];
-      await act(async () => {
-        avatar.props.onPress();
-      });
-      await settle();
-    },
-    avatarInitialShown: (initial: string) =>
-      renderer.root.findAll(
-        (node) => typeof node.type === "string" && node.children.includes(initial),
       ).length > 0,
     pressUnlock: async () => {
       const button = renderer.root.find(
@@ -224,7 +217,7 @@ describe("App gate — before the lock decision", () => {
     expect(app.inbound.getInitialLinkUrl).not.toHaveBeenCalled();
     expect(app.inbound.subscribeToLinks).not.toHaveBeenCalled();
     expect(app.navigationRef.isReady()).toBe(false);
-    expect(app.showing("screen:TasksScreen")).toBe(false);
+    expect(app.showing("screen:HomeScreen email:undefined")).toBe(false);
     expect(app.showing("screen:AuthScreen")).toBe(false);
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
@@ -238,7 +231,7 @@ describe("App gate — before the lock decision", () => {
 
     expect(app.inbound.getInitialLinkUrl).not.toHaveBeenCalled();
     expect(app.navigationRef.isReady()).toBe(false);
-    expect(app.showing("screen:TasksScreen")).toBe(false);
+    expect(app.showing("screen:HomeScreen email:undefined")).toBe(false);
   });
 });
 
@@ -336,11 +329,11 @@ describe("App gate — not locked", () => {
     const tabs = app.navigationRef.getRootState().routes[0].state;
     expect(tabs.routes.map((r: { name: string }) => r.name)).toEqual(["Tasks", "NotesList", "Chat"]);
     expect(tabs.index).toBe(0);
-    expect(app.showing("screen:TasksScreen")).toBe(true);
+    expect(app.showing("screen:HomeScreen email:undefined")).toBe(true);
     expect(app.showing("screen:NotesListScreen")).toBe(false);
   });
 
-  it("the Tasks avatar shows the email initial and opens Settings", async () => {
+  it("passes the session's email to HomeScreen", async () => {
     mockGetItem.mockResolvedValue("false");
     mockGetSession.mockResolvedValue({
       data: { session: { user: { id: "u1", email: "iosif@example.com" } } },
@@ -349,10 +342,8 @@ describe("App gate — not locked", () => {
     await launchReadSettled();
 
     await app.mount();
-    expect(app.avatarInitialShown("I")).toBe(true);
 
-    await app.pressSettingsAvatar();
-    expect(app.routes()).toEqual(["Main", "Settings"]);
+    expect(app.showing("screen:HomeScreen email:iosif@example.com")).toBe(true);
   });
 
   it("signed out: AuthScreen, no prompt, no container", async () => {

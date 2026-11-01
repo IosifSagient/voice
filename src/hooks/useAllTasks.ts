@@ -1,7 +1,10 @@
 import { useState, useCallback, useRef } from 'react';
+import { removeReminder } from '../services/calendar';
+import { cancelReminder } from '../services/notifications';
 import { notesRepository } from '../services/notesRepository';
 import { completeTask, reopenTask } from './taskCompletion';
 import { useRefreshOnActive } from './useRefreshOnActive';
+import type { ReminderIds } from '../types/note';
 import type { TaskWithContext } from '../types/tasks';
 
 type State = {
@@ -23,7 +26,7 @@ function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWi
   return [...doneTasks.slice(0, index), task, ...doneTasks.slice(index)];
 }
 
-// Home's data hook: both uncapped task lists, plus complete and reopen.
+// Home's data hook: both uncapped task lists, plus complete, reopen and remove.
 export function useAllTasks() {
   const [state, setState] = useState<State>({
     openTasks: [],
@@ -57,10 +60,10 @@ export function useAllTasks() {
 
   useRefreshOnActive(refresh);
 
-  // No reload: the caller controls when the row leaves the screen. Bumping the
-  // generation drops any load already in flight, which may have read the task
-  // before this write and would otherwise put it back in openTasks.
-  const complete = async (task: TaskWithContext): Promise<boolean> => {
+  // No reload: the row moves from openTasks to doneTasks as soon as the write
+  // succeeds. Bumping the generation drops any load already in flight, which may
+  // have read the task before this write and would otherwise put it back.
+  const complete = useCallback(async (task: TaskWithContext): Promise<boolean> => {
     const ok = await completeTask(task);
     if (!ok) return false;
     generation.current++;
@@ -73,13 +76,46 @@ export function useAllTasks() {
         : insertDone(s.doneTasks, { ...task, status: 'done', notificationId: null }),
     }));
     return true;
-  };
+  }, []);
 
-  const reopen = async (id: string): Promise<boolean> => {
+  const reopen = useCallback(async (id: string): Promise<boolean> => {
     const ok = await reopenTask(id);
     if (ok) await refresh();
     return ok;
-  };
+  }, [refresh]);
 
-  return { ...state, refresh, complete, reopen };
+  // Resolves false only when the delete itself fails: after that the task really
+  // is gone, so a reminder cleanup failure is logged rather than reported.
+  const remove = useCallback(async (task: TaskWithContext): Promise<boolean> => {
+    let reminderIds: ReminderIds | null;
+    try {
+      reminderIds = await notesRepository.deleteActionItem(task.id);
+    } catch (e) {
+      console.error('[useAllTasks:remove] delete failed', e);
+      return false;
+    }
+    generation.current++;
+    setState((s) => ({
+      ...s,
+      openTasks: s.openTasks.filter((t) => t.id !== task.id),
+      doneTasks: s.doneTasks.filter((t) => t.id !== task.id),
+    }));
+    if (reminderIds?.calendarEventId) {
+      try {
+        await removeReminder(reminderIds.calendarEventId);
+      } catch (e) {
+        console.error('[useAllTasks:remove] failed to remove calendar reminder', e);
+      }
+    }
+    if (reminderIds?.notificationId) {
+      try {
+        await cancelReminder(reminderIds.notificationId);
+      } catch (e) {
+        console.error('[useAllTasks:remove] failed to cancel reminder', e);
+      }
+    }
+    return true;
+  }, []);
+
+  return { ...state, refresh, complete, reopen, remove };
 }

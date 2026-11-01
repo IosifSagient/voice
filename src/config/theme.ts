@@ -316,6 +316,10 @@ export const radii = {
   activeTab: 25,
   capture:   31,
   avatar:    22,
+
+  // Home (DESIGN_SPEC.md section 4).
+  checkbox: 11,
+  chip:     16,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).
@@ -371,6 +375,14 @@ export const recordButton = {
   outerRadius: 88,
   innerSize:   156,
   innerRadius: 78,
+} as const;
+
+// Task checkbox (DESIGN_SPEC.md section 5).
+export const taskCheckbox = {
+  size:      22,
+  stroke:    1.5,
+  hitTarget: 44,
+  iconSize:  16,
 } as const;
 
 // Avatar button (DESIGN_SPEC.md section 5). The spec gives no icon size.

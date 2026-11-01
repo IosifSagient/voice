@@ -51,7 +51,7 @@ jest.mock("../src/screens/NotesListScreen", () => ({ NotesListScreen: () => null
 jest.mock("../src/screens/RecordScreen", () => ({ RecordScreen: () => null }));
 jest.mock("../src/screens/NoteDetailScreen", () => ({ NoteDetailScreen: () => null }));
 jest.mock("../src/screens/ChatScreen", () => ({ ChatScreen: () => null }));
-jest.mock("../src/screens/TasksScreen", () => ({ TasksScreen: () => null }));
+jest.mock("../src/screens/HomeScreen", () => ({ HomeScreen: () => null }));
 jest.mock("../src/screens/AuthScreen", () => ({ AuthScreen: () => null }));
 jest.mock("../src/screens/LockScreen", () => ({ LockScreen: () => null }));
 jest.mock("../src/screens/SettingsScreen", () => ({ SettingsScreen: () => null }));

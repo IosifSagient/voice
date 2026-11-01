@@ -44,7 +44,7 @@ One bold move per screen. On Home it is the large Literata date header, and ever
 | `ink` | `#16181B` | Primary text, capture button, primary button |
 | `ink2` | `#3F444A` | Secondary text, total chip text |
 | `muted` | `#6A7077` | Meta text, inactive tab |
-| `faint` | `#8A8F96` | Display second line and completed-task text only |
+| `faint` | `#8A8F96` | Completed-task text only |
 | `hairline` | `rgba(0,0,0,0.08)` | Row dividers |
 | `checkRing` | `#8A8F96` | Open checkbox stroke |
 | `overdue` | `#B42318` | Overdue text and ring |
@@ -97,7 +97,6 @@ Ratios are computed from the hex values with the WCAG relative-luminance formula
 | `inverseMuted` | `inverseFill` over `ink` | 5.89 | Input placeholder on ink | Pass |
 | `inverseError` | `ink` | 9.37 | Error on ink | Pass |
 | `inverseError` | `inverseFill` over `ink` | 7.07 | Error inside an input group | Pass |
-| `faint` | `paper` | 3.12 | Home date line at 44pt | Pass (large text) |
 | `faint` | `paper` | 3.12 | Completed-task text at 16pt | Exempt (disabled state) |
 
 No proposed shade was adjusted, because every permitted pair passes. Three pairs fail and are therefore forbidden, rather than changing a shade:
@@ -129,7 +128,7 @@ Weight is expressed through font family, per the existing theme convention. No t
 
 | Token | Family | Size/line | Use |
 |---|---|---|---|
-| `display` | `Literata_400Regular` | 44/48 | Home date header: weekday in `ink`, date line in `faint` |
+| `display` | `Literata_400Regular` | 44/48 | Home weekday, in `ink` |
 | `displaySmall` | `Literata_400Regular` | 28/34 | Record and Lock titles, in `paper` on ink |
 
 The brief does not give a size for the Record and Lock titles. 28/34 is a decision made for this spec: large enough to read as display type, and small enough to leave Record's central control dominant.
@@ -149,7 +148,7 @@ The brief does not give a size for the Record and Lock titles. 28/34 is a decisi
 | `tabLabelActive` | `Inter_600SemiBold` | 10/12 | Active tab |
 | `button` | `Inter_600SemiBold` | 16/22 | Buttons and the snackbar action (added: the brief gives no button style) |
 
-Dynamic Type: body, task and meta text scale without a cap. Custom chrome text (tab labels, chips, buttons, snackbar) uses `maxFontSizeMultiplier` 1.3. The date header uses `maxFontSizeMultiplier` 1.2, `numberOfLines={1}` and `adjustsFontSizeToFit`, because long Greek dates such as "28 Σεπτεμβρίου" have not been measured at 44pt on narrow devices.
+Dynamic Type: body, task and meta text scale without a cap. Custom chrome text (tab labels, chips, buttons, snackbar) uses `maxFontSizeMultiplier` 1.3. The Home weekday uses `maxFontSizeMultiplier` 1.2, `numberOfLines={1}` and `adjustsFontSizeToFit` with `minimumFontScale` 0.8. The date line uses 1.3 and never shrinks.
 
 ---
 
@@ -290,8 +289,8 @@ Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loa
 Home is the Εργασίες tab and the app's initial route.
 
 ```
-Τρίτη                         (Ι)
 3 Νοεμβρίου
+Τρίτη                         (Ι)
 
 [2 εκπρόθεσμες] [● 3 σήμερα] [12 εργασίες]
 
@@ -302,7 +301,7 @@ Home is the Εργασίες tab and the app's initial route.
 Αργότερα
 Χωρίς ημερομηνία
 
-Ολοκληρωμένες  8
+Ολοκληρωμένες  8              ⌄
 ```
 
 ### Grouping
@@ -325,11 +324,11 @@ Sections appear in this order, and an empty section is not rendered.
 
 ### Completed tasks
 
-"Ολοκληρωμένες" is a link at the bottom of the list, in `body` and `ink2`, followed by its count in `muted`, with a 44pt target. It expands the completed rows in place with no new route, sorted by `createdAt` descending, because `TaskWithContext` has no completion timestamp. It is hidden when the count is 0. Tapping a completed checkbox reopens the task.
+"Ολοκληρωμένες" is a full-width disclosure row at the bottom of the list, inside the gutter: at least 52 high, 24 above, with a `hairline` along its top. The label is in `body` and `ink`, followed by its count in `body` and `muted`, with a 20pt `muted` Ionicons chevron at the trailing end, `chevron-down` when collapsed and `chevron-up` when expanded, swapped instantly. It expands the completed rows in place with no new route, sorted by `createdAt` descending, because `TaskWithContext` has no completion timestamp. It is hidden when the count is 0. Tapping a completed checkbox reopens the task.
 
 ### Layout
 
-The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. Side gutter 24, chips 16 below the date, pull-to-refresh via `RefreshControl`. A paper strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
+The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. The header has a date line above the weekday, 4 between them: the date in `body` and `muted`, multiplier 1.3, never shrinking; the weekday in `display` and `ink`, one line, multiplier 1.2, shrinking to fit no lower than 0.8. The avatar sits at the trailing end, centered on the weekday line. VoiceOver reads one header, weekday first: "Κυριακή, 1 Νοεμβρίου". Side gutter 24, chips 16 below the weekday, pull-to-refresh via `RefreshControl`. A paper strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
 
 ### Greek copy
 

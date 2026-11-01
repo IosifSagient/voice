@@ -253,7 +253,7 @@ write fails and never reject; failures after the write are logged.
 
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
 `scheduleReminder` / `cancelReminder` are called only from hooks or screens
-(`useNotificationSettings`, `useTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
+(`useNotificationSettings`, `useTasks`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
 `usePipelineRun`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
@@ -264,18 +264,19 @@ itself never imports `expo-notifications` or `expo-calendar`.
 
 ```
 /src
-  /screens    — RecordScreen, NotesListScreen, NoteDetailScreen, TasksScreen,
+  /screens    — RecordScreen, NotesListScreen, NoteDetailScreen, HomeScreen (Tasks route),
                 ChatScreen, AuthScreen, LockScreen, SettingsScreen
   /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useTasks, useTodayTasks,
                 useAllTasks, useRefreshOnActive,
                 useNoteActionItems, useNotificationSettings, useAgentChat, useAuth,
                 useAppLock
-  /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskFilterBar,
-                TasksEmptyState, TodaySection, Snackbar, PressableScale,
+  /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
+                SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
+                HomeEmptyState, Snackbar, PressableScale,
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
-                AvatarButton (Tasks header, the in-app Settings entry)
+                AvatarButton (Home header, the in-app Settings entry)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts, taskBuckets.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -294,8 +295,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 above); import ONLY via "../db"
 ```
 
-Tasks is the first and initial tab. Its header avatar is the only in-app Settings
-entry; Notes and Chat have none.
+Tasks is the first and initial tab, and renders HomeScreen. Its header avatar is the
+only in-app Settings entry; Notes and Chat have none.
 
 - One responsibility per file.
 - Swap STT provider by editing `services/transcription.ts` only.
@@ -332,7 +333,7 @@ Hard invariants — a violation is a BUG, not a style choice:
   it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
   background → active) and the only hook that imports `@react-navigation`.
-  `useAllTasks` is Home's data hook: both uncapped task lists, complete and reopen.
+  `useAllTasks` is Home's data hook: both uncapped task lists, complete, reopen and remove.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
   modal open) — anything touching the pipeline belongs in a hook.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
@@ -399,7 +400,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 92 suites / 901 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 97 suites / 957 tests passing, 0 failures — ground truth as of
   2026-11-01; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
