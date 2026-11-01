@@ -238,12 +238,6 @@ export function NotesListScreen({ navigation }: Props) {
     }, []),
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      refreshTodayTasks();
-    }, [refreshTodayTasks]),
-  );
-
   // Chip set for the filter bar: derived from the stable all-notes snapshot
   // (never from `notes`, which can be a search result) so it doesn't
   // appear/disappear as the user types or filters.

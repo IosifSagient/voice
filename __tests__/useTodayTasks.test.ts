@@ -24,6 +24,19 @@ jest.mock('../src/services/taskBuckets', () => ({
   bucketTasksByDueDate: jest.fn(),
 }));
 
+// Fires on mount like the real hook; navigation behaviour is covered in
+// useRefreshOnActive.test.ts.
+let mockOnActive: () => void;
+jest.mock('../src/hooks/useRefreshOnActive', () => {
+  const ReactForMock = require('react');
+  return {
+    useRefreshOnActive: (callback: () => void) => {
+      mockOnActive = callback;
+      ReactForMock.useEffect(() => callback(), []);
+    },
+  };
+});
+
 const mockGetTasksWithDueDates = notesRepository.getTasksWithDueDates as jest.Mock;
 const mockComplete = notesRepository.completeActionItem as jest.Mock;
 const mockReopen = notesRepository.reopenActionItem as jest.Mock;
@@ -130,6 +143,23 @@ describe('useTodayTasks — refresh', () => {
     // and reusing a stale reference across reloads.
     expect(secondNow).toBeInstanceOf(Date);
     expect(secondNow).not.toBe(firstNow);
+  });
+});
+
+describe('useTodayTasks — refresh triggers', () => {
+  it('loads exactly once on mount', async () => {
+    await renderUseTodayTasks();
+    expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads when useRefreshOnActive fires (focus or foreground)', async () => {
+    await renderUseTodayTasks();
+
+    await act(async () => {
+      mockOnActive();
+    });
+
+    expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(2);
   });
 });
 

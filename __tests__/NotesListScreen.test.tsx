@@ -147,6 +147,16 @@ beforeEach(() => {
   mockDelete.mockResolvedValue([]);
 });
 
+describe('NotesListScreen — task refresh', () => {
+  it('leaves focus refresh to useTodayTasks', async () => {
+    mockRefreshTodayTasks.mockClear();
+    mockListAll.mockResolvedValue([]);
+    await renderScreen();
+    expect(mockListAll).toHaveBeenCalled();
+    expect(mockRefreshTodayTasks).not.toHaveBeenCalled();
+  });
+});
+
 describe('NotesListScreen — initial listAll() failure', () => {
   it('shows an error state with retry (not the empty-account state) when listAll() rejects', async () => {
     mockListAll.mockRejectedValueOnce(new Error('boom'));

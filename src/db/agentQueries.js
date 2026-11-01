@@ -146,6 +146,25 @@ export async function getTasksWithDueDates() {
   }));
 }
 
+function toTaskWithContext(r) {
+  return {
+    id: r.id,
+    noteId: r.note_id,
+    text: r.text,
+    dueDate: r.due_date
+      ? new Date(r.due_date).toISOString().slice(0, 10)
+      : null,
+    dueTime: r.due_time ?? null,
+    allDay: r.all_day !== 0,
+    status: r.status,
+    calendarEventId: r.calendar_event_id ?? null,
+    notificationId: r.notification_id ?? null,
+    createdAt: r.created_at,
+    noteSummary: r.note_summary ?? "",
+    notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
+  };
+}
+
 // Every open action item, dated or undated, joined with parent note context.
 // Uncapped, unlike getActionItemsFiltered (the agent's LIMIT 50 query): earliest
 // due date first, timed before untimed on the same day, undated last, then
@@ -164,20 +183,22 @@ export async function getAllOpenTasks() {
               (a.all_day = 0 AND a.due_time IS NOT NULL) DESC, a.due_time ASC,
               a.created_at ASC, a.id ASC`,
   );
-  return rows.map((r) => ({
-    id: r.id,
-    noteId: r.note_id,
-    text: r.text,
-    dueDate: r.due_date
-      ? new Date(r.due_date).toISOString().slice(0, 10)
-      : null,
-    dueTime: r.due_time ?? null,
-    allDay: r.all_day !== 0,
-    status: r.status,
-    calendarEventId: r.calendar_event_id ?? null,
-    notificationId: r.notification_id ?? null,
-    createdAt: r.created_at,
-    noteSummary: r.note_summary ?? "",
-    notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
-  }));
+  return rows.map(toTaskWithContext);
+}
+
+// Every done action item, newest note first. Uncapped, like getAllOpenTasks.
+// There is no completion timestamp, so created_at (shared by tasks from one
+// note) orders them, with id as the tie-break.
+export async function getAllDoneTasks() {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id,
+       n.summary AS note_summary, n.people_json
+     FROM action_items a
+     JOIN notes n ON a.note_id = n.id
+     WHERE a.status = 'done'
+     ORDER BY a.created_at DESC, a.id DESC`,
+  );
+  return rows.map(toTaskWithContext);
 }

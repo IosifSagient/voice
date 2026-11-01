@@ -4,6 +4,7 @@ import { removeReminder } from '../services/calendar';
 import { cancelReminder } from '../services/notifications';
 import { toLocalDateString } from '../lib/localDate';
 import { completeTask, reopenTask } from './taskCompletion';
+import { useRefreshOnActive } from './useRefreshOnActive';
 import type { TaskFilter, TaskWithContext } from '../types/tasks';
 
 type State = {
@@ -59,7 +60,17 @@ export function useTasks(filter: TaskFilter) {
     }
   }, [filter]);
 
+  // Also covers the initial load: focus fires on mount.
+  useRefreshOnActive(load);
+
+  // `load` only changes with the filter, and a filter change isn't a focus
+  // event. The first run is skipped because the line above already loaded.
+  const isFirstRun = useRef(true);
   useEffect(() => {
+    if (isFirstRun.current) {
+      isFirstRun.current = false;
+      return;
+    }
     load();
   }, [load]);
 

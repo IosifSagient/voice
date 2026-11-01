@@ -14,6 +14,7 @@ import {
   getActionItemsFiltered,
   getTasksWithDueDates,
   getAllOpenTasks,
+  getAllDoneTasks,
   countOpenActionItems,
   getOpenActionItemsForWidget,
 } from "./agentQueries";
@@ -41,6 +42,7 @@ export {
   getActionItemsFiltered,
   getTasksWithDueDates,
   getAllOpenTasks,
+  getAllDoneTasks,
   countOpenActionItems,
   getOpenActionItemsForWidget,
 };

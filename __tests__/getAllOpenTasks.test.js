@@ -30,7 +30,13 @@ jest.mock("expo-sqlite", () => {
   return mock;
 });
 
-const { initDb, parseDueDate, getAllOpenTasks, getActionItemsFiltered } = require("../src/db");
+const {
+  initDb,
+  parseDueDate,
+  getAllOpenTasks,
+  getAllDoneTasks,
+  getActionItemsFiltered,
+} = require("../src/db");
 
 const raw = () => jest.requireMock("expo-sqlite").raw;
 
@@ -140,5 +146,46 @@ describe("getAllOpenTasks — ordering", () => {
     seed({ id: "a", createdAt: 1 });
     seed({ id: "z", createdAt: 0 });
     expect(ids(await getAllOpenTasks())).toEqual(["z", "a", "b"]);
+  });
+});
+
+describe("getAllDoneTasks", () => {
+  it("returns every done row above the agent's 50 cap", async () => {
+    for (let i = 0; i < 60; i++) seed({ id: `t${i}`, status: "done" });
+    expect(await getAllDoneTasks()).toHaveLength(60);
+  });
+
+  it("excludes open rows", async () => {
+    seed({ id: "open" });
+    seed({ id: "done", status: "done" });
+    expect(ids(await getAllDoneTasks())).toEqual(["done"]);
+  });
+
+  it("orders by created_at descending, then id descending for tasks from one note", async () => {
+    seed({ id: "old", status: "done", createdAt: 1 });
+    seed({ id: "a", status: "done", createdAt: 5 });
+    seed({ id: "z", status: "done", createdAt: 5 });
+    seed({ id: "new", status: "done", createdAt: 9 });
+    expect(ids(await getAllDoneTasks())).toEqual(["new", "z", "a", "old"]);
+  });
+
+  it("maps a row to TaskWithContext and never carries short_title", async () => {
+    seed({ id: "a", due: "2026-07-09", time: "14:30", allDay: 0, status: "done", shortTitle: "Widget", createdAt: 5 });
+    const [row] = await getAllDoneTasks();
+    expect(row).toEqual({
+      id: "a",
+      noteId: "n1",
+      text: "a",
+      dueDate: "2026-07-09",
+      dueTime: "14:30",
+      allDay: false,
+      status: "done",
+      calendarEventId: null,
+      notificationId: null,
+      createdAt: 5,
+      noteSummary: "Note summary",
+      notePeople: ["Μαρία"],
+    });
+    expect(JSON.stringify(row)).not.toContain("Widget");
   });
 });

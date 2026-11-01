@@ -20,6 +20,7 @@ import {
   deleteActionItem,
   getTasksWithDueDates,
   getAllOpenTasks,
+  getAllDoneTasks,
 } from "../db";
 import type { Note, ReminderIds, UpdateNoteDiff } from "../types/note";
 import type { ExtractedNote } from "./extraction";
@@ -83,4 +84,5 @@ export const notesRepository = {
   getTasksWithDueDates: (): Promise<TaskWithDueDate[]> =>
     getTasksWithDueDates(),
   getAllOpenTasks: (): Promise<TaskWithContext[]> => getAllOpenTasks(),
+  getAllDoneTasks: (): Promise<TaskWithContext[]> => getAllDoneTasks(),
 };

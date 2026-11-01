@@ -1,0 +1,342 @@
+import * as React from 'react';
+import { act, create } from 'react-test-renderer';
+import { useAllTasks } from '../src/hooks/useAllTasks';
+import { completeTask, reopenTask } from '../src/hooks/taskCompletion';
+import { notesRepository } from '../src/services/notesRepository';
+import type { TaskWithContext } from '../src/types/tasks';
+
+jest.mock('../src/services/notesRepository', () => ({
+  notesRepository: {
+    getAllOpenTasks: jest.fn(),
+    getAllDoneTasks: jest.fn(),
+  },
+}));
+
+jest.mock('../src/hooks/taskCompletion', () => ({
+  completeTask: jest.fn(),
+  reopenTask: jest.fn(),
+}));
+
+// Fires on mount like the real hook; navigation behaviour is covered in
+// useRefreshOnActive.test.ts.
+let mockOnActive: () => void;
+jest.mock('../src/hooks/useRefreshOnActive', () => {
+  const ReactForMock = require('react');
+  return {
+    useRefreshOnActive: (callback: () => void) => {
+      mockOnActive = callback;
+      ReactForMock.useEffect(() => callback(), []);
+    },
+  };
+});
+
+const mockGetOpen = notesRepository.getAllOpenTasks as jest.Mock;
+const mockGetDone = notesRepository.getAllDoneTasks as jest.Mock;
+const mockCompleteTask = completeTask as jest.Mock;
+const mockReopenTask = reopenTask as jest.Mock;
+
+function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
+  return {
+    id: 't1',
+    noteId: 'n1',
+    text: 'Call the plumber',
+    dueDate: null,
+    dueTime: null,
+    allDay: true,
+    status: 'open',
+    calendarEventId: null,
+    notificationId: null,
+    createdAt: 0,
+    noteSummary: 'summary',
+    notePeople: [],
+    ...overrides,
+  };
+}
+
+const ids = (tasks: TaskWithContext[]) => tasks.map((t) => t.id);
+
+async function renderUseAllTasks() {
+  let hookResult!: ReturnType<typeof useAllTasks>;
+  function TestComponent() {
+    hookResult = useAllTasks();
+    return null;
+  }
+  await act(async () => {
+    create(React.createElement(TestComponent));
+  });
+  return { getResult: () => hookResult };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (e: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockGetOpen.mockResolvedValue([]);
+  mockGetDone.mockResolvedValue([]);
+});
+
+describe('useAllTasks — load', () => {
+  it('loads each list once on mount', async () => {
+    const open = [mkTask({ id: 'o' })];
+    const done = [mkTask({ id: 'd', status: 'done' })];
+    mockGetOpen.mockResolvedValue(open);
+    mockGetDone.mockResolvedValue(done);
+
+    const { getResult } = await renderUseAllTasks();
+
+    expect(mockGetOpen).toHaveBeenCalledTimes(1);
+    expect(mockGetDone).toHaveBeenCalledTimes(1);
+    expect(getResult().openTasks).toEqual(open);
+    expect(getResult().doneTasks).toEqual(done);
+    expect(getResult().loading).toBe(false);
+    expect(getResult().error).toBeNull();
+  });
+
+  it('refresh loads both lists', async () => {
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().refresh();
+    });
+
+    expect(mockGetOpen).toHaveBeenCalledTimes(2);
+    expect(mockGetDone).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads when useRefreshOnActive fires', async () => {
+    await renderUseAllTasks();
+
+    await act(async () => {
+      mockOnActive();
+    });
+
+    expect(mockGetOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('is loading on the first load only', async () => {
+    const first = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValueOnce(first.promise);
+    const { getResult } = await renderUseAllTasks();
+    expect(getResult().loading).toBe(true);
+
+    await act(async () => {
+      first.resolve([]);
+    });
+    expect(getResult().loading).toBe(false);
+
+    const second = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValueOnce(second.promise);
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = getResult().refresh();
+    });
+    expect(getResult().loading).toBe(false);
+
+    await act(async () => {
+      second.resolve([]);
+      await pending;
+    });
+  });
+
+  it('sets loadedAt on success and leaves it alone on failure', async () => {
+    const { getResult } = await renderUseAllTasks();
+    const loadedAt = getResult().loadedAt;
+    expect(loadedAt).toBeInstanceOf(Date);
+
+    mockGetDone.mockRejectedValueOnce(new Error('boom'));
+    await act(async () => {
+      await getResult().refresh();
+    });
+
+    expect(getResult().loadedAt).toBe(loadedAt);
+  });
+
+  it('leaves loadedAt null when the first load fails', async () => {
+    mockGetOpen.mockRejectedValueOnce(new Error('boom'));
+    const { getResult } = await renderUseAllTasks();
+    expect(getResult().loadedAt).toBeNull();
+  });
+
+  it('reports a load failure and keeps the lists, then clears it on the next success', async () => {
+    const open = [mkTask({ id: 'o' })];
+    mockGetOpen.mockResolvedValue(open);
+    const { getResult } = await renderUseAllTasks();
+
+    mockGetOpen.mockRejectedValueOnce(new Error('boom'));
+    await act(async () => {
+      await getResult().refresh();
+    });
+    expect(getResult().error).toBe('boom');
+    expect(getResult().loading).toBe(false);
+    expect(getResult().openTasks).toEqual(open);
+
+    await act(async () => {
+      await getResult().refresh();
+    });
+    expect(getResult().error).toBeNull();
+  });
+
+  it('drops an overtaken load', async () => {
+    const { getResult } = await renderUseAllTasks();
+    const older = deferred<TaskWithContext[]>();
+    const newer = [mkTask({ id: 'newer' })];
+    mockGetOpen.mockReturnValueOnce(older.promise);
+    mockGetOpen.mockResolvedValueOnce(newer);
+
+    await act(async () => {
+      const first = getResult().refresh();
+      await getResult().refresh();
+      older.resolve([mkTask({ id: 'older' })]);
+      await first;
+    });
+
+    expect(getResult().openTasks).toEqual(newer);
+  });
+
+  it("drops an overtaken load's failure", async () => {
+    const { getResult } = await renderUseAllTasks();
+    const older = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValueOnce(older.promise);
+
+    await act(async () => {
+      const first = getResult().refresh();
+      await getResult().refresh();
+      older.reject(new Error('stale failure'));
+      await first;
+    });
+
+    expect(getResult().error).toBeNull();
+  });
+});
+
+describe('useAllTasks — complete', () => {
+  it('moves the row to its created_at DESC, id DESC position, with no reload', async () => {
+    const task = mkTask({ id: 'm', createdAt: 5, notificationId: 'notif-1' });
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'other' }), task]);
+    mockGetDone.mockResolvedValue([
+      mkTask({ id: 'newer', status: 'done', createdAt: 9 }),
+      mkTask({ id: 'z', status: 'done', createdAt: 5 }),
+      mkTask({ id: 'a', status: 'done', createdAt: 5 }),
+      mkTask({ id: 'older', status: 'done', createdAt: 1 }),
+    ]);
+    mockCompleteTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().complete(task);
+    });
+
+    expect(result).toBe(true);
+    expect(mockCompleteTask).toHaveBeenCalledWith(task);
+    expect(ids(getResult().openTasks)).toEqual(['other']);
+    expect(ids(getResult().doneTasks)).toEqual(['newer', 'z', 'm', 'a', 'older']);
+    expect(getResult().doneTasks[2]).toEqual({ ...task, status: 'done', notificationId: null });
+    expect(mockGetOpen).toHaveBeenCalledTimes(1);
+    expect(mockGetDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('inserts at the end when the row is older than every done row', async () => {
+    const task = mkTask({ id: 'm', createdAt: 0 });
+    mockGetOpen.mockResolvedValue([task]);
+    mockGetDone.mockResolvedValue([mkTask({ id: 'newer', status: 'done', createdAt: 9 })]);
+    mockCompleteTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().complete(task);
+    });
+
+    expect(ids(getResult().doneTasks)).toEqual(['newer', 'm']);
+  });
+
+  it('does not duplicate the row when completed twice', async () => {
+    const task = mkTask({ id: 'm' });
+    mockGetOpen.mockResolvedValue([task]);
+    mockCompleteTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().complete(task);
+      await getResult().complete(task);
+    });
+
+    expect(ids(getResult().doneTasks)).toEqual(['m']);
+  });
+
+  it("doesn't let a load already in flight put the row back", async () => {
+    const task = mkTask({ id: 'm' });
+    mockGetOpen.mockResolvedValue([task]);
+    mockCompleteTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+    const inFlight = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValueOnce(inFlight.promise);
+
+    await act(async () => {
+      const load = getResult().refresh();
+      await getResult().complete(task);
+      inFlight.resolve([task]);
+      await load;
+    });
+
+    expect(getResult().openTasks).toEqual([]);
+    expect(ids(getResult().doneTasks)).toEqual(['m']);
+  });
+
+  it('leaves both lists unchanged when the write fails', async () => {
+    const task = mkTask({ id: 'm' });
+    const done = [mkTask({ id: 'd', status: 'done' })];
+    mockGetOpen.mockResolvedValue([task]);
+    mockGetDone.mockResolvedValue(done);
+    mockCompleteTask.mockResolvedValue(false);
+    const { getResult } = await renderUseAllTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().complete(task);
+    });
+
+    expect(result).toBe(false);
+    expect(getResult().openTasks).toEqual([task]);
+    expect(getResult().doneTasks).toEqual(done);
+    expect(getResult().error).toBeNull();
+  });
+});
+
+describe('useAllTasks — reopen', () => {
+  it('refreshes on success', async () => {
+    mockReopenTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().reopen('t1');
+    });
+
+    expect(result).toBe(true);
+    expect(mockReopenTask).toHaveBeenCalledWith('t1');
+    expect(mockGetOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refresh or set error on failure', async () => {
+    mockReopenTask.mockResolvedValue(false);
+    const { getResult } = await renderUseAllTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().reopen('t1');
+    });
+
+    expect(result).toBe(false);
+    expect(mockGetOpen).toHaveBeenCalledTimes(1);
+    expect(getResult().error).toBeNull();
+  });
+});

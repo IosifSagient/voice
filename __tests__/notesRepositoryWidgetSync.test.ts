@@ -28,6 +28,7 @@ jest.mock("../src/db", () => {
     "deleteActionItem",
     "getTasksWithDueDates",
     "getAllOpenTasks",
+    "getAllDoneTasks",
   ];
   return Object.fromEntries(names.map((name) => [name, jest.fn()]));
 });
@@ -63,6 +64,7 @@ const OTHER_METHODS: [string, string, unknown[]][] = [
   ["getRecentByDays", "getRecentNotesByDays", [7]],
   ["getTasksWithDueDates", "getTasksWithDueDates", []],
   ["getAllOpenTasks", "getAllOpenTasks", []],
+  ["getAllDoneTasks", "getAllDoneTasks", []],
 ];
 
 describe("notesRepository widget sync", () => {

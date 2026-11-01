@@ -27,6 +27,19 @@ jest.mock('../src/services/notifications', () => ({
   scheduleReminder: jest.fn(),
 }));
 
+// Fires on mount like the real hook; navigation behaviour is covered in
+// useRefreshOnActive.test.ts.
+let mockOnActive: () => void;
+jest.mock('../src/hooks/useRefreshOnActive', () => {
+  const ReactForMock = require('react');
+  return {
+    useRefreshOnActive: (callback: () => void) => {
+      mockOnActive = callback;
+      ReactForMock.useEffect(() => callback(), []);
+    },
+  };
+});
+
 // Real behaviour by default. Setting process.env.TZ doesn't change the zone
 // inside a Jest worker, so the overdue test overrides this to act as a device
 // whose local date differs from Athens.
@@ -145,6 +158,42 @@ describe('useTasks — filter mapping', () => {
   it('all filter requests everything', async () => {
     await renderUseTasks('all');
     expect(mockGetActionItems).toHaveBeenCalledWith({});
+  });
+});
+
+describe('useTasks — refresh triggers', () => {
+  it('loads exactly once on mount', async () => {
+    await renderUseTasks('all');
+    expect(mockGetActionItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads exactly once per filter change', async () => {
+    const { rerender } = await renderUseTasks('all');
+
+    await rerender('completed');
+
+    expect(mockGetActionItems).toHaveBeenCalledTimes(2);
+    expect(mockGetActionItems).toHaveBeenLastCalledWith({ status: 'done' });
+  });
+
+  it('does not reload on a re-render with the same filter', async () => {
+    const { rerender } = await renderUseTasks('all');
+
+    await rerender('all');
+
+    expect(mockGetActionItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads for the current filter when useRefreshOnActive fires (focus or foreground)', async () => {
+    const { rerender } = await renderUseTasks('all');
+    await rerender('pending');
+
+    await act(async () => {
+      mockOnActive();
+    });
+
+    expect(mockGetActionItems).toHaveBeenCalledTimes(3);
+    expect(mockGetActionItems).toHaveBeenLastCalledWith({ status: 'open' });
   });
 });
 

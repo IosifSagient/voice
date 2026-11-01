@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useCallback, useRef } from "react";
 import { notesRepository } from "../services/notesRepository";
 import { bucketTasksByDueDate } from "../services/taskBuckets";
 import { completeTask, reopenTask } from "./taskCompletion";
+import { useRefreshOnActive } from "./useRefreshOnActive";
 import type { TaskWithDueDate } from "../types/tasks";
 
 type State = {
@@ -46,9 +47,8 @@ export function useTodayTasks() {
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Also covers the initial load: focus fires on mount.
+  useRefreshOnActive(load);
 
   // Only the current (pre-reload) buckets ever hold this item — getTasksWithDueDates
   // only returns open rows, so once complete() reloads, a just-completed item is

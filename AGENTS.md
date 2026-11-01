@@ -145,9 +145,9 @@ barrel; do not add a second data layer.
 - `actionItems.js` — `completeActionItem`, `setActionCalendarEvent`,
   `setActionNotificationId`, `reopenActionItem`, `deleteActionItem`.
 - `agentQueries.js` — `getActionItemsFiltered`, `getTasksWithDueDates`,
-  `getAllOpenTasks`, `countOpenActionItems`, `getOpenActionItemsForWidget`.
-  `getAllOpenTasks` is the uncapped read of every open task, for app code; the
-  agent keeps `getActionItemsFiltered` and its 50-row cap.
+  `getAllOpenTasks`, `getAllDoneTasks`, `countOpenActionItems`,
+  `getOpenActionItemsForWidget`. `getAllOpenTasks` / `getAllDoneTasks` are the uncapped
+  reads for app code; the agent keeps `getActionItemsFiltered` and its 50-row cap.
 - `index.js` — barrel re-export; the only import path other code should use.
 
 **`action_items.short_title` is widget-only.** It must never be selected by `getNote`,
@@ -268,6 +268,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 ChatScreen, AuthScreen, LockScreen, SettingsScreen
   /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useTasks, useTodayTasks,
+                useAllTasks, useRefreshOnActive,
                 useNoteActionItems, useNotificationSettings, useAgentChat, useAuth,
                 useAppLock
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskFilterBar,
@@ -319,6 +320,9 @@ Hard invariants — a violation is a BUG, not a style choice:
 - `services` NEVER import a hook, component, or screen. They orchestrate lib + db/
   and return typed results, framework-agnostic.
 - `config` / `types` / `db/` import nothing else from /src (`db/` may use types).
+- `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
+  background → active) and the only hook that imports `@react-navigation`.
+  `useAllTasks` is Home's data hook: both uncapped task lists, complete and reopen.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
   modal open) — anything touching the pipeline belongs in a hook.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
@@ -385,8 +389,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 80 suites / 754 tests passing, 0 failures — ground truth as of
-  2026-10-31; a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 82 suites / 789 tests passing, 0 failures — ground truth as of
+  2026-11-01; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no
