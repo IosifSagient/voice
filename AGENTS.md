@@ -272,7 +272,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 useNoteActionItems, useNotificationSettings, useAgentChat, useAuth,
                 useAppLock
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskFilterBar,
-                TasksEmptyState, TodaySection, Snackbar
+                TasksEmptyState, TodaySection, Snackbar, PressableScale,
+                FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
+                App.tsx is the only navigation-aware piece of the bar)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts, taskBuckets.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -280,7 +282,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /types      — note.ts (Note, ActionItem, ReminderIds, UpdateNoteDiff), agent.ts,
                 tasks.ts, calendar.ts, navigation.ts
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
-                greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init)
+                greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
+                floatingBar.ts (bar offset, scroll clearance, Chat dock),
+                useKeyboardVisible.ts
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key)
   normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
@@ -320,6 +324,8 @@ Hard invariants — a violation is a BUG, not a style choice:
 - `services` NEVER import a hook, component, or screen. They orchestrate lib + db/
   and return typed results, framework-agnostic.
 - `config` / `types` / `db/` import nothing else from /src (`db/` may use types).
+- Never use `useBottomTabBarHeight`: the custom tab bar doesn't report its height, so
+  it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
   background → active) and the only hook that imports `@react-navigation`.
   `useAllTasks` is Home's data hook: both uncapped task lists, complete and reopen.
@@ -389,7 +395,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 82 suites / 789 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 88 suites / 813 tests passing, 0 failures — ground truth as of
   2026-11-01; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

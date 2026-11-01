@@ -24,6 +24,7 @@ import { ChatBubble } from "../components/ChatBubble";
 import { ClarificationChips } from "../components/ClarificationChips";
 import { ThinkingDots } from "../components/ThinkingDots";
 import { Snackbar } from "../components/Snackbar";
+import { useFloatingBarLayout } from "../lib/floatingBar";
 import { colors, spacing, type, radii, shadows } from "../config/theme";
 import type { VisibleMessage, LiteralMatchCandidate } from "../types/agent";
 
@@ -82,6 +83,7 @@ export function ChatScreen() {
   const listRef = useRef<FlatList<VisibleMessage>>(null);
   const inputRef = useRef<TextInput>(null);
   const headerHeight = useHeaderHeight();
+  const { chatDock } = useFloatingBarLayout();
 
   const handleSelectCandidate = (candidate: LiteralMatchCandidate) => {
     send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
@@ -125,7 +127,9 @@ export function ChatScreen() {
     <KeyboardAvoidingView
       style={styles.kav}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={headerHeight}
+      // The input keeps its chatDock margin at all times, so subtracting it here
+      // lands the input exactly on the keyboard, with no keyboard state.
+      keyboardVerticalOffset={headerHeight - chatDock}
     >
       <View style={styles.topBar}>
         <Pressable onPress={clear}>
@@ -161,7 +165,7 @@ export function ChatScreen() {
         </View>
       )}
 
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, { marginBottom: chatDock }]}>
         <TextInput
           ref={inputRef}
           style={styles.input}

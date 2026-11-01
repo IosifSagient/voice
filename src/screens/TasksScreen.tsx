@@ -9,6 +9,7 @@ import { useTasks } from "../hooks/useTasks";
 import { TaskFilterBar } from "../components/TaskFilterBar";
 import { TaskRow } from "../components/TaskRow";
 import { TasksEmptyState } from "../components/TasksEmptyState";
+import { useFloatingBarLayout } from "../lib/floatingBar";
 import { colors, spacing, type } from "../config/theme";
 
 type Props = CompositeScreenProps<
@@ -19,6 +20,7 @@ type Props = CompositeScreenProps<
 export function TasksScreen({ navigation }: Props) {
   const [filter, setFilter] = useState<TaskFilter>("all");
   const { tasks, loading, error, toggle, remove } = useTasks(filter);
+  const { scrollClearance } = useFloatingBarLayout();
 
   return (
     <View style={styles.screen}>
@@ -31,7 +33,8 @@ export function TasksScreen({ navigation }: Props) {
         <FlatList
           data={tasks}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: scrollClearance }]}
+          scrollIndicatorInsets={{ bottom: scrollClearance }}
           ListEmptyComponent={
             loading ? (
               <ActivityIndicator style={styles.spinner} color={colors.accent} />
@@ -69,7 +72,6 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: spacing.base,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.listBottomInset,
   },
   spinner: {
     marginTop: 80,

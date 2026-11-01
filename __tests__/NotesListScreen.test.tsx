@@ -52,6 +52,12 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// The screen renders outside any navigator here, so no SafeAreaProvider exists.
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 }),
+}));
+
 const mockListAll = notesRepository.listAll as jest.Mock;
 const mockSearch = notesRepository.search as jest.Mock;
 const mockDelete = notesRepository.delete as jest.Mock;

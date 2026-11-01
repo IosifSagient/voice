@@ -15,7 +15,7 @@ type Props = { children: ReactNode };
 
 // ANIMATION_SPEC.md LOGIN/REGISTER > Logo Float: translateY 0 -> -6 -> 0,
 // 4000ms ease-in-out, infinite loop. reverse:true (3rd withRepeat arg) —
-// same reason as PulseRings/RecordFab: without it the loop resets to 0 at
+// same reason as PulseRings: without it the loop resets to 0 at
 // each cycle boundary instead of animating back through it, so it would
 // snap instead of floating smoothly. Wraps whatever children it's given
 // (here, the "Ask Lisa" Text) rather than owning any text/logo asset itself.

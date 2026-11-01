@@ -1,11 +1,15 @@
 import { useEffect } from "react";
 import { Pressable, StyleSheet, View, ActivityIndicator } from "react-native";
 import {
+  CommonActions,
   NavigationContainer,
   type LinkingOptions,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import {
+  createBottomTabNavigator,
+  type BottomTabBarProps,
+} from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -41,8 +45,12 @@ import { AuthScreen } from "./src/screens/AuthScreen";
 import { LockScreen } from "./src/screens/LockScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ShareReceiveScreen } from "./src/screens/ShareReceiveScreen";
-import { AnimatedTabIcon } from "./src/components/AnimatedTabIcon";
-import { colors, radii, spacing, type } from "./src/config/theme";
+import { CaptureButton } from "./src/components/CaptureButton";
+import {
+  FloatingTabBar,
+  type FloatingTab,
+} from "./src/components/FloatingTabBar";
+import { colors, floatingBar, radii, spacing, type } from "./src/config/theme";
 import { initDb } from "./src/db";
 import { useAuth } from "./src/hooks/useAuth";
 import { useAppLock } from "./src/hooks/useAppLock";
@@ -54,7 +62,9 @@ import {
   LINKING_PREFIXES,
   getLinkingActionFromState,
 } from "./src/lib/linking";
+import { floatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
+import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
 import { handleInitialNotification } from "./src/services/notifications";
 import {
   drainPendingLink,
@@ -114,18 +124,79 @@ const linking: LinkingOptions<RootStackParamList> = {
   subscribe: subscribeToLinks,
 };
 
+const TAB_META: Record<
+  keyof MainTabParamList,
+  Pick<FloatingTab, "label" | "icon">
+> = {
+  Tasks: { label: "Εργασίες", icon: "checkmark-done-outline" },
+  NotesList: { label: "Σημειώσεις", icon: "document-text-outline" },
+  Chat: { label: "Chat", icon: "chatbubble-outline" },
+};
+
+// The only navigation-aware piece of the bar. It lives inside Main, so pushed
+// root-stack screens cover it with no focus logic of its own. Press handling
+// matches the default BottomTabBar.
+export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
+  const keyboardVisible = useKeyboardVisible();
+  if (keyboardVisible) return null;
+
+  const { barBottom } = floatingBarLayout(insets.bottom);
+  const activeKey = state.routes[state.index].key;
+
+  const handleSelect = (key: string) => {
+    const route = state.routes.find((r) => r.key === key);
+    if (!route) return;
+    const event = navigation.emit({
+      type: "tabPress",
+      target: key,
+      canPreventDefault: true,
+    });
+    if (key !== activeKey && !event.defaultPrevented) {
+      navigation.dispatch({
+        ...CommonActions.navigate(route.name, route.params),
+        target: state.key,
+      });
+    }
+  };
+
+  const handleLongPress = (key: string) => {
+    navigation.emit({ type: "tabLongPress", target: key });
+  };
+
+  return (
+    // Tall enough to contain its absolute children, so they stay inside its
+    // touch bounds; box-none lets the gaps between them reach the list below.
+    <View
+      pointerEvents="box-none"
+      style={[styles.tabBarWrapper, { height: barBottom + floatingBar.barHeight }]}
+    >
+      <FloatingTabBar
+        tabs={state.routes.map((route) => ({
+          key: route.key,
+          ...TAB_META[route.name as keyof MainTabParamList],
+        }))}
+        activeKey={activeKey}
+        onSelect={handleSelect}
+        onLongPress={handleLongPress}
+        bottom={barBottom}
+      />
+      <CaptureButton
+        onPress={() => navigation.navigate("Record")}
+        bottom={barBottom}
+      />
+    </View>
+  );
+}
+
+function renderTabBar(props: BottomTabBarProps) {
+  return <MainTabBar {...props} />;
+}
+
 function MainTabs() {
   return (
     <Tab.Navigator
-      screenOptions={{
-        ...sharedHeaderOptions,
-        tabBarStyle: {
-          backgroundColor: colors.bgCard,
-          borderTopColor: colors.border,
-        },
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-      }}
+      tabBar={renderTabBar}
+      screenOptions={sharedHeaderOptions}
     >
       <Tab.Screen
         name="NotesList"
@@ -133,16 +204,6 @@ function MainTabs() {
         options={({ navigation }) => ({
           title: "Ask Lisa",
           headerTitleStyle: serifHeaderTitleStyle,
-          tabBarLabel: "Σημειώσεις",
-          tabBarIcon: ({ color, size, focused }) => (
-            <AnimatedTabIcon focused={focused}>
-              <Ionicons
-                name="document-text-outline"
-                size={size}
-                color={color}
-              />
-            </AnimatedTabIcon>
-          ),
           headerLeft: () => (
             <Pressable
               onPress={() =>
@@ -166,16 +227,6 @@ function MainTabs() {
         component={TasksScreen}
         options={{
           title: "Εργασίες",
-          tabBarLabel: "Εργασίες",
-          tabBarIcon: ({ color, size, focused }) => (
-            <AnimatedTabIcon focused={focused}>
-              <Ionicons
-                name="checkmark-done-outline"
-                size={size}
-                color={color}
-              />
-            </AnimatedTabIcon>
-          ),
         }}
       />
       <Tab.Screen
@@ -183,16 +234,6 @@ function MainTabs() {
         component={ChatScreen}
         options={{
           title: "Chat",
-          tabBarLabel: "Chat",
-          tabBarIcon: ({ color, size, focused }) => (
-            <AnimatedTabIcon focused={focused}>
-              <Ionicons
-                name="chatbubble-outline"
-                size={size}
-                color={color}
-              />
-            </AnimatedTabIcon>
-          ),
         }}
       />
     </Tab.Navigator>
@@ -333,6 +374,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inverseBg,
     alignItems: "center",
     justifyContent: "center",
+  },
+  tabBarWrapper: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   avatarBtn: {
     marginLeft: spacing.base,

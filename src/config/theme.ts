@@ -220,6 +220,12 @@ export const type = {
     lineHeight: 12,
     color: colors.inverseTextMuted,
   },
+  tabLabelActive: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 10,
+    lineHeight: 12,
+    color: colors.text,
+  },
   buttonHero: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 18,
@@ -253,6 +259,11 @@ export const radii = {
   // Auth screen glass form card (spec DESIGN_SPEC.md) — distinct from
   // radii.card (16); do not conflate the two.
   cardLg: 20,
+
+  // Floating tab bar and capture button (DESIGN_SPEC.md section 4).
+  tabPill:   31,
+  activeTab: 25,
+  capture:   31,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).
@@ -281,7 +292,7 @@ export const shadows = {
     },
   },
 
-  // Shared by RecordFab and RecordScreen's button.
+  // RecordScreen's button.
   dark: {
     fab: {
       shadowColor: "#16181B",
@@ -291,6 +302,15 @@ export const shadows = {
       elevation: 8,
     },
   },
+
+  // Shared by the tab pill and capture button (DESIGN_SPEC.md section 4).
+  floating: {
+    shadowColor: "#16181B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 6,
+  },
 } as const;
 
 // Record button dimensions — defined once so ring and button stay in sync
@@ -299,4 +319,19 @@ export const recordButton = {
   outerRadius: 88,
   innerSize:   156,
   innerRadius: 78,
+} as const;
+
+// Floating tab bar and capture button dimensions (DESIGN_SPEC.md section 5).
+export const floatingBar = {
+  barHeight:        62,
+  sideMargin:       16,
+  captureGap:       12, // between the tab pill and the capture button
+  activePillHeight: 50,
+  activePillInset:  6,
+  captureSize:      62,
+  minBottom:        16, // bar offset on devices with no bottom inset
+  clearanceGap:     16, // last scroll row to the top of the bar
+  chatDockGap:      8,  // Chat input to the top of the bar
+  tabIconSize:      24,
+  captureIconSize:  26,
 } as const;

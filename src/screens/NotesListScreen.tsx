@@ -5,15 +5,11 @@ import {
   Pressable,
   Alert,
   ActionSheetIOS,
+  FlatList,
   RefreshControl,
   StyleSheet,
 } from "react-native";
 import * as Haptics from "expo-haptics";
-import Animated, {
-  useAnimatedScrollHandler,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
 import { useFocusEffect } from "@react-navigation/native";
 import type { CompositeScreenProps } from "@react-navigation/native";
 import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
@@ -24,7 +20,6 @@ import { useDeleteNote } from "../hooks/useDeleteNote";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useTodayTasks } from "../hooks/useTodayTasks";
 import { TodaySection } from "../components/TodaySection";
-import { RecordFab } from "../components/RecordFab";
 import { NoteListRow } from "../components/NoteListRow";
 import { NoteListSectionHeader } from "../components/NoteListSectionHeader";
 import { AnimatedSearchInput } from "../components/AnimatedSearchInput";
@@ -32,7 +27,7 @@ import { TagFilterButton } from "../components/TagFilterButton";
 import { TagFilterSheet } from "../components/TagFilterSheet";
 import { Snackbar } from "../components/Snackbar";
 import { duration } from "../config/motion";
-import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
+import { useFloatingBarLayout } from "../lib/floatingBar";
 import { groupNotesByDate } from "../lib/groupNotesByDate";
 import { deriveTagChips, noteMatchesChip } from "../lib/noteTags";
 import type { Note } from "../types/note";
@@ -68,9 +63,7 @@ export function NotesListScreen({ navigation }: Props) {
   // first render, before the initial listAll() below has resolved — that
   // window otherwise flashes "no notes yet" even on an account with notes.
   const [notesLoading, setNotesLoading] = useState(true);
-  const reducedMotion = useReducedMotionPreference();
-  const fabVisible = useSharedValue(1);
-  const lastScrollY = useSharedValue(0);
+  const { scrollClearance } = useFloatingBarLayout();
 
   // Entry-stagger bookkeeping (ANIMATION_SPEC.md NOTES (HOME)). Refs, not
   // state — recomputed synchronously right before setNotes so the render
@@ -116,23 +109,6 @@ export function NotesListScreen({ navigation }: Props) {
     entryPlanRef.current = plan;
     entryTokenRef.current += 1;
   };
-
-  // ANIMATION_SPEC.md NOTES > FAB scroll show/hide. Drives a shared value
-  // directly from the UI-thread scroll handler — no React state, so scroll
-  // never triggers a re-render (per working-agreement note A). Reduced
-  // motion: never touch fabVisible, so it stays at its initial 1 (FAB stays
-  // visible, per the C1-established reduced-motion pattern).
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    if (reducedMotion) return;
-    const y = event.contentOffset.y;
-    const delta = y - lastScrollY.value;
-    if (delta > 8 && y > 40) {
-      fabVisible.value = withTiming(0, { duration: duration.fabScrollToggle });
-    } else if (delta < -8 || y <= 40) {
-      fabVisible.value = withTiming(1, { duration: duration.fabScrollToggle });
-    }
-    lastScrollY.value = y;
-  });
 
   const {
     overdue,
@@ -338,13 +314,12 @@ export function NotesListScreen({ navigation }: Props) {
         />
       )}
 
-      <Animated.FlatList
+      <FlatList
         style={styles.flatlist}
         data={railItems}
         keyExtractor={(item) => item.key}
-        contentContainerStyle={styles.list}
-        onScroll={scrollHandler}
-        scrollEventThrottle={16}
+        contentContainerStyle={[styles.list, { paddingBottom: scrollClearance }]}
+        scrollIndicatorInsets={{ bottom: scrollClearance }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -387,7 +362,7 @@ export function NotesListScreen({ navigation }: Props) {
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>Καμία σημείωση ακόμα</Text>
               <Text style={styles.emptyHint}>
-                Πατήστε «+ Εγγραφή» για να καταγράψετε την πρώτη σας σημείωση.
+                Πάτησε το μικρόφωνο για νέα ηχογράφηση
               </Text>
             </View>
           )
@@ -411,11 +386,6 @@ export function NotesListScreen({ navigation }: Props) {
             />
           )
         }
-      />
-
-      <RecordFab
-        onPress={() => navigation.navigate("Record")}
-        visible={fabVisible}
       />
 
       <View
@@ -469,7 +439,6 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: spacing.base,
     paddingTop: spacing.base,
-    paddingBottom: spacing.listBottomInset,
   },
   emptySearch: {
     ...type.body,

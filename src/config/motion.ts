@@ -31,14 +31,11 @@ export const duration = {
   checkboxCheckmarkFadeOut: 150, // complete -> pending: checkmark opacity 1 -> 0
   checkboxTextFade: 200, // task text opacity 1.0 <-> 0.5 on complete/un-complete
 
-  // ANIMATION_SPEC.md TASKS > Filter Pills / Task Card Deletion, and NOTES >
-  // FAB. Named per-feature (not aliased to base/medium/slow) for the same
+  // ANIMATION_SPEC.md TASKS > Filter Pills / Task Card Deletion. Named per-feature (not aliased to base/medium/slow) for the same
   // reason as the checkbox entries above.
   filterPillSwap: 200, // pill active/inactive fill crossfade — task filter pills (TaskFilterBar)
   taskDelete: 300, // task card exit: height/opacity/scale collapse
   taskEnter: 200, // task card entrance: plain FadeIn when a filter re-admits a row
-  fabScrollToggle: 250, // notes FAB translateY+opacity on scroll show/hide
-  fabShadowPulse: 2000, // notes FAB idle shadow radius/opacity loop
 
   // ANIMATION_SPEC.md NOTES (HOME) — staggered card entry, press, search focus.
   cardEntry: 300, // note card entry: opacity 0->1, translateY 12->0
@@ -77,47 +74,23 @@ export const spring = {
   // spring above) — chosen to settle in ~300ms with a light overshoot,
   // matching the modal spring's crispness.
   recordMorph: { damping: 18, stiffness: 220 },
-  // ANIMATION_SPEC.md NOTES > FAB Press: "spring back on release" — no
-  // damping/stiffness given, chosen for a snappy settle with minimal
-  // overshoot appropriate for a small press-scale bounce.
-  fabPress: { damping: 15, stiffness: 250 },
+  // DESIGN_SPEC.md section 7 press scale: "spring back" — no damping/stiffness
+  // given, chosen for a snappy settle with minimal overshoot appropriate for a
+  // small press-scale bounce.
+  pressScale: { damping: 15, stiffness: 250 },
   // ANIMATION_SPEC.md NOTES (HOME) > Note card press: "spring back on
-  // release" — same snappy-minimal-overshoot intent as fabPress, tuned
+  // release" — same snappy-minimal-overshoot intent as pressScale, tuned
   // slightly softer since the scale delta here (1.0 -> 0.98) is smaller.
   cardPress: { damping: 16, stiffness: 260 },
   // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "spring back on
-  // release" — same tuning as fabPress (identical press-scale-bounce shape,
-  // 1.0 -> 0.96), given its own semantic name rather than aliasing fabPress
-  // since this is a different feature (login submit, not the notes FAB).
+  // release" — same tuning as pressScale (identical press-scale-bounce shape,
+  // 1.0 -> 0.96), given its own semantic name rather than aliasing pressScale
+  // since this is a different feature (login submit, not shared chrome).
   authButtonPress: { damping: 15, stiffness: 250 },
-  // ANIMATION_SPEC.md GLOBAL > Tab Bar > Icon: active icon scales
-  // 1.0->1.1->1.0 on tap, 200ms spring. Picked damping:15/stiffness:255 —
-  // within the fabPress/cardPress/authButtonPress family (damping 15-16,
-  // stiffness 250-260), roughly their midpoint: snappy enough for a small
-  // icon pop without the softer settle cardPress uses for its larger press area.
-  tabIconPop: { damping: 15, stiffness: 255 },
 } as const;
 
-// ANIMATION_SPEC.md GLOBAL > Tab Bar > Icon: peak scale of the 1.0->1.1->1.0
-// active-icon pop.
-export const tabIconScale = 1.1;
-
-// ANIMATION_SPEC.md NOTES > FAB "Idle pulse: shadow radius 20->28->20,
-// opacity 0.4->0.2->0.4". `radiusFrom`/`opacityFrom` match
-// shadows.dark.fab's resting shadowRadius/shadowOpacity so the loop starts
-// and ends at the FAB's static resting shadow. Not `as const`, same reason
-// as pulseRing/recordGlow above.
-export const fabShadow: {
-  radiusFrom: number;
-  radiusTo: number;
-  opacityFrom: number;
-  opacityTo: number;
-} = {
-  radiusFrom: 20,
-  radiusTo: 28,
-  opacityFrom: 0.4,
-  opacityTo: 0.2,
-};
+// DESIGN_SPEC.md section 7: press scale on every shared pressable (PressableScale).
+export const pressScaleTo = 0.97;
 
 // Record button morph radii (ANIMATION_SPEC.md RECORD > Record Button Press:
 // "borderRadius 140->40"). The spec's 140 assumes a 140px button; this app's
