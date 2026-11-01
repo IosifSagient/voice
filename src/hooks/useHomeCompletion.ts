@@ -1,0 +1,301 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo } from "react-native";
+import * as Haptics from "expo-haptics";
+import { duration, type TaskPhase } from "../config/motion";
+import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
+import type { TaskWithContext } from "../types/tasks";
+
+type Actions = {
+  complete: (task: TaskWithContext) => Promise<boolean>;
+  reopen: (id: string) => Promise<boolean>;
+  remove: (task: TaskWithContext) => Promise<boolean>;
+  dismiss: (id: string) => void;
+};
+
+export type HomeSnackbar = {
+  key: number;
+  visible: boolean;
+  message: string;
+  actionLabel?: string;
+};
+
+// What one row is busy with. A task with a run is ignored by further taps, except
+// a "reversal": the failed completion is already over, so it can be tried again.
+type Run = {
+  kind: "completion" | "reversal" | "undo" | "reopen" | "delete";
+  timers: ReturnType<typeof setTimeout>[];
+  write: Promise<boolean> | null;
+  cancelled: boolean;
+};
+
+const COPY = {
+  completed: "Η εργασία ολοκληρώθηκε",
+  completeFailed: "Η εργασία δεν ολοκληρώθηκε",
+  undo: "Αναίρεση",
+  undone: "Η ολοκλήρωση αναιρέθηκε",
+  undoFailed: "Η αναίρεση απέτυχε",
+  deleteFailed: "Η διαγραφή απέτυχε",
+} as const;
+
+// Home's completion and delete timelines (ANIMATION_SPEC.md TASKS). Everything is
+// timed here in JS: the row and checkbox only draw the phase they're given.
+export function useHomeCompletion({ complete, reopen, remove, dismiss }: Actions) {
+  const reducedMotion = useReducedMotionPreference();
+  const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
+  const [snackbar, setSnackbar] = useState<HomeSnackbar>({
+    key: 0,
+    visible: false,
+    message: "",
+  });
+
+  const runs = useRef(new Map<string, Run>());
+  // The task behind the undo snackbar on screen. Only the latest one is undoable.
+  const undoTarget = useRef<string | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    const active = runs.current;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.forEach((run) => {
+        run.cancelled = true;
+        run.timers.forEach(clearTimeout);
+      });
+      active.clear();
+    };
+  }, []);
+
+  const setPhase = useCallback((id: string, phase: TaskPhase) => {
+    setPhases((current) => {
+      const next = { ...current };
+      if (phase === "idle") delete next[id];
+      else next[id] = phase;
+      return next;
+    });
+  }, []);
+
+  const endRun = useCallback((id: string, run: Run) => {
+    run.cancelled = true;
+    run.timers.forEach(clearTimeout);
+    if (runs.current.get(id) === run) runs.current.delete(id);
+  }, []);
+
+  const beginRun = useCallback(
+    (id: string, kind: Run["kind"]) => {
+      const previous = runs.current.get(id);
+      if (previous) endRun(id, previous);
+      const run: Run = { kind, timers: [], write: null, cancelled: false };
+      runs.current.set(id, run);
+      return run;
+    },
+    [endRun],
+  );
+
+  const showSnackbar = useCallback((message: string, undoId: string | null = null) => {
+    undoTarget.current = undoId;
+    setSnackbar((current) => ({
+      key: current.key + 1,
+      visible: true,
+      message,
+      actionLabel: undoId ? COPY.undo : undefined,
+    }));
+  }, []);
+
+  const dismissSnackbar = useCallback(() => {
+    undoTarget.current = null;
+    setSnackbar((current) => ({ ...current, visible: false }));
+  }, []);
+
+  const dropUndoFor = useCallback(
+    (id: string) => {
+      if (undoTarget.current === id) dismissSnackbar();
+    },
+    [dismissSnackbar],
+  );
+
+  const finishRow = useCallback(
+    (id: string, run: Run) => {
+      endRun(id, run);
+      setPhase(id, "idle");
+      dismiss(id);
+    },
+    [endRun, setPhase, dismiss],
+  );
+
+  const startCompletion = useCallback(
+    (task: TaskWithContext) => {
+      const { id } = task;
+      const run = beginRun(id, "completion");
+      let holdOver = reducedMotion;
+      let written = false;
+
+      const collapse = () => {
+        showSnackbar(COPY.completed, id);
+        AccessibilityInfo.announceForAccessibility(COPY.completed);
+        if (reducedMotion) {
+          finishRow(id, run);
+          return;
+        }
+        setPhase(id, "collapsing");
+        run.timers.push(setTimeout(() => finishRow(id, run), duration.completionCollapse));
+      };
+
+      const fail = () => {
+        endRun(id, run);
+        showSnackbar(COPY.completeFailed);
+        if (reducedMotion) {
+          setPhase(id, "idle");
+          return;
+        }
+        const reversal = beginRun(id, "reversal");
+        setPhase(id, "reversing");
+        reversal.timers.push(
+          setTimeout(() => {
+            endRun(id, reversal);
+            setPhase(id, "idle");
+          }, duration.checkboxUnfill),
+        );
+      };
+
+      setPhase(id, reducedMotion ? "holding" : "filling");
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch((e) => {
+        console.error("[useHomeCompletion:startCompletion] haptic failed", e);
+      });
+      if (!reducedMotion) {
+        run.timers.push(
+          setTimeout(() => setPhase(id, "holding"), duration.completionFill),
+          setTimeout(() => {
+            holdOver = true;
+            if (written) collapse();
+          }, duration.completionHoldEnd),
+        );
+      }
+
+      run.write = complete(task);
+      run.write.then((ok) => {
+        if (run.cancelled) return;
+        if (!ok) {
+          fail();
+          return;
+        }
+        written = true;
+        if (holdOver) collapse();
+      });
+    },
+    [reducedMotion, complete, beginRun, endRun, setPhase, showSnackbar, finishRow],
+  );
+
+  const startReopen = useCallback(
+    async (id: string) => {
+      const run = beginRun(id, "reopen");
+      dropUndoFor(id);
+      setPhase(id, "reopening");
+      const ok = await reopen(id);
+      if (!mounted.current) return;
+      endRun(id, run);
+      setPhase(id, "idle");
+      if (!ok) showSnackbar(COPY.undoFailed);
+    },
+    [reopen, beginRun, endRun, setPhase, dropUndoFor, showSnackbar],
+  );
+
+  const onToggle = useCallback(
+    (task: TaskWithContext) => {
+      const run = runs.current.get(task.id);
+      if (run && run.kind !== "reversal") return;
+      if (task.status === "done") startReopen(task.id);
+      else startCompletion(task);
+    },
+    [startCompletion, startReopen],
+  );
+
+  // The task on the snackbar, whatever else is running. With no snackbar up, the
+  // newest completion still in progress.
+  const undo = useCallback(async () => {
+    const newestCompletion = () =>
+      Array.from(runs.current)
+        .reverse()
+        .find(([, run]) => run.kind === "completion")?.[0] ?? null;
+    const id = undoTarget.current ?? newestCompletion();
+    if (!id) return;
+
+    dismissSnackbar();
+    const prior = runs.current.get(id);
+    const run = beginRun(id, "undo");
+    setPhase(id, "undoing");
+
+    // A write still in flight has to land before it can be undone.
+    const written = prior?.write ? await prior.write : true;
+    const ok = written && (await reopen(id));
+    if (!mounted.current) return;
+    endRun(id, run);
+    setPhase(id, "idle");
+    if (!written) return;
+    if (ok) {
+      AccessibilityInfo.announceForAccessibility(COPY.undone);
+    } else {
+      // Still completed, so the open row it may have kept has to go.
+      dismiss(id);
+      showSnackbar(COPY.undoFailed);
+    }
+  }, [reopen, dismiss, beginRun, endRun, setPhase, dismissSnackbar, showSnackbar]);
+
+  const onDelete = useCallback(
+    async (task: TaskWithContext) => {
+      const { id } = task;
+      const prior = runs.current.get(id);
+      if (prior && prior.kind !== "completion" && prior.kind !== "reversal") return;
+
+      const run = beginRun(id, "delete");
+      dropUndoFor(id);
+      // The confirmation can land mid-completion: let that write finish first.
+      const wasCompleted = prior?.write ? await prior.write : false;
+      const ok = await remove(task);
+      if (!mounted.current) return;
+
+      if (!ok) {
+        endRun(id, run);
+        setPhase(id, "idle");
+        if (wasCompleted) dismiss(id);
+        showSnackbar(COPY.deleteFailed);
+        return;
+      }
+      if (reducedMotion) {
+        finishRow(id, run);
+        return;
+      }
+      setPhase(id, "deleting");
+      run.timers.push(setTimeout(() => finishRow(id, run), duration.taskDelete));
+    },
+    [
+      reducedMotion,
+      remove,
+      dismiss,
+      beginRun,
+      endRun,
+      setPhase,
+      dropUndoFor,
+      showSnackbar,
+      finishRow,
+    ],
+  );
+
+  const phaseOf = useCallback((id: string): TaskPhase => phases[id] ?? "idle", [phases]);
+
+  // These rows are in doneTasks but still showing as open.
+  const isCompleting = useCallback(
+    (id: string) => {
+      const phase = phases[id];
+      return (
+        phase === "filling" ||
+        phase === "holding" ||
+        phase === "collapsing" ||
+        phase === "undoing"
+      );
+    },
+    [phases],
+  );
+
+  return { phaseOf, isCompleting, onToggle, onDelete, undo, snackbar, dismissSnackbar };
+}

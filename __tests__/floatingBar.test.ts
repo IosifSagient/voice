@@ -6,6 +6,7 @@ describe("floatingBarLayout", () => {
       barBottom: 34,
       scrollClearance: 112,
       chatDock: 104,
+      undoBottom: 104,
     });
   });
 
@@ -14,6 +15,7 @@ describe("floatingBarLayout", () => {
       barBottom: 16,
       scrollClearance: 94,
       chatDock: 86,
+      undoBottom: 86,
     });
   });
 });

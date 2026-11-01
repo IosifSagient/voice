@@ -42,7 +42,28 @@ export const duration = {
   cardEntryStagger: 60, // per-card delay offset on initial mount / pull-to-refresh
   cardPress: 150, // note card press-in: scale 1.0 -> 0.98
   searchFocus: 200, // search input border/glow transition on focus
+
+  // ANIMATION_SPEC.md TASKS > Row Exit on Completion.
+  completionFill: 200, // tap to full ring, when the check springs in
+  completionHoldEnd: 600, // tap to the earliest collapse, write permitting
+  completionCollapse: 200, // row height/opacity collapse
 } as const;
+
+// One task row's place in Home's completion or delete sequence
+// (hooks/useHomeCompletion.ts drives it, TaskRow and TaskCheckbox draw it).
+// Here because both layers can import config, and neither can import the other.
+export type TaskPhase =
+  | "idle"
+  | "filling" // ring filling, no check yet
+  | "holding" // full ring and check
+  | "collapsing" // completed, row folding away
+  | "reversing" // the completion write failed, ring emptying
+  | "undoing" // undo running, row coming back
+  | "reopening" // a done row's checkbox was tapped, ring emptying
+  | "deleting"; // deleted, row folding away
+
+// ANIMATION_SPEC.md TASKS > Task Row Deletion.
+export const taskDeleteScale = 0.95;
 
 // Task text nudge distance (ANIMATION_SPEC.md TASKS > Task Text on
 // Complete): translateX 0 -> 2 -> 0, px.
@@ -87,6 +108,9 @@ export const spring = {
   // 1.0 -> 0.96), given its own semantic name rather than aliasing pressScale
   // since this is a different feature (login submit, not shared chrome).
   authButtonPress: { damping: 15, stiffness: 250 },
+  // ANIMATION_SPEC.md TASKS > Checkbox Toggle: spring scale 0->1. No numbers
+  // given, chosen for a visible pop that settles inside the 400ms hold.
+  checkPop: { damping: 12, stiffness: 300 },
 } as const;
 
 // DESIGN_SPEC.md section 7: press scale on every shared pressable (PressableScale).

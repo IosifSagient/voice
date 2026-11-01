@@ -4,11 +4,36 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { PressableScale } from "../src/components/PressableScale";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { TaskRow } from "../src/components/TaskRow";
+import type { TaskPhase } from "../src/config/motion";
 import { colors } from "../src/config/theme";
 import type { TaskWithContext } from "../src/types/tasks";
 
 // The real icon loads its font asynchronously, outside act().
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+
+let mockReducedMotion = false;
+jest.mock("../src/lib/useReducedMotionPreference", () => ({
+  useReducedMotionPreference: () => mockReducedMotion,
+}));
+
+const mockUpdaters = new Map<object, () => Record<string, any>>();
+const mockWithTiming = jest.fn((value: number, _config: unknown) => value);
+jest.mock("react-native-reanimated", () => ({
+  ...jest.requireActual("react-native-reanimated"),
+  __esModule: true,
+  default: jest.requireActual("react-native-reanimated").default,
+  withTiming: (value: number, config: unknown) => mockWithTiming(value, config),
+  useAnimatedStyle: (updater: () => Record<string, any>) => {
+    const style = {};
+    mockUpdaters.set(style, updater);
+    return style;
+  },
+}));
+
+beforeEach(() => {
+  mockReducedMotion = false;
+  mockWithTiming.mockClear();
+});
 
 const NOW = new Date(2026, 10, 3, 10, 0); // Tuesday 3 November 2026
 
@@ -183,5 +208,124 @@ describe("TaskRow — actions", () => {
     expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
     act(() => confirmButtons()[1].onPress!());
     expect(onDelete).toHaveBeenCalledWith(task);
+  });
+});
+
+describe("TaskRow — phase", () => {
+  function renderPhase(status: TaskWithContext["status"] = "open") {
+    const task = mkTask({ status });
+    const base = { task, now: NOW, onOpen: jest.fn(), onToggle: jest.fn(), onDelete: jest.fn() };
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(TaskRow, base));
+    });
+    const setPhase = (phase: TaskPhase) =>
+      act(() => renderer.update(React.createElement(TaskRow, { ...base, phase })));
+    const wrapper = () => renderer.root.findAll((n) => n.props.testID === "task-row-collapse")[0];
+    const collapse = () => {
+      const style = [wrapper().props.style].flat().find((s: object) => mockUpdaters.has(s));
+      return mockUpdaters.get(style)!();
+    };
+    const layout = () => {
+      const row = renderer.root.findAll(
+        (n) => typeof n.type === "string" && typeof n.props.onLayout === "function",
+      )[0];
+      act(() => row.props.onLayout({ nativeEvent: { layout: { height: 60 } } }));
+    };
+    const checkbox = () => renderer.root.findByType(TaskCheckbox).props;
+    return { renderer, setPhase, wrapper, collapse, layout, checkbox };
+  }
+
+  it.each<[TaskPhase, boolean, boolean]>([
+    ["idle", false, false],
+    ["filling", true, false],
+    ["holding", true, true],
+    ["collapsing", true, true],
+    ["reversing", false, false],
+    ["undoing", false, false],
+    ["deleting", false, false],
+  ])("an open row in %s: checked %s, check %s", (phase, checked, showCheck) => {
+    const { setPhase, checkbox } = renderPhase();
+    setPhase(phase);
+    expect(checkbox().checked).toBe(checked);
+    expect(checkbox().showCheck).toBe(showCheck);
+  });
+
+  it("a done row empties while reopening, and stays checked when idle or deleting", () => {
+    const { setPhase, checkbox } = renderPhase("done");
+    expect(checkbox().checked).toBe(true);
+    setPhase("reopening");
+    expect(checkbox().checked).toBe(false);
+    setPhase("idle");
+    expect(checkbox().checked).toBe(true);
+    setPhase("deleting");
+    expect(checkbox().checked).toBe(true);
+  });
+
+  it("rests at auto height, unclipped, so the checkbox target isn't cut off", () => {
+    const { collapse, wrapper } = renderPhase();
+    expect(collapse()).toMatchObject({ height: "auto", opacity: 1 });
+    expect(StyleSheet.flatten(wrapper().props.style).overflow).toBeUndefined();
+    expect(mockWithTiming).not.toHaveBeenCalled();
+  });
+
+  it("collapsing: height and opacity to 0 over 200ms, clipped, with no scale", () => {
+    const { setPhase, collapse, wrapper, layout } = renderPhase();
+    layout();
+    setPhase("collapsing");
+    expect(mockWithTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 200 }));
+    expect(collapse()).toEqual({ height: 0, opacity: 0, transform: [{ scale: 1 }] });
+    expect(StyleSheet.flatten(wrapper().props.style).overflow).toBe("hidden");
+  });
+
+  it("deleting: 300ms, and scales to 0.95", () => {
+    const { setPhase, collapse, layout } = renderPhase();
+    layout();
+    setPhase("deleting");
+    expect(mockWithTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 300 }));
+    expect(collapse()).toEqual({ height: 0, opacity: 0, transform: [{ scale: 0.95 }] });
+  });
+
+  it("comes back to auto height when an undo interrupts the collapse", () => {
+    const { setPhase, collapse, layout } = renderPhase();
+    layout();
+    setPhase("collapsing");
+    setPhase("undoing");
+    expect(mockWithTiming).toHaveBeenLastCalledWith(1, expect.anything());
+    expect(collapse()).toMatchObject({ height: "auto", opacity: 1 });
+  });
+
+  it("is instant under reduced motion", () => {
+    mockReducedMotion = true;
+    const { setPhase, collapse, layout } = renderPhase();
+    layout();
+    setPhase("deleting");
+    expect(collapse()).toMatchObject({ height: 0, opacity: 0 });
+    expect(mockWithTiming).not.toHaveBeenCalled();
+  });
+
+  it("keeps the accessible checkbox and content as siblings in every phase", () => {
+    const { renderer, setPhase } = renderPhase();
+    setPhase("collapsing");
+    const content = renderer.root
+      .findAllByType(PressableScale)
+      .find((node) => node.props.accessibilityRole === "button")!;
+    expect(content.findAllByType(TaskCheckbox)).toHaveLength(0);
+    expect(content.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
+    expect(renderer.root.findByType(TaskCheckbox).props.label).toBe("Ολοκλήρωση: Να πάρω τον γιατρό");
+  });
+
+  it("stays memoised: unchanged props don't re-render it", () => {
+    const task = mkTask();
+    const base = { task, now: NOW, onOpen: jest.fn(), onToggle: jest.fn(), onDelete: jest.fn() };
+    const formatSpy = jest.spyOn(jest.requireActual("../src/lib/taskMeta"), "formatTaskMeta");
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(TaskRow, { ...base, phase: "idle" }));
+    });
+    const before = formatSpy.mock.calls.length;
+    act(() => renderer.update(React.createElement(TaskRow, { ...base, phase: "idle" })));
+    expect(formatSpy.mock.calls.length).toBe(before);
+    formatSpy.mockRestore();
   });
 });

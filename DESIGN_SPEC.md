@@ -344,6 +344,8 @@ Copy uses the informal singular throughout and calls these items "εργασίε
 | Completion failure | Snackbar "Η εργασία δεν ολοκληρώθηκε" | The row returns to open |
 | Undo failure | Snackbar "Η αναίρεση απέτυχε" | No action |
 | Reopen failure | Snackbar "Η αναίρεση απέτυχε" | The row stays completed |
+| Delete failure | Snackbar "Η διαγραφή απέτυχε" | The row stays |
+| Undo success | VoiceOver announces "Η ολοκλήρωση αναιρέθηκε" | No snackbar |
 | Refresh failure with a list showing | No message | The list stays |
 | Row delete confirmation | "Διαγραφή εργασίας;" | Existing buttons: Άκυρο, Διαγραφή |
 

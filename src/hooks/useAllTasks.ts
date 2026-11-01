@@ -26,7 +26,10 @@ function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWi
   return [...doneTasks.slice(0, index), task, ...doneTasks.slice(index)];
 }
 
-// Home's data hook: both uncapped task lists, plus complete, reopen and remove.
+// Home's data hook: both uncapped task lists, plus complete, reopen, remove and
+// dismiss. complete and remove leave the row in place so the screen can animate
+// it away, and dismiss is what takes it out. A refresh in that gap may remove the
+// row early, which is accepted.
 export function useAllTasks() {
   const [state, setState] = useState<State>({
     openTasks: [],
@@ -39,6 +42,10 @@ export function useAllTasks() {
   // Bumped by every load, so a slow load that was overtaken drops its result
   // and can't overwrite newer data (same approach as services/widgetSync.ts).
   const generation = useRef(0);
+
+  // Deleted rows waiting for dismiss, which also takes these out of doneTasks.
+  // A completed row has to stay there.
+  const deleted = useRef(new Set<string>());
 
   // `loading` is only ever true for the first load, and the lists stay in place
   // during later ones, so a refresh causes no visible change until it lands.
@@ -60,9 +67,10 @@ export function useAllTasks() {
 
   useRefreshOnActive(refresh);
 
-  // No reload: the row moves from openTasks to doneTasks as soon as the write
-  // succeeds. Bumping the generation drops any load already in flight, which may
-  // have read the task before this write and would otherwise put it back.
+  // No reload: the row joins doneTasks as soon as the write succeeds, and stays
+  // in openTasks until dismiss. Bumping the generation drops any load already in
+  // flight, which may have read the task before this write and would otherwise
+  // put it back.
   const complete = useCallback(async (task: TaskWithContext): Promise<boolean> => {
     const ok = await completeTask(task);
     if (!ok) return false;
@@ -70,7 +78,6 @@ export function useAllTasks() {
     setState((s) => ({
       ...s,
       loading: false,
-      openTasks: s.openTasks.filter((t) => t.id !== task.id),
       doneTasks: s.doneTasks.some((t) => t.id === task.id)
         ? s.doneTasks
         : insertDone(s.doneTasks, { ...task, status: 'done', notificationId: null }),
@@ -84,8 +91,18 @@ export function useAllTasks() {
     return ok;
   }, [refresh]);
 
+  const dismiss = useCallback((id: string) => {
+    const wasDeleted = deleted.current.delete(id);
+    setState((s) => ({
+      ...s,
+      openTasks: s.openTasks.filter((t) => t.id !== id),
+      doneTasks: wasDeleted ? s.doneTasks.filter((t) => t.id !== id) : s.doneTasks,
+    }));
+  }, []);
+
   // Resolves false only when the delete itself fails: after that the task really
-  // is gone, so a reminder cleanup failure is logged rather than reported.
+  // is gone, so a reminder cleanup failure is logged rather than reported. The
+  // row stays in its list until dismiss.
   const remove = useCallback(async (task: TaskWithContext): Promise<boolean> => {
     let reminderIds: ReminderIds | null;
     try {
@@ -95,11 +112,7 @@ export function useAllTasks() {
       return false;
     }
     generation.current++;
-    setState((s) => ({
-      ...s,
-      openTasks: s.openTasks.filter((t) => t.id !== task.id),
-      doneTasks: s.doneTasks.filter((t) => t.id !== task.id),
-    }));
+    deleted.current.add(task.id);
     if (reminderIds?.calendarEventId) {
       try {
         await removeReminder(reminderIds.calendarEventId);
@@ -117,5 +130,5 @@ export function useAllTasks() {
     return true;
   }, []);
 
-  return { ...state, refresh, complete, reopen, remove };
+  return { ...state, refresh, complete, reopen, remove, dismiss };
 }

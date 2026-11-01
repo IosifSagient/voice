@@ -8,6 +8,7 @@ export function floatingBarLayout(insetsBottom: number) {
     barBottom,
     scrollClearance: barBottom + floatingBar.barHeight + floatingBar.clearanceGap,
     chatDock: barBottom + floatingBar.barHeight + floatingBar.chatDockGap,
+    undoBottom: barBottom + floatingBar.barHeight + floatingBar.undoGap,
   };
 }
 

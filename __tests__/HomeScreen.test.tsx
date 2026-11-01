@@ -1,9 +1,10 @@
 import * as React from "react";
-import { RefreshControl, SectionList, Text } from "react-native";
+import { RefreshControl, SectionList, StyleSheet, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AvatarButton } from "../src/components/AvatarButton";
 import { CompletedLink } from "../src/components/CompletedLink";
 import { HomeSectionLabel } from "../src/components/HomeSectionLabel";
+import { Snackbar } from "../src/components/Snackbar";
 import { SummaryChips } from "../src/components/SummaryChips";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { HomeScreen } from "../src/screens/HomeScreen";
@@ -11,6 +12,11 @@ import type { TaskWithContext } from "../src/types/tasks";
 
 // The real icon loads its font asynchronously, outside act().
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: "light" },
+}));
 
 jest.mock("react-native-safe-area-context", () => ({
   ...jest.requireActual("react-native-safe-area-context"),
@@ -27,6 +33,7 @@ const mockHook = {
   complete: jest.fn(async () => true),
   reopen: jest.fn(async () => true),
   remove: jest.fn(async () => true),
+  dismiss: jest.fn(),
 };
 jest.mock("../src/hooks/useAllTasks", () => ({ useAllTasks: () => mockHook }));
 
@@ -288,6 +295,85 @@ describe("HomeScreen — Completed", () => {
 
     await act(async () => rowOf(renderer, "d").props.onOpen(task));
     expect(navigation.navigate).toHaveBeenCalledWith("NoteDetail", { id: "note-d" });
+  });
+});
+
+describe("HomeScreen — completion", () => {
+  const open = () => mkTask("t", "2026-11-03");
+  const doneCopy = () => mkTask("t", "2026-11-03", { status: "done", notificationId: null });
+  const finish = () => act(async () => jest.advanceTimersByTime(800));
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it("passes the row its phase", async () => {
+    mockHook.openTasks = [open()];
+    const renderer = await render();
+    expect(rowOf(renderer, "t").props.phase).toBe("idle");
+
+    await act(async () => rowOf(renderer, "t").props.onToggle(open()));
+    expect(rowOf(renderer, "t").props.phase).toBe("filling");
+  });
+
+  it("hides a completing task from Ολοκληρωμένες and its count, then shows it once", async () => {
+    mockHook.openTasks = [open()];
+    mockHook.doneTasks = [mkTask("other", null, { status: "done" })];
+    const renderer = await render();
+    await act(async () => renderer.root.findByType(CompletedLink).props.onPress());
+
+    mockHook.doneTasks = [doneCopy(), ...mockHook.doneTasks];
+    await act(async () => rowOf(renderer, "t").props.onToggle(open()));
+    expect(renderer.root.findByType(CompletedLink).props.count).toBe(1);
+    expect(rowIds(renderer).filter((id) => id === "t")).toHaveLength(1);
+
+    await finish();
+    expect(mockHook.dismiss).toHaveBeenCalledWith("t");
+    mockHook.openTasks = [];
+    await act(async () => renderer.update(React.createElement(HomeScreen, { navigation, route: {} as any })));
+    expect(renderer.root.findByType(CompletedLink).props.count).toBe(2);
+    expect(rowIds(renderer).filter((id) => id === "t")).toHaveLength(1);
+  });
+
+  it("hides the Completed link when its only row is still completing", async () => {
+    mockHook.openTasks = [open()];
+    mockHook.doneTasks = [doneCopy()];
+    const renderer = await render();
+    expect(renderer.root.findByType(CompletedLink).props.count).toBe(1);
+
+    await act(async () => rowOf(renderer, "t").props.onToggle(open()));
+    expect(renderer.root.findAllByType(CompletedLink)).toHaveLength(0);
+  });
+
+  it("chips keep following openTasks during the hold", async () => {
+    mockHook.openTasks = [open()];
+    const renderer = await render();
+    await act(async () => rowOf(renderer, "t").props.onToggle(open()));
+    expect(renderer.root.findByType(SummaryChips).props.total).toBe(1);
+  });
+
+  it("floats the snackbar at undoBottom, above the bar and capture button", async () => {
+    mockHook.openTasks = [open()];
+    const renderer = await render();
+    await act(async () => rowOf(renderer, "t").props.onToggle(open()));
+    await finish();
+
+    const float = renderer.root.findAll((n) => n.props.testID === "home-snackbar")[0];
+    expect(StyleSheet.flatten(float.props.style)).toMatchObject({
+      position: "absolute",
+      bottom: 104,
+      left: 16,
+      right: 16,
+    });
+    expect(float.props.pointerEvents).toBe("box-none");
+    const snackbar = float.findByType(Snackbar).props;
+    expect(snackbar).toMatchObject({
+      visible: true,
+      message: "Η εργασία ολοκληρώθηκε",
+      actionLabel: "Αναίρεση",
+    });
+
+    await act(async () => snackbar.onAction());
+    expect(mockHook.reopen).toHaveBeenCalledWith("t");
   });
 });
 

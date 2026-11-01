@@ -320,6 +320,9 @@ export const radii = {
   // Home (DESIGN_SPEC.md section 4).
   checkbox: 11,
   chip:     16,
+
+  // Snackbar (DESIGN_SPEC.md section 5).
+  snackbar: 16,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).
@@ -385,6 +388,12 @@ export const taskCheckbox = {
   iconSize:  16,
 } as const;
 
+// Snackbar (DESIGN_SPEC.md section 5).
+export const snackbar = {
+  minHeight:    48,
+  actionTarget: 44,
+} as const;
+
 // Avatar button (DESIGN_SPEC.md section 5). The spec gives no icon size.
 export const avatar = {
   size:     44,
@@ -402,6 +411,7 @@ export const floatingBar = {
   minBottom:        16, // bar offset on devices with no bottom inset
   clearanceGap:     16, // last scroll row to the top of the bar
   chatDockGap:      8,  // Chat input to the top of the bar
+  undoGap:          8,  // Home's undo snackbar to the top of the bar
   tabIconSize:      24,
   captureIconSize:  26,
 } as const;

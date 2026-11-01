@@ -268,7 +268,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 ChatScreen, AuthScreen, LockScreen, SettingsScreen
   /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useTasks, useTodayTasks,
-                useAllTasks, useRefreshOnActive,
+                useAllTasks, useHomeCompletion, useRefreshOnActive,
                 useNoteActionItems, useNotificationSettings, useAgentChat, useAuth,
                 useAppLock
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
@@ -285,7 +285,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 tasks.ts, calendar.ts, navigation.ts
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
                 greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
-                floatingBar.ts (bar offset, scroll clearance, Chat dock),
+                floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
                 useKeyboardVisible.ts, avatarInitial.ts
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key)
@@ -333,7 +333,18 @@ Hard invariants — a violation is a BUG, not a style choice:
   it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
   background → active) and the only hook that imports `@react-navigation`.
-  `useAllTasks` is Home's data hook: both uncapped task lists, complete, reopen and remove.
+  `useAllTasks` is Home's data hook: both uncapped task lists, complete, reopen, remove
+  and dismiss. `complete(task)` writes and adds the row to `doneTasks`, and `remove(task)`
+  writes; both resolve a boolean and leave the row showing until `dismiss(id)` takes it
+  out of `openTasks` (and out of `doneTasks` too after a delete). A refresh in that gap
+  may remove the row early, which is accepted.
+- `useHomeCompletion` owns Home's completion and delete timelines: per-task `TaskPhase`
+  (declared in `config/motion.ts`, so hooks and components can share it), JS timers, the
+  haptic, VoiceOver announcements and the snackbar state, with no navigation or db imports.
+  TaskRow and TaskCheckbox only draw the phase they're given and hold no timers.
+- `Snackbar` never positions itself: the caller floats it. Notes, NoteDetail and Chat
+  keep it at the top; Home places it at `undoBottom` (`barBottom + 62 + 8`) from
+  `useFloatingBarLayout`, above the bar and capture button.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
   modal open) — anything touching the pipeline belongs in a hook.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
@@ -400,7 +411,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 97 suites / 957 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 99 suites / 1027 tests passing, 0 failures — ground truth as of
   2026-11-01; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

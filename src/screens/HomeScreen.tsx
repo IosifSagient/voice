@@ -9,12 +9,14 @@ import type {
   NativeStackScreenProps,
 } from "@react-navigation/native-stack";
 import { useAllTasks } from "../hooks/useAllTasks";
+import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
 import { HomeHeader } from "../components/HomeHeader";
 import { HomeSectionLabel } from "../components/HomeSectionLabel";
+import { Snackbar } from "../components/Snackbar";
 import { TaskRow } from "../components/TaskRow";
-import { colors, spacing } from "../config/theme";
+import { colors, floatingBar, spacing } from "../config/theme";
 import { avatarInitial } from "../lib/avatarInitial";
 import { formatHomeHeader } from "../lib/dateFormat";
 import { useFloatingBarLayout } from "../lib/floatingBar";
@@ -32,10 +34,22 @@ type Props = CompositeScreenProps<
 const COMPLETED_KEY = "completed";
 
 export function HomeScreen({ navigation, email }: Props) {
-  const { openTasks, doneTasks, loadedAt, loading, error, refresh, complete, reopen, remove } =
-    useAllTasks();
+  const {
+    openTasks,
+    doneTasks,
+    loadedAt,
+    loading,
+    error,
+    refresh,
+    complete,
+    reopen,
+    remove,
+    dismiss,
+  } = useAllTasks();
+  const { phaseOf, isCompleting, onToggle, onDelete, undo, snackbar, dismissSnackbar } =
+    useHomeCompletion({ complete, reopen, remove, dismiss });
   const insets = useSafeAreaInsets();
-  const { scrollClearance } = useFloatingBarLayout();
+  const { scrollClearance, undoBottom } = useFloatingBarLayout();
   const [mountedAt] = useState(() => new Date());
   const [completedExpanded, setCompletedExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -43,38 +57,31 @@ export function HomeScreen({ navigation, email }: Props) {
 
   const openSections = useMemo(() => groupHomeTasks(openTasks, now), [openTasks, now]);
 
+  // A completing task is already in doneTasks while its open row is still showing.
+  const visibleDone = useMemo(
+    () => doneTasks.filter((task) => !isCompleting(task.id)),
+    [doneTasks, isCompleting],
+  );
+
   // The Completed link is the header of a final section, so a long list stays
   // virtualized once it's expanded. SectionList draws the header of a section
   // with no rows, which is what keeps the link there when collapsed.
   const sections = useMemo<HomeSection[]>(() => {
-    if (doneTasks.length === 0) return openSections;
+    if (visibleDone.length === 0) return openSections;
     return [
       ...openSections,
       {
         key: COMPLETED_KEY,
         title: "Ολοκληρωμένες",
         tone: "default",
-        data: completedExpanded ? doneTasks : [],
+        data: completedExpanded ? visibleDone : [],
       },
     ];
-  }, [openSections, doneTasks, completedExpanded]);
+  }, [openSections, visibleDone, completedExpanded]);
 
   const handleOpen = useCallback(
     (task: TaskWithContext) => navigation.navigate("NoteDetail", { id: task.noteId }),
     [navigation],
-  );
-  const handleToggle = useCallback(
-    (task: TaskWithContext) => {
-      if (task.status === "done") reopen(task.id);
-      else complete(task);
-    },
-    [complete, reopen],
-  );
-  const handleDelete = useCallback(
-    (task: TaskWithContext) => {
-      remove(task);
-    },
-    [remove],
   );
 
   const handleRefresh = async () => {
@@ -88,18 +95,19 @@ export function HomeScreen({ navigation, email }: Props) {
       <TaskRow
         task={item}
         now={now}
+        phase={phaseOf(item.id)}
         onOpen={handleOpen}
-        onToggle={handleToggle}
-        onDelete={handleDelete}
+        onToggle={onToggle}
+        onDelete={onDelete}
       />
     ),
-    [now, handleOpen, handleToggle, handleDelete],
+    [now, phaseOf, handleOpen, onToggle, onDelete],
   );
 
   const renderSectionHeader = ({ section }: { section: HomeSection }) =>
     section.key === COMPLETED_KEY ? (
       <CompletedLink
-        count={doneTasks.length}
+        count={visibleDone.length}
         expanded={completedExpanded}
         onPress={() => setCompletedExpanded((expanded) => !expanded)}
       />
@@ -166,9 +174,24 @@ export function HomeScreen({ navigation, email }: Props) {
             {emptyState}
           </>
         }
+        extraData={phaseOf}
         renderItem={renderItem}
         renderSectionHeader={renderSectionHeader}
       />
+      <View
+        testID="home-snackbar"
+        pointerEvents="box-none"
+        style={[styles.snackbar, { bottom: undoBottom }]}
+      >
+        <Snackbar
+          visible={snackbar.visible}
+          message={snackbar.message}
+          actionLabel={snackbar.actionLabel}
+          onAction={undo}
+          onDismiss={dismissSnackbar}
+          restartKey={snackbar.key}
+        />
+      </View>
     </View>
   );
 }
@@ -186,5 +209,10 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.xl,
+  },
+  snackbar: {
+    position: "absolute",
+    left: floatingBar.sideMargin,
+    right: floatingBar.sideMargin,
   },
 });

@@ -227,7 +227,7 @@ describe('useAllTasks — load', () => {
 });
 
 describe('useAllTasks — complete', () => {
-  it('moves the row to its created_at DESC, id DESC position, with no reload', async () => {
+  it('adds the row to its created_at DESC, id DESC position and keeps it open, with no reload', async () => {
     const task = mkTask({ id: 'm', createdAt: 5, notificationId: 'notif-1' });
     mockGetOpen.mockResolvedValue([mkTask({ id: 'other' }), task]);
     mockGetDone.mockResolvedValue([
@@ -246,7 +246,7 @@ describe('useAllTasks — complete', () => {
 
     expect(result).toBe(true);
     expect(mockCompleteTask).toHaveBeenCalledWith(task);
-    expect(ids(getResult().openTasks)).toEqual(['other']);
+    expect(ids(getResult().openTasks)).toEqual(['other', 'm']);
     expect(ids(getResult().doneTasks)).toEqual(['newer', 'z', 'm', 'a', 'older']);
     expect(getResult().doneTasks[2]).toEqual({ ...task, status: 'done', notificationId: null });
     expect(mockGetOpen).toHaveBeenCalledTimes(1);
@@ -292,11 +292,11 @@ describe('useAllTasks — complete', () => {
     await act(async () => {
       const load = getResult().refresh();
       await getResult().complete(task);
-      inFlight.resolve([task]);
+      inFlight.resolve([mkTask({ id: 'stale' })]);
       await load;
     });
 
-    expect(getResult().openTasks).toEqual([]);
+    expect(ids(getResult().openTasks)).toEqual(['m']);
     expect(ids(getResult().doneTasks)).toEqual(['m']);
   });
 
@@ -317,6 +317,29 @@ describe('useAllTasks — complete', () => {
     expect(getResult().openTasks).toEqual([task]);
     expect(getResult().doneTasks).toEqual(done);
     expect(getResult().error).toBeNull();
+  });
+});
+
+describe('useAllTasks — dismiss', () => {
+  it('takes a completed row out of openTasks and leaves it in doneTasks', async () => {
+    const task = mkTask({ id: 'm' });
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'other' }), task]);
+    mockCompleteTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().complete(task);
+    });
+    act(() => getResult().dismiss('m'));
+
+    expect(ids(getResult().openTasks)).toEqual(['other']);
+    expect(ids(getResult().doneTasks)).toEqual(['m']);
+  });
+
+  it('is harmless when a refresh already removed the row', async () => {
+    const { getResult } = await renderUseAllTasks();
+    act(() => getResult().dismiss('gone'));
+    expect(getResult().openTasks).toEqual([]);
   });
 });
 
@@ -368,6 +391,9 @@ describe('useAllTasks — remove', () => {
     expect(mockDelete).toHaveBeenCalledWith('open');
     expect(mockRemoveReminder).toHaveBeenCalledWith('event-1');
     expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
+    expect(ids(getResult().openTasks)).toEqual(['open']);
+
+    act(() => getResult().dismiss('open'));
     expect(ids(getResult().openTasks)).toEqual([]);
     expect(ids(getResult().doneTasks)).toEqual(['done']);
 
@@ -375,6 +401,8 @@ describe('useAllTasks — remove', () => {
     await act(async () => {
       await getResult().remove(done);
     });
+    expect(ids(getResult().doneTasks)).toEqual(['done']);
+    act(() => getResult().dismiss('done'));
     expect(ids(getResult().doneTasks)).toEqual([]);
   });
 
@@ -409,7 +437,7 @@ describe('useAllTasks — remove', () => {
     errorSpy.mockRestore();
   });
 
-  it('returns true and removes the row when reminder cleanup fails after the delete', async () => {
+  it('returns true when reminder cleanup fails after the delete', async () => {
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     mockGetOpen.mockResolvedValue([mkTask()]);
     mockDelete.mockResolvedValue({ calendarEventId: 'event-1', notificationId: 'notif-1' });
@@ -424,7 +452,6 @@ describe('useAllTasks — remove', () => {
 
     expect(ok).toBe(true);
     expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
-    expect(ids(getResult().openTasks)).toEqual([]);
     expect(errorSpy).toHaveBeenCalledWith(
       '[useAllTasks:remove] failed to remove calendar reminder',
       expect.any(Error),
@@ -452,10 +479,10 @@ describe('useAllTasks — remove', () => {
       await getResult().remove(mkTask());
     });
     await act(async () => {
-      inFlight.resolve([mkTask()]);
+      inFlight.resolve([mkTask({ id: 'stale' })]);
       await refreshing;
     });
 
-    expect(ids(getResult().openTasks)).toEqual([]);
+    expect(ids(getResult().openTasks)).toEqual(['t1']);
   });
 });
