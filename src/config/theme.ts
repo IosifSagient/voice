@@ -237,6 +237,57 @@ export const type = {
     fontSize: 14,
     color: colors.white,
   },
+
+  // Home (DESIGN_SPEC.md section 3). homeBody and homeMeta are its `body` and
+  // `meta`: the existing tokens of those names keep other screens' sizes.
+  display: {
+    fontFamily: "Literata_400Regular",
+    fontSize: 44,
+    lineHeight: 48,
+    color: colors.text,
+  },
+  task: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text,
+  },
+  homeBody: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.text,
+  },
+  homeMeta: {
+    fontFamily: "Inter_400Regular",
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  section: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.text,
+  },
+  chip: {
+    fontFamily: "Inter_500Medium",
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  chipCount: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  button: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text,
+  },
 } as const;
 
 export const radii = {

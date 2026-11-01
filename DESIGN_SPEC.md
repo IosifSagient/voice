@@ -193,7 +193,7 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 - **Sizes:** 12 vertical padding, 12 between checkbox and text, `StyleSheet.hairlineWidth` divider. The divider starts at the text edge.
 - **Checkbox:** a 22pt circle with a 1.5pt stroke, inside a 44pt touch target.
 - **Title:** `task` in `ink`, at most 2 lines.
-- **Meta line:** `meta` in `muted`, 1 line, in the order date · person · time. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
+- **Meta line:** `meta` in `muted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
 - **Press:** tapping the row opens `NoteDetail`. Long press keeps the existing delete confirmation.
 
 | State | Checkbox | Title | Meta |
@@ -262,7 +262,7 @@ A 44pt `fill` circle, radius 22, with the user's initial in `title` and `ink`. T
 
 ### Snackbar (undo)
 
-- `ink` ground, radius 16, at least 48 high, 16 horizontal padding, 8 above the floating bar.
+- `ink` ground, radius 16, at least 48 high, 16 horizontal padding, 8 above the floating bar for undo on Home. Other uses keep their position.
 - Message in `meta` with `surface` text. Action in `button` with `surface` text and a 44pt target.
 - Copy: "Η εργασία ολοκληρώθηκε", action "Αναίρεση".
 - Keeps the existing 4000ms default and the existing behavior where a new completion restarts the timer.
@@ -290,15 +290,15 @@ Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loa
 Home is the Εργασίες tab and the app's initial route.
 
 ```
-Κυριακή                       (Ι)
-1 Νοεμβρίου
+Τρίτη                         (Ι)
+3 Νοεμβρίου
 
 [2 εκπρόθεσμες] [● 3 σήμερα] [12 εργασίες]
 
 Εκπρόθεσμες
 Σήμερα
 Αύριο
-Τετάρτη 4 Νοεμβρίου
+Πέμπτη 5 Νοεμβρίου
 Αργότερα
 Χωρίς ημερομηνία
 
@@ -329,7 +329,7 @@ Sections appear in this order, and an empty section is not rendered.
 
 ### Layout
 
-The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. Side gutter 24, chips 16 below the date, pull-to-refresh via `RefreshControl`.
+The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. Side gutter 24, chips 16 below the date, pull-to-refresh via `RefreshControl`. A paper strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
 
 ### Greek copy
 
@@ -344,6 +344,9 @@ Copy uses the informal singular throughout and calls these items "εργασίε
 | Load failure | "Δεν φορτώθηκαν οι εργασίες" | Secondary button "Δοκίμασε ξανά" |
 | Completion failure | Snackbar "Η εργασία δεν ολοκληρώθηκε" | The row returns to open |
 | Undo failure | Snackbar "Η αναίρεση απέτυχε" | No action |
+| Reopen failure | Snackbar "Η αναίρεση απέτυχε" | The row stays completed |
+| Refresh failure with a list showing | No message | The list stays |
+| Row delete confirmation | "Διαγραφή εργασίας;" | Existing buttons: Άκυρο, Διαγραφή |
 
 While data loads, the date header renders at once and the list stays empty, with no full-screen spinner. Reads are local and fast, so a skeleton would only flash.
 
@@ -364,15 +367,16 @@ Adopted into src/ANIMATION_SPEC.md on 2026-11-01.
 | 200ms | Check springs in, scale 0 to 1 |
 | 200–600ms | Row holds |
 | 600–800ms | Row height and opacity collapse, rows below move up |
-| 600ms | Undo snackbar appears |
+| 600ms, or when the write resolves if later | Undo snackbar appears, and collapse starts |
 
 - **Haptic:** `expo-haptics` is already installed (`~15.0.8`) and `TaskCheckbox` already fires `ImpactFeedbackStyle.Light`, so this is included, not deferred. It fires on completion only.
 - **Undo:** "Αναίρεση" reopens the task and the row returns to its section.
-- **Reduced motion:** all of this becomes instant, through the existing `useReducedMotionPreference`.
+- **Reduced motion:** every visual step becomes instant, through the existing `useReducedMotionPreference`. The haptic still fires.
+- When the last row in a section leaves, its label disappears with it, with no animation of its own.
 
 ### Other motion
 
-- Press scale is 0.97 on every pressable, with a spring back.
+- Press scale is 0.97 on every pressable, with a spring back, and none under reduced motion. On a tab only the contents scale; the active pill swaps instantly.
 - There is no tab-switch animation, neither content nor indicator.
 - The capture button has no idle animation.
 
@@ -472,27 +476,24 @@ Also:
 |---|---|---|
 | `spacing.xs` to `spacing.xl` | 212 total | Stay, matching 4 to 24 |
 | `spacing.xxl`, `spacing.xxxl` | 9, 2 | Outside the new scale: replace with 24 per call site, then remove |
-| `spacing.listBottomInset` | 4 | Remove: replaced by the scroll clearance in section 5 |
+| `spacing.listBottomInset` | 4 | Stays while NoteDetailScreen and TagFilterSheet use it. Lists under the bar use the scroll clearance |
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
 | `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 4, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
 | `radii.full` | 14 | Replace with the named circle radii where they apply |
 | `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 2, 2, 1 | Stay until Chat has its own spec |
 | `shadows.light.card` | 7 | Remove: list rows have no shadow |
 | `shadows.light.button`, `shadows.light.bubbleUser` | 8, 1 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
-| `shadows.dark.fab` | 3 | Remove: replaced by the floating shadow. `fabShadow` in `motion.ts` goes with the idle pulse |
+| `shadows.dark.fab` | 3 | Stays while RecordScreen's button uses it. `fabShadow` was removed with RecordFab |
 | `recordButton` | 19 | Stays. Colors become `paper` and `ink` |
 
 ### Behavior that must change
 
 | Where | Today | Required |
 |---|---|---|
-| `App.tsx` tabs | Σημειώσεις, Εργασίες, Chat; opens on Notes | Εργασίες first and initial. Route names stay |
-| `App.tsx` Notes header | Person icon opens Settings | Moves to the Home avatar. Notes and Chat have no Settings entry |
-| `TaskRow.tsx:101` | Overdue computed from `todayAthens()` | Device-local via `toLocalDateString` |
 | `TaskRow.tsx` | Falls back to `noteSummary` when there is no person | Omit it |
 | `TaskCheckbox.tsx` | `hitSlop` 8 on 24pt, giving 40pt | 44pt target on 22pt |
-| `taskBuckets.ts` | Overdue, today, next 7 days; later dates dropped | The six Home sections |
-| `getTasksWithDueDates` | Dated tasks only | Home also needs undated tasks |
+| `taskBuckets.ts` | Notes Today buckets | Retired; Home groups in `lib/groupHomeTasks.ts` |
+| `getTasksWithDueDates` | Used by reopenTask | Home uses getAllOpenTasks |
 | `NotesListScreen.tsx` | Hosts `TodaySection` and `RecordFab` | `TodaySection` moves to Home; `RecordFab` is replaced by `CaptureButton` |
 | `TasksScreen.tsx` | `TaskFilterBar` | Removed from Home |
 | `TodaySection.tsx:19` | Snackbar copy with an em dash | "Η εργασία ολοκληρώθηκε" |

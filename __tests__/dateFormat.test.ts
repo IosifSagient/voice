@@ -1,4 +1,11 @@
-import { formatDate, formatDateTime, formatDueDate } from '../src/lib/dateFormat';
+import {
+  formatDate,
+  formatDateTime,
+  formatDaySectionTitle,
+  formatDueDate,
+  formatHomeHeader,
+  formatShortDueDate,
+} from '../src/lib/dateFormat';
 
 // Pin "now" so same-year vs cross-year logic is deterministic.
 // formatDate reads `new Date()` internally, so we mock the global Date constructor.
@@ -96,5 +103,71 @@ describe('formatDueDate', () => {
 
   it('does not throw on garbage input', () => {
     expect(() => formatDueDate('garbage')).not.toThrow();
+  });
+});
+
+describe('formatHomeHeader', () => {
+  it.each([
+    [new Date(2026, 10, 1, 12), 'Κυριακή', '1 Νοεμβρίου'],
+    [new Date(2026, 10, 2, 12), 'Δευτέρα', '2 Νοεμβρίου'],
+    [new Date(2026, 10, 3, 12), 'Τρίτη', '3 Νοεμβρίου'],
+    [new Date(2026, 10, 4, 12), 'Τετάρτη', '4 Νοεμβρίου'],
+    [new Date(2026, 10, 5, 12), 'Πέμπτη', '5 Νοεμβρίου'],
+    [new Date(2026, 10, 6, 12), 'Παρασκευή', '6 Νοεμβρίου'],
+    [new Date(2026, 10, 7, 12), 'Σάββατο', '7 Νοεμβρίου'],
+  ])('%s', (now, weekday, date) => {
+    expect(formatHomeHeader(now)).toEqual({ weekday, date });
+  });
+
+  it('uses the local calendar date at both ends of the day', () => {
+    expect(formatHomeHeader(new Date(2026, 11, 31, 0, 0))).toEqual({
+      weekday: 'Πέμπτη',
+      date: '31 Δεκεμβρίου',
+    });
+    expect(formatHomeHeader(new Date(2026, 11, 31, 23, 59))).toEqual({
+      weekday: 'Πέμπτη',
+      date: '31 Δεκεμβρίου',
+    });
+  });
+});
+
+describe('formatDaySectionTitle', () => {
+  it.each([
+    ['2026-11-01', 'Κυριακή 1 Νοεμβρίου'],
+    ['2026-11-02', 'Δευτέρα 2 Νοεμβρίου'],
+    ['2026-11-03', 'Τρίτη 3 Νοεμβρίου'],
+    ['2026-11-04', 'Τετάρτη 4 Νοεμβρίου'],
+    ['2026-11-05', 'Πέμπτη 5 Νοεμβρίου'],
+    ['2026-11-06', 'Παρασκευή 6 Νοεμβρίου'],
+    ['2026-11-07', 'Σάββατο 7 Νοεμβρίου'],
+    ['2026-01-31', 'Σάββατο 31 Ιανουαρίου'],
+    ['2026-02-28', 'Σάββατο 28 Φεβρουαρίου'],
+    ['2028-02-29', 'Τρίτη 29 Φεβρουαρίου'],
+    ['2026-12-31', 'Πέμπτη 31 Δεκεμβρίου'],
+    ['2027-01-01', 'Παρασκευή 1 Ιανουαρίου'],
+  ])('%s gives %s', (dateKey, title) => {
+    expect(formatDaySectionTitle(dateKey)).toBe(title);
+  });
+
+  it('returns a malformed key unchanged', () => {
+    expect(formatDaySectionTitle('garbage')).toBe('garbage');
+  });
+});
+
+describe('formatShortDueDate', () => {
+  const now = new Date(2026, 10, 3, 12);
+
+  it('leaves out the year when it matches now', () => {
+    expect(formatShortDueDate('2026-11-04', now)).toBe('4 Νοε');
+  });
+
+  it("includes the year when it differs from now, whatever the system clock says", () => {
+    expect(formatShortDueDate('2027-01-02', now)).toBe('2 Ιαν 2027');
+    expect(formatShortDueDate('2025-12-31', now)).toBe('31 Δεκ 2025');
+  });
+
+  it('returns a malformed key unchanged', () => {
+    expect(formatShortDueDate('garbage', now)).toBe('garbage');
+    expect(formatShortDueDate('2026-13-01', now)).toBe('2026-13-01');
   });
 });

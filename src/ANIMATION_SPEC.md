@@ -11,7 +11,7 @@ Colors now follow the `DESIGN_SPEC.md` tokens. Any older color values below (gre
 ### Screen Transitions
 - **Tab switch**: none
 - **Push screen** (Settings, Record): standard iOS slide-from-right
-- **Record modal**: slide-up from bottom, 350ms spring (damping: 20, stiffness: 200)
+- **Record modal** (deferred, DESIGN_SPEC section 10; Record is a push today): slide-up from bottom, 350ms spring (damping: 20, stiffness: 200)
 
 ### Tab Bar
 - **Active tab**: `fill` inner pill changes instantly, no animation
@@ -20,7 +20,7 @@ Colors now follow the `DESIGN_SPEC.md` tokens. Any older color values below (gre
 
 ## TOAST / SNACKBAR
 
-Shared component (`Snackbar`), used by both TASKS (`TodaySection`) and CHAT.
+Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ### Appear / Dismiss
 - **Appear**: fade `opacity` 0→1 + `translateY`, `duration.base` (200ms), `easing.out`
@@ -85,8 +85,8 @@ Shared component (`Snackbar`), used by both TASKS (`TodaySection`) and CHAT.
 - **200ms**: circle fill ends, checkmark spring starts
 - **200–600ms**: row holds, 400ms
 - **600–800ms**: `height` and `opacity` collapse, 200ms; rows below move up
-- **600ms**: undo snackbar appears
-- **Reduced motion**: all of the above is instant
+- **600ms, or when the write resolves if later**: undo snackbar appears, collapse starts
+- **Reduced motion**: every visual step above is instant; the haptic still fires
 
 ### Task Card Swipe (deferred: needs gesture-handler)
 - Swipe left: reveals red "Delete" action, spring snap
@@ -94,7 +94,7 @@ Shared component (`Snackbar`), used by both TASKS (`TodaySection`) and CHAT.
 
 ### Task Row Deletion (delete only)
 - `height` collapses to 0, `opacity` → 0, `scale` → 0.95, 300ms
-- Rows below slide up to fill gap, 250ms spring
+- Rows below follow the collapsing height
 
 ---
 
@@ -228,6 +228,6 @@ const PulseRing = ({ delay = 0 }) => {
 1. Record pulse rings (hero interaction)
 2. Chat message appear + thinking dots
 3. Checkbox completion sequence
-4. Staggered card entry (notes + tasks)
+4. Staggered card entry (notes)
 5. Logo float on login
 6. Everything else

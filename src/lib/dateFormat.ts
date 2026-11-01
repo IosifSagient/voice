@@ -49,6 +49,17 @@ const GREEK_MONTHS_GENITIVE = [
   "Δεκεμβρίου",
 ];
 
+// Index = Date.getDay().
+const GREEK_WEEKDAYS = [
+  "Κυριακή",
+  "Δευτέρα",
+  "Τρίτη",
+  "Τετάρτη",
+  "Πέμπτη",
+  "Παρασκευή",
+  "Σάββατο",
+];
+
 const DUE_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 // Formats an action item's "YYYY-MM-DD" due_date as Greek "<day> <genitive
@@ -67,6 +78,35 @@ export function formatDueDate(
   const month = GREEK_MONTHS_GENITIVE[Number(match[2]) - 1];
   if (!month || day < 1 || day > 31) return null;
   return `${day} ${month}`;
+}
+
+// Home's date header, from `now`'s local calendar date.
+export function formatHomeHeader(now: Date): { weekday: string; date: string } {
+  return {
+    weekday: GREEK_WEEKDAYS[now.getDay()],
+    date: `${now.getDate()} ${GREEK_MONTHS_GENITIVE[now.getMonth()]}`,
+  };
+}
+
+// "2026-11-04" -> "Τετάρτη 4 Νοεμβρίου". The weekday comes from local calendar
+// components at noon, so no timezone or DST can move it to another day.
+// Anything not cleanly "YYYY-MM-DD" comes back unchanged.
+export function formatDaySectionTitle(dateKey: string): string {
+  const date = formatDueDate(dateKey);
+  if (!date) return dateKey;
+  const [y, m, d] = dateKey.split("-").map(Number);
+  return `${GREEK_WEEKDAYS[new Date(y, m - 1, d, 12).getDay()]} ${date}`;
+}
+
+// "2026-11-04" -> "4 Νοε", with the year only if it differs from `now`'s. Unlike
+// formatDate, this has no clock read. Anything not cleanly "YYYY-MM-DD" comes
+// back unchanged.
+export function formatShortDueDate(dateKey: string, now: Date): string {
+  const match = DUE_DATE_SHAPE.exec(dateKey);
+  const month = match && GREEK_MONTHS[Number(match[2]) - 1];
+  if (!match || !month) return dateKey;
+  const label = `${Number(match[3])} ${month}`;
+  return Number(match[1]) === now.getFullYear() ? label : `${label} ${match[1]}`;
 }
 
 // Module-level formatters (Hermes ships Intl on RN 0.81 / SDK 54) — built once,
