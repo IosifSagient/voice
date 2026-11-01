@@ -264,6 +264,7 @@ export const radii = {
   tabPill:   31,
   activeTab: 25,
   capture:   31,
+  avatar:    22,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).
@@ -319,6 +320,12 @@ export const recordButton = {
   outerRadius: 88,
   innerSize:   156,
   innerRadius: 78,
+} as const;
+
+// Avatar button (DESIGN_SPEC.md section 5). The spec gives no icon size.
+export const avatar = {
+  size:     44,
+  iconSize: 22,
 } as const;
 
 // Floating tab bar and capture button dimensions (DESIGN_SPEC.md section 5).

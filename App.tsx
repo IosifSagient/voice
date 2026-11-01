@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Pressable, StyleSheet, View, ActivityIndicator } from "react-native";
+import { StyleSheet, View, ActivityIndicator } from "react-native";
 import {
   CommonActions,
   NavigationContainer,
@@ -11,7 +11,6 @@ import {
   type BottomTabBarProps,
 } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -45,12 +44,13 @@ import { AuthScreen } from "./src/screens/AuthScreen";
 import { LockScreen } from "./src/screens/LockScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ShareReceiveScreen } from "./src/screens/ShareReceiveScreen";
+import { AvatarButton } from "./src/components/AvatarButton";
 import { CaptureButton } from "./src/components/CaptureButton";
 import {
   FloatingTabBar,
   type FloatingTab,
 } from "./src/components/FloatingTabBar";
-import { colors, floatingBar, radii, spacing, type } from "./src/config/theme";
+import { colors, floatingBar, spacing, type } from "./src/config/theme";
 import { initDb } from "./src/db";
 import { useAuth } from "./src/hooks/useAuth";
 import { useAppLock } from "./src/hooks/useAppLock";
@@ -62,6 +62,7 @@ import {
   LINKING_PREFIXES,
   getLinkingActionFromState,
 } from "./src/lib/linking";
+import { avatarInitial } from "./src/lib/avatarInitial";
 import { floatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
 import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
@@ -96,6 +97,13 @@ const sharedHeaderOptions = {
     color: colors.text,
   },
   headerShadowVisible: false,
+};
+
+// Root stack only: Main has no title, so iOS would otherwise label the back
+// button "Main" on every pushed screen.
+const rootStackOptions = {
+  ...sharedHeaderOptions,
+  headerBackButtonDisplayMode: "minimal" as const,
 };
 
 // Record is an inverse (ink) screen, so its header matches the ground below it.
@@ -192,41 +200,38 @@ function renderTabBar(props: BottomTabBarProps) {
   return <MainTabBar {...props} />;
 }
 
-function MainTabs() {
+function MainTabs({ email }: { email?: string }) {
   return (
     <Tab.Navigator
+      initialRouteName="Tasks"
       tabBar={renderTabBar}
       screenOptions={sharedHeaderOptions}
     >
       <Tab.Screen
-        name="NotesList"
-        component={NotesListScreen}
+        name="Tasks"
+        component={TasksScreen}
         options={({ navigation }) => ({
-          title: "Ask Lisa",
-          headerTitleStyle: serifHeaderTitleStyle,
-          headerLeft: () => (
-            <Pressable
-              onPress={() =>
-                navigation
-                  .getParent<NativeStackNavigationProp<RootStackParamList>>()
-                  ?.navigate("Settings")
-              }
-              style={styles.avatarBtn}
-            >
-              <Ionicons
-                name="person-outline"
-                size={18}
-                color={colors.text}
+          title: "Εργασίες",
+          headerRight: () => (
+            <View style={styles.avatarSlot}>
+              <AvatarButton
+                initial={avatarInitial(email)}
+                onPress={() =>
+                  navigation
+                    .getParent<NativeStackNavigationProp<RootStackParamList>>()
+                    ?.navigate("Settings")
+                }
               />
-            </Pressable>
+            </View>
           ),
         })}
       />
       <Tab.Screen
-        name="Tasks"
-        component={TasksScreen}
+        name="NotesList"
+        component={NotesListScreen}
         options={{
-          title: "Εργασίες",
+          title: "Ask Lisa",
+          headerTitleStyle: serifHeaderTitleStyle,
         }}
       />
       <Tab.Screen
@@ -316,12 +321,12 @@ export default function App() {
         drainPendingLink();
       }}
     >
-      <Stack.Navigator screenOptions={sharedHeaderOptions}>
+      <Stack.Navigator screenOptions={rootStackOptions}>
         <Stack.Screen
           name="Main"
           options={{ headerShown: false }}
         >
-          {() => <MainTabs />}
+          {() => <MainTabs email={session.user.email} />}
         </Stack.Screen>
         <Stack.Screen
           name="Record"
@@ -381,16 +386,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
-  avatarBtn: {
-    marginLeft: spacing.base,
-    width: 32,
-    height: 32,
-    borderRadius: radii.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.borderLight,
-    borderWidth: 1,
-    borderColor: colors.border,
+  avatarSlot: {
+    marginRight: spacing.base,
   },
   recordHeaderBackground: {
     ...StyleSheet.absoluteFillObject,

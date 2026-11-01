@@ -274,7 +274,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskFilterBar,
                 TasksEmptyState, TodaySection, Snackbar, PressableScale,
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
-                App.tsx is the only navigation-aware piece of the bar)
+                App.tsx is the only navigation-aware piece of the bar),
+                AvatarButton (Tasks header, the in-app Settings entry)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts, taskBuckets.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -284,7 +285,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
                 greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock),
-                useKeyboardVisible.ts
+                useKeyboardVisible.ts, avatarInitial.ts
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key)
   normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
@@ -292,6 +293,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /db         — expo-sqlite persistence, split by responsibility (see Persistence
                 above); import ONLY via "../db"
 ```
+
+Tasks is the first and initial tab. Its header avatar is the only in-app Settings
+entry; Notes and Chat have none.
 
 - One responsibility per file.
 - Swap STT provider by editing `services/transcription.ts` only.
@@ -395,7 +399,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 88 suites / 813 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 90 suites / 831 tests passing, 0 failures — ground truth as of
   2026-11-01; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

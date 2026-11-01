@@ -133,6 +133,21 @@ function setup(initialUrl: string | null = null) {
       renderer.root.findAll(
         (node) => typeof node.type === "string" && node.children.includes(text),
       ).length > 0,
+    pressSettingsAvatar: async () => {
+      const avatar = renderer.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Ρυθμίσεις" &&
+          typeof node.props.onPress === "function",
+      )[0];
+      await act(async () => {
+        avatar.props.onPress();
+      });
+      await settle();
+    },
+    avatarInitialShown: (initial: string) =>
+      renderer.root.findAll(
+        (node) => typeof node.type === "string" && node.children.includes(initial),
+      ).length > 0,
     pressUnlock: async () => {
       const button = renderer.root.find(
         (node) =>
@@ -209,7 +224,7 @@ describe("App gate — before the lock decision", () => {
     expect(app.inbound.getInitialLinkUrl).not.toHaveBeenCalled();
     expect(app.inbound.subscribeToLinks).not.toHaveBeenCalled();
     expect(app.navigationRef.isReady()).toBe(false);
-    expect(app.showing("screen:NotesListScreen")).toBe(false);
+    expect(app.showing("screen:TasksScreen")).toBe(false);
     expect(app.showing("screen:AuthScreen")).toBe(false);
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
@@ -223,7 +238,7 @@ describe("App gate — before the lock decision", () => {
 
     expect(app.inbound.getInitialLinkUrl).not.toHaveBeenCalled();
     expect(app.navigationRef.isReady()).toBe(false);
-    expect(app.showing("screen:NotesListScreen")).toBe(false);
+    expect(app.showing("screen:TasksScreen")).toBe(false);
   });
 });
 
@@ -309,6 +324,35 @@ describe("App gate — not locked", () => {
     expect(mockAuthenticate).not.toHaveBeenCalled();
     expect(mockDrainLog).toEqual(["ready Main"]);
     expect(app.routes()).toEqual(["Main", "Record"]);
+  });
+
+  it("opens on the Tasks tab, with Tasks first and Notes not mounted", async () => {
+    mockGetItem.mockResolvedValue("false");
+    app = setup();
+    await launchReadSettled();
+
+    await app.mount();
+
+    const tabs = app.navigationRef.getRootState().routes[0].state;
+    expect(tabs.routes.map((r: { name: string }) => r.name)).toEqual(["Tasks", "NotesList", "Chat"]);
+    expect(tabs.index).toBe(0);
+    expect(app.showing("screen:TasksScreen")).toBe(true);
+    expect(app.showing("screen:NotesListScreen")).toBe(false);
+  });
+
+  it("the Tasks avatar shows the email initial and opens Settings", async () => {
+    mockGetItem.mockResolvedValue("false");
+    mockGetSession.mockResolvedValue({
+      data: { session: { user: { id: "u1", email: "iosif@example.com" } } },
+    });
+    app = setup();
+    await launchReadSettled();
+
+    await app.mount();
+    expect(app.avatarInitialShown("I")).toBe(true);
+
+    await app.pressSettingsAvatar();
+    expect(app.routes()).toEqual(["Main", "Settings"]);
   });
 
   it("signed out: AuthScreen, no prompt, no container", async () => {
