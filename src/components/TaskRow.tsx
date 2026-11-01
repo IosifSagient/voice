@@ -12,6 +12,7 @@ import type { ExitAnimationsValues } from "react-native-reanimated";
 import type { TaskWithContext } from "../types/tasks";
 import { colors, spacing, type, radii, shadows } from "../config/theme";
 import { formatDate } from "../lib/dateFormat";
+import { toLocalDateString } from "../lib/localDate";
 import { duration, taskTextNudge } from "../config/motion";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 import { TaskCheckbox } from "./TaskCheckbox";
@@ -27,10 +28,6 @@ function formatDueDate(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   // noon avoids DST/timezone-boundary edge cases when converting to timestamp
   return formatDate(new Date(y, m - 1, d, 12).getTime());
-}
-
-function todayAthens(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date());
 }
 
 // Task text on complete (ANIMATION_SPEC.md TASKS): opacity 1.0<->0.5 fade
@@ -98,7 +95,7 @@ function taskCardExiting(values: ExitAnimationsValues) {
 export function TaskRow({ task, onPress, onToggle, onDelete }: Props) {
   const reducedMotion = useReducedMotionPreference();
   const done = task.status === "done";
-  const overdue = !done && task.dueDate !== null && task.dueDate < todayAthens();
+  const overdue = !done && task.dueDate !== null && task.dueDate < toLocalDateString(new Date());
   const textStyle = useTaskTextAnimation(done);
 
   const contextLabel =

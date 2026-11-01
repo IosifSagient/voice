@@ -19,7 +19,7 @@ jest.mock('../src/services/notifications', () => ({
 
 jest.mock('../src/services/notesRepository', () => ({
   notesRepository: {
-    getActionItems: jest.fn(),
+    getAllOpenTasks: jest.fn(),
     setNotificationId: jest.fn(),
   },
 }));
@@ -28,7 +28,7 @@ const mockEnsurePermission = ensurePermission as jest.Mock;
 const mockGetPermissionStatus = getPermissionStatus as jest.Mock;
 const mockScheduleReminder = scheduleReminder as jest.Mock;
 const mockCancelReminder = cancelReminder as jest.Mock;
-const mockGetActionItems = notesRepository.getActionItems as jest.Mock;
+const mockGetAllOpenTasks = notesRepository.getAllOpenTasks as jest.Mock;
 const mockSetNotificationId = notesRepository.setNotificationId as jest.Mock;
 
 function mkItem(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
@@ -64,7 +64,7 @@ async function renderUseNotificationSettings() {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  mockGetActionItems.mockResolvedValue([]);
+  mockGetAllOpenTasks.mockResolvedValue([]);
 });
 
 describe('useNotificationSettings — no permission', () => {
@@ -82,7 +82,7 @@ describe('useNotificationSettings — no permission', () => {
     const { getResult } = await renderUseNotificationSettings();
 
     mockEnsurePermission.mockResolvedValueOnce(true);
-    mockGetActionItems.mockResolvedValueOnce([
+    mockGetAllOpenTasks.mockResolvedValueOnce([
       mkItem({ id: 't1', dueDate: '2099-01-01', notificationId: null }),
     ]);
     mockScheduleReminder.mockResolvedValueOnce('notif-1');
@@ -116,7 +116,7 @@ describe('useNotificationSettings — no permission', () => {
     });
 
     expect(getResult().permissionGranted).toBe(false);
-    expect(mockGetActionItems).not.toHaveBeenCalled();
+    expect(mockGetAllOpenTasks).not.toHaveBeenCalled();
     expect(mockScheduleReminder).not.toHaveBeenCalled();
   });
 
@@ -142,13 +142,13 @@ describe('useNotificationSettings — permission already granted', () => {
     const { getResult } = await renderUseNotificationSettings();
 
     expect(getResult().permissionGranted).toBe(true);
-    expect(mockGetActionItems).not.toHaveBeenCalled();
+    expect(mockGetAllOpenTasks).not.toHaveBeenCalled();
   });
 });
 
 describe('rescheduleMissingNotifications', () => {
   it('schedules only open items that have a due date and no notification yet', async () => {
-    mockGetActionItems.mockResolvedValue([
+    mockGetAllOpenTasks.mockResolvedValue([
       mkItem({ id: 't1', dueDate: '2099-01-01', notificationId: null }),
       mkItem({ id: 't2', dueDate: null, notificationId: null }), // no due date — skipped
       mkItem({ id: 't3', dueDate: '2099-01-01', notificationId: 'already-has-one' }), // skipped
@@ -164,8 +164,20 @@ describe('rescheduleMissingNotifications', () => {
     expect(mockSetNotificationId).toHaveBeenCalledWith('t1', 'notif-new');
   });
 
+  it('schedules every missing reminder when there are more than 50 open tasks', async () => {
+    mockGetAllOpenTasks.mockResolvedValue(
+      Array.from({ length: 60 }, (_, i) => mkItem({ id: `t${i}` })),
+    );
+    mockScheduleReminder.mockResolvedValue('notif-new');
+
+    await rescheduleMissingNotifications();
+
+    expect(mockScheduleReminder).toHaveBeenCalledTimes(60);
+    expect(mockSetNotificationId).toHaveBeenCalledWith('t59', 'notif-new');
+  });
+
   it('does not persist anything when scheduleReminder no-ops (R4/past due date)', async () => {
-    mockGetActionItems.mockResolvedValue([mkItem({ id: 't1', dueDate: '2020-01-01', notificationId: null })]);
+    mockGetAllOpenTasks.mockResolvedValue([mkItem({ id: 't1', dueDate: '2020-01-01', notificationId: null })]);
     mockScheduleReminder.mockResolvedValue(null);
 
     await rescheduleMissingNotifications();
@@ -174,7 +186,7 @@ describe('rescheduleMissingNotifications', () => {
   });
 
   it('cancels the orphaned notification without throwing when persisting the id fails', async () => {
-    mockGetActionItems.mockResolvedValue([mkItem({ id: 't1', dueDate: '2099-01-01', notificationId: null })]);
+    mockGetAllOpenTasks.mockResolvedValue([mkItem({ id: 't1', dueDate: '2099-01-01', notificationId: null })]);
     mockScheduleReminder.mockResolvedValue('notif-new');
     mockSetNotificationId.mockRejectedValueOnce(new Error('db write failed'));
 

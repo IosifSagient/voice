@@ -145,7 +145,9 @@ barrel; do not add a second data layer.
 - `actionItems.js` — `completeActionItem`, `setActionCalendarEvent`,
   `setActionNotificationId`, `reopenActionItem`, `deleteActionItem`.
 - `agentQueries.js` — `getActionItemsFiltered`, `getTasksWithDueDates`,
-  `countOpenActionItems`, `getOpenActionItemsForWidget`.
+  `getAllOpenTasks`, `countOpenActionItems`, `getOpenActionItemsForWidget`.
+  `getAllOpenTasks` is the uncapped read of every open task, for app code; the
+  agent keeps `getActionItemsFiltered` and its 50-row cap.
 - `index.js` — barrel re-export; the only import path other code should use.
 
 **`action_items.short_title` is widget-only.** It must never be selected by `getNote`,
@@ -244,9 +246,14 @@ never a separate flag or `NODE_ENV` check.
   (`addNotificationResponseReceivedListener`) and a cold start
   (`handleInitialNotification`, called from `NavigationContainer`'s `onReady`).
 
+**Single completion path:** every task complete/reopen goes through `completeTask` /
+`reopenTask` in `src/hooks/taskCompletion.ts`; nothing else calls the repository's
+`completeActionItem` / `reopenActionItem`. They resolve `false` only when the status
+write fails and never reject; failures after the write are logged.
+
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
 `scheduleReminder` / `cancelReminder` are called only from hooks or screens
-(`useNotificationSettings`, `useTasks`, `useTodayTasks`, `useNoteActionItems`,
+(`useNotificationSettings`, `useTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
 `usePipelineRun`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
@@ -378,7 +385,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 78 suites / 714 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 80 suites / 754 tests passing, 0 failures — ground truth as of
   2026-10-31; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { notesRepository } from '../services/notesRepository';
 import { removeReminder } from '../services/calendar';
-import { cancelReminder, scheduleReminder } from '../services/notifications';
-import { buildAnchor } from '../lib/dateAnchor';
+import { cancelReminder } from '../services/notifications';
+import { toLocalDateString } from '../lib/localDate';
+import { completeTask, reopenTask } from './taskCompletion';
 import type { TaskFilter, TaskWithContext } from '../types/tasks';
 
 type State = {
@@ -11,13 +12,12 @@ type State = {
   error: string | null;
 };
 
-// Returns yesterday's date in Athens time as YYYY-MM-DD.
+// Returns yesterday's date in device-local time as YYYY-MM-DD.
 // Passed as dueBefore to getActionItemsFiltered so only items strictly before
 // today are returned (the DB treats dueBefore as end-of-day inclusive).
-function yesterdayAthens(): string {
-  const { iso } = buildAnchor();
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+function yesterdayLocal(): string {
+  const now = new Date();
+  return toLocalDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 }
 
 async function fetchForFilter(filter: TaskFilter): Promise<TaskWithContext[]> {
@@ -27,7 +27,7 @@ async function fetchForFilter(filter: TaskFilter): Promise<TaskWithContext[]> {
     case 'completed':
       return notesRepository.getActionItems({ status: 'done' });
     case 'overdue':
-      return notesRepository.getActionItems({ status: 'open', dueBefore: yesterdayAthens() });
+      return notesRepository.getActionItems({ status: 'open', dueBefore: yesterdayLocal() });
     default: // 'all'
       return notesRepository.getActionItems({});
   }
@@ -40,12 +40,20 @@ export function useTasks(filter: TaskFilter) {
     error: null,
   });
 
+  // Bumped by every load, so a slow load that was overtaken (including one for
+  // a previous filter) drops its result and can't overwrite newer data (same
+  // approach as services/widgetSync.ts).
+  const generation = useRef(0);
+
   const load = useCallback(async () => {
+    const current = ++generation.current;
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const tasks = await fetchForFilter(filter);
+      if (current !== generation.current) return;
       setState({ tasks, loading: false, error: null });
     } catch (e) {
+      if (current !== generation.current) return;
       const msg = e instanceof Error ? e.message : String(e);
       setState((s) => ({ ...s, loading: false, error: msg }));
     }
@@ -55,59 +63,13 @@ export function useTasks(filter: TaskFilter) {
     load();
   }, [load]);
 
-  const toggle = async (id: string) => {
+  const toggle = async (id: string): Promise<boolean> => {
     const task = state.tasks.find((t) => t.id === id);
-    if (!task) return;
+    if (!task) return false;
 
-    // Optimistic update
-    const next = task.status === 'done' ? 'open' : 'done';
-    setState((s) => ({
-      ...s,
-      tasks: s.tasks.map((t) => (t.id === id ? { ...t, status: next } : t)),
-    }));
-
-    try {
-      if (task.status === 'done') {
-        // Reopening: reschedule if the due date is still in the future —
-        // scheduleReminder itself silently no-ops per R4 if it has passed.
-        await notesRepository.reopenActionItem(id);
-        const notificationId = await scheduleReminder({
-          text: task.text,
-          due_date: task.dueDate,
-          due_time: task.dueTime,
-          all_day: task.allDay,
-          note_id: task.noteId,
-          task_id: task.id,
-        });
-        if (notificationId) {
-          try {
-            await notesRepository.setNotificationId(id, notificationId);
-          } catch {
-            // reopenActionItem already committed — a persist failure here must
-            // NOT fall through to the outer catch's rollback below, which would
-            // revert the optimistic status even though the DB status change is
-            // real, creating a UI/DB mismatch. Cancel the now-unrecorded
-            // notification and swallow instead.
-            await cancelReminder(notificationId);
-          }
-        } else {
-          await notesRepository.setNotificationId(id, null);
-        }
-      } else {
-        await notesRepository.completeActionItem(id);
-        if (task.notificationId) {
-          await cancelReminder(task.notificationId);
-        }
-        await notesRepository.setNotificationId(id, null);
-      }
-      await load();
-    } catch {
-      // Rollback
-      setState((s) => ({
-        ...s,
-        tasks: s.tasks.map((t) => (t.id === id ? task : t)),
-      }));
-    }
+    const ok = task.status === 'done' ? await reopenTask(id) : await completeTask(task);
+    if (ok) await load();
+    return ok;
   };
 
   const remove = async (id: string) => {

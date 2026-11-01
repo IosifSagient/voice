@@ -1,7 +1,18 @@
 import * as React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
 import { TodaySection } from '../src/components/TodaySection';
+import { colors } from '../src/config/theme';
+import { toLocalDateString } from '../src/lib/localDate';
 import type { TaskWithDueDate } from '../src/types/tasks';
+
+// Real behaviour by default. Setting process.env.TZ doesn't change the zone
+// inside a Jest worker, so the overdue tests override this to act as a device
+// whose local date differs from Athens.
+jest.mock('../src/lib/localDate', () => {
+  const actual = jest.requireActual('../src/lib/localDate');
+  return { toLocalDateString: jest.fn(actual.toLocalDateString) };
+});
 
 function mkTask(overrides: Partial<TaskWithDueDate> = {}): TaskWithDueDate {
   return {
@@ -31,8 +42,8 @@ function renderTodaySection(overrides: Partial<Props> = {}) {
     loading: false,
     error: null,
     onPressTask: jest.fn(),
-    onComplete: jest.fn(),
-    onUndo: jest.fn(),
+    onComplete: jest.fn().mockResolvedValue(true),
+    onUndo: jest.fn().mockResolvedValue(true),
     ...overrides,
   };
   let renderer!: ReactTestRenderer;
@@ -95,29 +106,127 @@ describe('TodaySection — empty state', () => {
   });
 });
 
-describe('TodaySection — snackbar replacement on rapid completion', () => {
+describe('TodaySection — snackbar waits for the write', () => {
+  // Only timers are faked, so the Snackbar's 4000ms dismiss timer can't outlive
+  // the test while the awaited write still resolves.
   beforeEach(() => {
-    jest.useFakeTimers();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('gives a second completion its own full-duration timer instead of inheriting the first one\'s', () => {
+  const pressCheckbox = (renderer: ReactTestRenderer) =>
+    act(async () => {
+      renderer.root.findByProps({ testID: 'task-checkbox-t1' }).props.onPress();
+    });
+
+  it('shows no snackbar until the write resolves, then shows it', async () => {
+    let resolveWrite!: (ok: boolean) => void;
+    const onComplete = jest.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveWrite = resolve;
+        }),
+    );
+    const { renderer } = renderTodaySection({ today: [mkTask()], onComplete });
+
+    await pressCheckbox(renderer);
+    expect(onComplete).toHaveBeenCalledWith('t1');
+    expect(renderedText(renderer)).not.toContain('ολοκληρώθηκε');
+
+    await act(async () => {
+      resolveWrite(true);
+    });
+    expect(renderedText(renderer)).toContain('ολοκληρώθηκε');
+  });
+
+  it('shows no snackbar when the write fails', async () => {
+    const { renderer } = renderTodaySection({
+      today: [mkTask()],
+      onComplete: jest.fn().mockResolvedValue(false),
+    });
+
+    await pressCheckbox(renderer);
+
+    expect(renderedText(renderer)).not.toContain('ολοκληρώθηκε');
+  });
+
+  it('undo reopens the task and dismisses the snackbar', async () => {
+    const onUndo = jest.fn().mockResolvedValue(true);
+    const { renderer } = renderTodaySection({ today: [mkTask()], onUndo });
+
+    await pressCheckbox(renderer);
+    await act(async () => {
+      renderer.root.findAll(
+        (n) => typeof n.props.onPress === 'function' && n.findAll((c) => c.children.includes('Αναίρεση')).length > 0,
+      ).pop()!.props.onPress();
+    });
+
+    expect(onUndo).toHaveBeenCalledWith('t1');
+    expect(renderedText(renderer)).not.toContain('ολοκληρώθηκε');
+  });
+});
+
+describe('TaskRow — overdue in device-local time', () => {
+  const overdueLabels = (renderer: ReactTestRenderer) =>
+    renderer.root.findAll(
+      (n) =>
+        (n.type as unknown) === 'Text' &&
+        StyleSheet.flatten(n.props.style)?.color === colors.destructive,
+    );
+
+  // 12:00 UTC on 8 July is still 8 July in Athens; the device reports 9 July.
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-07-08T12:00:00.000Z') });
+    (toLocalDateString as jest.Mock).mockReturnValue('2026-07-09');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    (toLocalDateString as jest.Mock).mockReset();
+    (toLocalDateString as jest.Mock).mockImplementation(
+      jest.requireActual('../src/lib/localDate').toLocalDateString,
+    );
+  });
+
+  it('marks a task overdue by the device date, not the Athens date', () => {
+    const { renderer } = renderTodaySection({ today: [mkTask({ dueDate: '2026-07-08' })] });
+    expect(overdueLabels(renderer)).toHaveLength(1);
+  });
+
+  it('does not mark a task due on the device date as overdue', () => {
+    const { renderer } = renderTodaySection({ today: [mkTask({ dueDate: '2026-07-09' })] });
+    expect(overdueLabels(renderer)).toHaveLength(0);
+  });
+});
+
+describe('TodaySection — snackbar replacement on rapid completion', () => {
+  // Only timers are faked: the snackbar now appears after an awaited write, so
+  // microtasks have to keep running.
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'] });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('gives a second completion its own full-duration timer instead of inheriting the first one\'s', async () => {
     const taskA = mkTask({ id: 'a', text: 'Task A' });
     const taskB = mkTask({ id: 'b', text: 'Task B' });
     const { renderer } = renderTodaySection({ today: [taskA, taskB] });
 
     // Complete A at t=0 (4000ms default duration -> would fire at t=4000).
-    act(() => {
+    await act(async () => {
       renderer.root.findByProps({ testID: 'task-checkbox-a' }).props.onPress();
     });
     expect(renderedText(renderer)).toContain('ολοκληρώθηκε');
 
     // Complete B at t=1000, before A's timer would have fired — this must
     // replace the pending snackbar and reset the window.
-    act(() => {
+    await act(async () => {
       jest.advanceTimersByTime(1000);
       renderer.root.findByProps({ testID: 'task-checkbox-b' }).props.onPress();
     });
@@ -137,11 +246,11 @@ describe('TodaySection — snackbar replacement on rapid completion', () => {
     expect(renderedText(renderer)).not.toContain('ολοκληρώθηκε');
   });
 
-  it('clears the timer on unmount without throwing or firing after unmount', () => {
+  it('clears the timer on unmount without throwing or firing after unmount', async () => {
     const taskA = mkTask({ id: 'a' });
     const { renderer } = renderTodaySection({ today: [taskA] });
 
-    act(() => {
+    await act(async () => {
       renderer.root.findByProps({ testID: 'task-checkbox-a' }).props.onPress();
     });
 

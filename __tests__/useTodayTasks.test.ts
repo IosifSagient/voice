@@ -133,7 +133,83 @@ describe('useTodayTasks — refresh', () => {
   });
 });
 
+describe('useTodayTasks — stale loads', () => {
+  it('drops an overtaken load, whichever order they settle in', async () => {
+    const { getResult } = await renderUseTodayTasks();
+    const older = [mkTask({ id: 'older' })];
+    const newer = [mkTask({ id: 'newer' })];
+    let resolveOlder!: (rows: TaskWithDueDate[]) => void;
+    mockGetTasksWithDueDates.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOlder = resolve;
+      }),
+    );
+    mockGetTasksWithDueDates.mockResolvedValueOnce(newer);
+    mockBucket.mockImplementation((rows: TaskWithDueDate[]) => ({ overdue: [], today: rows, upcoming: [] }));
+
+    await act(async () => {
+      const first = getResult().refresh();
+      await getResult().refresh();
+      resolveOlder(older);
+      await first;
+    });
+
+    expect(getResult().today).toEqual(newer);
+    expect(getResult().loading).toBe(false);
+  });
+
+  it("doesn't let an overtaken load's failure replace newer data with an error", async () => {
+    const { getResult } = await renderUseTodayTasks();
+    const newer = [mkTask({ id: 'newer' })];
+    let rejectOlder!: (e: Error) => void;
+    mockGetTasksWithDueDates.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectOlder = reject;
+      }),
+    );
+    mockGetTasksWithDueDates.mockResolvedValueOnce(newer);
+    mockBucket.mockImplementation((rows: TaskWithDueDate[]) => ({ overdue: [], today: rows, upcoming: [] }));
+
+    await act(async () => {
+      const first = getResult().refresh();
+      await getResult().refresh();
+      rejectOlder(new Error('stale failure'));
+      await first;
+    });
+
+    expect(getResult().error).toBeNull();
+    expect(getResult().today).toEqual(newer);
+  });
+});
+
 describe('useTodayTasks — complete', () => {
+  it('resolves true on success and false when the write fails', async () => {
+    const { getResult } = await renderUseTodayTasks();
+    let results: boolean[] = [];
+
+    await act(async () => {
+      results.push(await getResult().complete('t1'));
+      mockComplete.mockRejectedValueOnce(new Error('fail'));
+      results.push(await getResult().complete('t1'));
+    });
+
+    expect(results).toEqual([true, false]);
+  });
+
+  it('still reloads when clearing the notification id fails after the write', async () => {
+    jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+    mockSetNotificationId.mockRejectedValueOnce(new Error('clear failed'));
+    const { getResult } = await renderUseTodayTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().complete('t1');
+    });
+
+    expect(result).toBe(true);
+    expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(2);
+  });
+
   it('completes the action item then reloads buckets', async () => {
     const { getResult } = await renderUseTodayTasks();
     expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(1);
@@ -189,6 +265,35 @@ describe('useTodayTasks — complete', () => {
 });
 
 describe('useTodayTasks — reopen', () => {
+  it('resolves true on success and false when the write fails', async () => {
+    const { getResult } = await renderUseTodayTasks();
+    let results: boolean[] = [];
+
+    await act(async () => {
+      results.push(await getResult().reopen('t1'));
+      mockReopen.mockRejectedValueOnce(new Error('fail'));
+      results.push(await getResult().reopen('t1'));
+    });
+
+    expect(results).toEqual([true, false]);
+  });
+
+  it('still reloads when scheduleReminder rejects after the write', async () => {
+    jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+    mockGetTasksWithDueDates.mockResolvedValue([mkTask({ id: 't1', dueDate: '2099-01-01' })]);
+    mockScheduleReminder.mockRejectedValueOnce(new Error('schedule failed'));
+    const { getResult } = await renderUseTodayTasks();
+    let result: boolean | undefined;
+
+    await act(async () => {
+      result = await getResult().reopen('t1');
+    });
+
+    expect(result).toBe(true);
+    // mount (1) + reopen's own lookup (2) + load() (3).
+    expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(3);
+  });
+
   it('reopens the action item then reloads buckets', async () => {
     const { getResult } = await renderUseTodayTasks();
     expect(mockGetTasksWithDueDates).toHaveBeenCalledTimes(1);

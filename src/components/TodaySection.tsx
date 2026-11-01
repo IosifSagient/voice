@@ -12,8 +12,8 @@ type Props = {
   loading: boolean;
   error: string | null;
   onPressTask: (noteId: string) => void;
-  onComplete: (id: string) => void;
-  onUndo: (id: string) => void;
+  onComplete: (id: string) => Promise<boolean>;
+  onUndo: (id: string) => Promise<boolean>;
 };
 
 const SNACKBAR_MESSAGE = "Η εργασία ολοκληρώθηκε — θα τη βρεις στα Ολοκληρωμένα";
@@ -62,14 +62,17 @@ export function TodaySection({
   // duration) whenever a new completion replaces one still in-flight.
   const [pendingUndoId, setPendingUndoId] = useState<string | null>(null);
 
-  const handleComplete = (id: string) => {
-    onComplete(id);
-    setPendingUndoId(id);
+  // Undo is only offered once the write has actually succeeded; on failure the
+  // `error` prop is the only feedback.
+  const handleComplete = async (id: string) => {
+    const ok = await onComplete(id);
+    if (ok) setPendingUndoId(id);
   };
 
-  const handleUndo = () => {
-    if (pendingUndoId) onUndo(pendingUndoId);
+  const handleUndo = async () => {
+    const id = pendingUndoId;
     setPendingUndoId(null);
+    if (id) await onUndo(id);
   };
 
   const isEmpty = overdue.length === 0 && today.length === 0 && upcoming.length === 0;

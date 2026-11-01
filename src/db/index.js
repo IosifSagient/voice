@@ -13,6 +13,7 @@ import { searchNotes, searchNotesInRange, searchNotesLiteral } from "./fts";
 import {
   getActionItemsFiltered,
   getTasksWithDueDates,
+  getAllOpenTasks,
   countOpenActionItems,
   getOpenActionItemsForWidget,
 } from "./agentQueries";
@@ -39,6 +40,7 @@ export { searchNotes, searchNotesInRange, searchNotesLiteral };
 export {
   getActionItemsFiltered,
   getTasksWithDueDates,
+  getAllOpenTasks,
   countOpenActionItems,
   getOpenActionItemsForWidget,
 };

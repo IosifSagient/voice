@@ -6,7 +6,6 @@ import {
   cancelReminder,
 } from "../services/notifications";
 import { notesRepository } from "../services/notesRepository";
-import type { TaskWithContext } from "../types/tasks";
 
 // Schedules a reminder for every open, due-dated action item that doesn't
 // have one yet — i.e. it was created while permission was denied/undetermined
@@ -14,7 +13,7 @@ import type { TaskWithContext } from "../types/tasks";
 // design). Called once right after permission is newly granted. Skips items
 // whose due date has since passed (scheduleReminder's own R4 check).
 export async function rescheduleMissingNotifications(): Promise<void> {
-  const items: TaskWithContext[] = await notesRepository.getActionItems({ status: "open" });
+  const items = await notesRepository.getAllOpenTasks();
   const missing = items.filter((i) => i.dueDate && !i.notificationId);
   for (const item of missing) {
     const notificationId = await scheduleReminder({

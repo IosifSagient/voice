@@ -19,10 +19,11 @@ import {
   reopenActionItem,
   deleteActionItem,
   getTasksWithDueDates,
+  getAllOpenTasks,
 } from "../db";
 import type { Note, ReminderIds, UpdateNoteDiff } from "../types/note";
 import type { ExtractedNote } from "./extraction";
-import type { TaskWithDueDate } from "../types/tasks";
+import type { TaskWithContext, TaskWithDueDate } from "../types/tasks";
 import type { LiteralSearchResult } from "../types/agent";
 import { scheduleWidgetSync } from "./widgetSync";
 
@@ -81,4 +82,5 @@ export const notesRepository = {
     syncWidgetAfter(deleteActionItem(id)),
   getTasksWithDueDates: (): Promise<TaskWithDueDate[]> =>
     getTasksWithDueDates(),
+  getAllOpenTasks: (): Promise<TaskWithContext[]> => getAllOpenTasks(),
 };

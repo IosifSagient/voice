@@ -108,7 +108,7 @@ describe('useNoteActionItems — completeItem', () => {
     expect(mockSetNotificationId).toHaveBeenCalledWith('a1', null);
   });
 
-  it('skips cancelReminder when the item has no scheduled notification', async () => {
+  it('skips cancelReminder when the item has no scheduled notification, but still clears the id', async () => {
     const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
     const { getResult } = await renderUseNoteActionItems(note);
 
@@ -117,7 +117,21 @@ describe('useNoteActionItems — completeItem', () => {
     });
 
     expect(mockCancelReminder).not.toHaveBeenCalled();
-    expect(mockSetNotificationId).not.toHaveBeenCalled();
+    expect(mockSetNotificationId).toHaveBeenCalledWith('a1', null);
+  });
+
+  it('keeps the row and does not reject when the write fails', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+    mockComplete.mockRejectedValueOnce(new Error('fail'));
+    const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
+    const { getResult, getNote } = await renderUseNoteActionItems(note);
+
+    await act(async () => {
+      await expect(getResult().completeItem('a1')).resolves.toBeUndefined();
+    });
+
+    expect(getNote()!.action_items).toHaveLength(1);
+    consoleError.mockRestore();
   });
 });
 
