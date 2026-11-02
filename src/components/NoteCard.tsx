@@ -2,8 +2,10 @@ import { useState } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import type { Note } from "../types/note";
 import { FollowUpRow } from "./FollowUpRow";
+import { HomeSectionLabel } from "./HomeSectionLabel";
 import { Tag } from "./Tag";
-import { colors, spacing, type, radii, shadows } from "../config/theme";
+import { colors, spacing, type, radii } from "../config/theme";
+import { noteTasks } from "../lib/noteTasks";
 
 type Props = {
   note: Note;
@@ -13,40 +15,48 @@ type Props = {
   onCopy?: () => void;
   onShare?: () => void;
   onSendToUser?: () => void;
+  // For the tasks' date labels; defaults to the render time.
+  now?: Date;
 };
 
-export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDeleteActionItem, onCopy, onShare, onSendToUser }: Props) {
+// DESIGN_SPEC.md section 6, Record: a light panel on the ink ground.
+export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDeleteActionItem, onCopy, onShare, onSendToUser, now = new Date() }: Props) {
   const [showTranscript, setShowTranscript] = useState(false);
+  const tasks = new Map(noteTasks(note).map((task) => [task.id, task]));
 
   return (
-    <View style={styles.card}>
+    <View testID="note-card" style={styles.card}>
       {note.summary ? (
         <Text style={styles.summary}>{note.summary}</Text>
       ) : null}
 
       {note.action_items.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Ενέργειες</Text>
+        <View>
+          <HomeSectionLabel title="Εργασίες" tone="default" />
           {note.action_items.map((item, i) => (
-            <FollowUpRow
-              key={item.id ?? i}
-              item={item}
-              onToggleCalendar={
-                onToggleCalendar && item.id
-                  ? () => onToggleCalendar(item.id!, item.calendar_event_id ?? null)
-                  : undefined
-              }
-              onComplete={
-                onCompleteActionItem && item.id
-                  ? () => onCompleteActionItem(item.id!)
-                  : undefined
-              }
-              onDelete={
-                onDeleteActionItem && item.id
-                  ? () => onDeleteActionItem(item.id!)
-                  : undefined
-              }
-            />
+            <View key={item.id ?? i}>
+              {i > 0 ? <View style={styles.rowDivider} /> : null}
+              <FollowUpRow
+                item={item}
+                task={item.id ? tasks.get(item.id) : undefined}
+                now={now}
+                onToggleCalendar={
+                  onToggleCalendar && item.id
+                    ? () => onToggleCalendar(item.id!, item.calendar_event_id ?? null)
+                    : undefined
+                }
+                onComplete={
+                  onCompleteActionItem && item.id
+                    ? () => onCompleteActionItem(item.id!)
+                    : undefined
+                }
+                onDelete={
+                  onDeleteActionItem && item.id
+                    ? () => onDeleteActionItem(item.id!)
+                    : undefined
+                }
+              />
+            </View>
           ))}
         </View>
       )}
@@ -118,22 +128,16 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     backgroundColor: colors.bgCard,
-    borderRadius: radii.cardSm,
+    borderRadius: radii.card,
     padding: spacing.lg,
-    ...shadows.light.card,
   },
   summary: {
-    ...type.headline,
+    ...type.homeBody,
     color: colors.text,
-    marginBottom: spacing.xs,
   },
-  section: {
-    marginTop: spacing.xl,
-  },
-  sectionLabel: {
-    ...type.label,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
   },
   tagsRow: {
     flexDirection: "row",
@@ -142,7 +146,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   divider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
     marginTop: spacing.lg,
     marginBottom: spacing.md,
@@ -158,11 +162,11 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   transcriptToggleText: {
-    ...type.metaLarge,
-    color: colors.textMuted,
+    ...type.button,
+    color: colors.textSecondary,
   },
   transcriptText: {
-    ...type.body,
+    ...type.homeBody,
     color: colors.textSecondary,
     marginTop: spacing.md,
   },

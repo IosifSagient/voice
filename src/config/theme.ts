@@ -61,7 +61,6 @@ export const colors = {
 
   // Structural / borders
   border:             "rgba(0,0,0,0.08)",
-  borderLight:        "#EEEEEA",
   checkRing:          "#8A8F96",
   inverseBorder:      "#252A35",
   inverseBorderFaint: "#1C2130",
@@ -164,12 +163,6 @@ export const type = {
     fontFamily: "Inter_400Regular",
     fontSize: 12,
     lineHeight: 17,
-    color: colors.inverseTextSecondary,
-  },
-  metaLarge: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 13,
-    lineHeight: 19,
     color: colors.inverseTextSecondary,
   },
   footnote: {
@@ -282,10 +275,6 @@ export const radii = {
   card: 16,
   full: 9999,
 
-  // Spec-exact note-card radius (DESIGN_SPEC.md) — distinct from the
-  // existing radii.card (16); do not conflate the two.
-  cardSm: 14,
-
   // Auth screen glass form card (spec DESIGN_SPEC.md) — distinct from
   // radii.card (16); do not conflate the two.
   cardLg: 20,
@@ -312,13 +301,6 @@ export const radii = {
 // Neutral, subtle shadows (no colored glow).
 export const shadows = {
   light: {
-    card: {
-      shadowColor: "#16181B",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
-      elevation: 1,
-    },
     button: {
       shadowColor: "#16181B",
       shadowOffset: { width: 0, height: 4 },

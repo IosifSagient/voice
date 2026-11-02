@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { SettingsScreen } from "../src/screens/SettingsScreen";
 import { PressableScale } from "../src/components/PressableScale";
-import { colors, radii, shadows, type } from "../src/config/theme";
+import { colors, type } from "../src/config/theme";
 import type { CalendarOption } from "../src/types/calendar";
 
 // The real icon loads its font asynchronously, outside act().
@@ -117,11 +117,23 @@ describe("SettingsScreen layout", () => {
   });
 
   it("draws no cards: no card ground, card shadow or card radius", () => {
-    for (const view of allViews(render().root)) {
+    const root = render().root;
+    for (const view of allViews(root)) {
       const style = flat(view);
       expect(style.backgroundColor).not.toBe(colors.bgCard);
-      expect(style.borderRadius).not.toBe(radii.cardSm);
-      expect(style.shadowOpacity).not.toBe(shadows.light.card.shadowOpacity);
+      expect(style.shadowOpacity ?? 0).toBe(0);
+      expect(style.shadowRadius ?? 0).toBe(0);
+      expect(style.elevation ?? 0).toBe(0);
+    }
+    // Every container between a section label and the scroll view is unrounded.
+    const headers = root.findAll(
+      (n) => typeof n.type === "string" && n.props.accessibilityRole === "header",
+    );
+    expect(headers.length).toBeGreaterThan(0);
+    for (const header of headers) {
+      for (let node = header.parent; node && node.type !== ScrollView; node = node.parent) {
+        if (typeof node.type === "string") expect(flat(node).borderRadius ?? 0).toBe(0);
+      }
     }
   });
 

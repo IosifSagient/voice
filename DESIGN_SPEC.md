@@ -503,7 +503,7 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 ### Record
 
-Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, (5b) the result card, (5c) press feedback, accessibility, motion paths and copy.
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, (5c) press feedback, accessibility, motion paths and copy.
 
 - **Ground:** a plain `inverseBg` view. No gradient and no background glow.
 - **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
@@ -516,7 +516,14 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 - **Messages:** the permission hint and the empty message in `meta` and `inverseMuted`; errors in `meta` and `inverseError`. All centred, 24 from the gutter edges.
 - **Spacing:** the 24 gutter; spacing from the 4–24 scale only, with `spacing.listBottomInset` below the voice-mode content to clear the home indicator.
 - **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered only while Record is focused, so a screen pushed over it (NoteDetail) keeps its own dark status bar.
-- **Result card:** (5b).
+- **Result card:** `NoteCard`, a light panel on the ink ground, full gutter width, 24 below the controls. `bgCard` ground, radius `radii.card` (16), no shadow, 20 inner padding.
+  - Summary in `body` (16/24, the `homeBody` token) and `ink`. No title line.
+  - "Εργασίες" through `HomeSectionLabel`: `section` in `ink2`, sentence case, 24 above and 4 below.
+  - One `FollowUpRow` per task, with a `border` hairline between rows. A row has TaskRow's text and meta look and no checkbox: the text in `task` and `ink`, 12 vertical padding; then the meta line in `meta` (13/18, `homeMeta`) and `muted`, TaskRow's meta colour, built by TaskRow's own helper (`formatTaskMetaParts` over `noteTasks`), so the date reads "Σήμερα", "Αύριο" or "4 Νοε" (the year only outside the current one), then the time for a timed task. As in TaskRow, an overdue date is in `overdue` and a task due today has the 6pt `today` dot. Never the raw ISO date.
+  - The calendar chip under the meta line, as NoteDetail draws it: a 32-high `fill` chip, radius `chip`, Ionicons `calendar-outline` / `calendar` at 14pt and `chip` text in `ink2`, reading "Προσθήκη στο ημερολόγιο" or "Στο ημερολόγιο". No "✓". Shown for a task with a due date, as before; it calls the same calendar toggle.
+  - Tags as `Tag` draws them, 20 below the tasks.
+  - A `border` hairline, then the transcript toggle "Εμφάνιση απομαγνητοφώνησης" / "Απόκρυψη απομαγνητοφώνησης" in `button` and `ink2`, with no glyphs. The open transcript in `body` and `ink2`.
+  - The whole card stays one press target that opens NoteDetail. Its press opacity, the rows' and chip's press feedback, roles and labels, and 44pt targets are (5c).
 - **Press feedback, VoiceOver announcements, reduced-motion paths for the morph, icon and timer, timer format and copy fixes:** (5c).
 
 ---
@@ -590,7 +597,7 @@ Keep these until the component and its test change together.
 | `white` | 29 | Stays | Glyphs on `ink` and `done` |
 | `accent` | 9 | Stays, change value | `#16181B` |
 | `border` **(test)** | 12 | Stays, change value | `rgba(0,0,0,0.08)` |
-| `borderLight` | 8 | Remove | `hairline` |
+| `borderLight` | 0 | Removed in Record 5b | `hairline` |
 | `accentVivid` | 14 | Remove | By role: `done` for completion, `ink` otherwise |
 | `accentSoft` | 1 | Remove | `fill` |
 | `accentFaint` | 4 | Remove | Transparent or `fill` |
@@ -630,7 +637,7 @@ Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayTe
 | `bodyMedium`, `subhead`, `footnote` | 0 | Remove |
 | `label` | 2 | `section`: uppercase and tracking removed |
 | `caption` | 0 | Remove: it is all-caps |
-| `meta`, `metaLarge` | 12, 2 | `meta` 13/18 |
+| `meta`, `metaLarge` | 12, 0 | `meta` 13/18. `metaLarge` removed in Record 5b |
 | `tabLabel` | 0 | `tabLabel`, `tabLabelActive` |
 | `buttonHero`, `buttonSmall` | 1, 6 | `button` |
 
@@ -648,10 +655,12 @@ Also:
 | `spacing.xxl`, `spacing.xxxl` | 9, 2 | Outside the new scale: replace with 24 per call site, then remove |
 | `spacing.listBottomInset` | 3 | Stays while NoteDetailScreen, TagFilterSheet and SettingsScreen use it. Lists under the bar use the scroll clearance |
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
-| `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 1, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
+| `radii.sm`, `radii.lg`, `radii.cardLg` | 4, 16, 3 | Outside the new scale: resolve per call site as those screens migrate |
+| `radii.cardSm` | 0 | Removed in Record 5b |
+| `radii.card` | 1 | Stays: the Record result card's radius (16) since Record 5b |
 | `radii.full` | 4 | Replace with the named circle radii where they apply |
 | `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
-| `shadows.light.card` | 1 | Remove: list rows have no shadow |
+| `shadows.light.card` | 0 | Removed in Record 5b: list rows have no shadow |
 | `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
 | `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
 | `shadows.dark.fab` | 0 | Removed in Record 5a, with the button's red recording shadow. `fabShadow` was removed with RecordFab |
@@ -678,7 +687,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record's static screen is defined in the "Record" subsection, with its result card (5b) and interaction pass (5c) still to come. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record's static screen and result card are defined in the "Record" subsection, with its interaction pass (5c) still to come. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 
