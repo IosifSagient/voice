@@ -4,7 +4,7 @@ export default {
   expo: {
     name: IS_DEV ? "Ask Lisa Dev" : "Ask Lisa",
     slug: "heylisa",
-    version: "1.0.0",
+    version: "1.1.0",
     scheme: IS_DEV ? "asklisa-dev" : "asklisa",
     orientation: "portrait",
     icon: "./assets/branding/icon.png",
