@@ -79,8 +79,6 @@ export const colors = {
   inverseFill:  "rgba(255,255,255,0.10)",
 
   gradientHeader:     ["#FAFAF8", "#FAFAF8", "#FAFAF8"],
-  gradientButton:     ["#16181B", "#16181B"],
-  gradientUserBubble: ["#16181B", "#16181B"],
 } as const;
 
 // Cross-screen gradient stops (spec DESIGN_SPEC.md) not tied to a single
@@ -94,9 +92,7 @@ export const gradients = {
   },
 
   // Auth screen (spec DESIGN_SPEC.md LOGIN/REGISTER) — dark gradient bg and
-  // submit-button gradient. authButton shares stops with
-  // colors.gradientButton but is referenced under gradients.* here for
-  // semantic cleanliness on a dark screen.
+  // submit-button gradient.
   auth: {
     colors: ["#16181B", "#16181B", "#16181B"] as [string, string, string],
   },
@@ -292,12 +288,6 @@ export const radii = {
   card: 16,
   full: 9999,
 
-  // Chat-bubble radii (spec DESIGN_SPEC.md) — non-colliding additions,
-  // existing keys above are untouched.
-  bubble:     18, // bubble corner radius
-  bubbleTail: 4,  // sharp "tail" corner on the pointing side
-  inputPill:  22, // chat input field radius
-
   // Spec-exact note-card radius (DESIGN_SPEC.md) — distinct from the
   // existing radii.card (16); do not conflate the two.
   cardSm: 14,
@@ -334,13 +324,6 @@ export const shadows = {
       shadowOpacity: 0.05,
       shadowRadius: 6,
       elevation: 1,
-    },
-    bubbleUser: {
-      shadowColor: "#16181B",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.12,
-      shadowRadius: 8,
-      elevation: 3,
     },
     button: {
       shadowColor: "#16181B",

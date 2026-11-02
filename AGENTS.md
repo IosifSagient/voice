@@ -297,7 +297,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
                 greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
-                useKeyboardVisible.ts, avatarInitial.ts
+                useKeyboardVisible.ts, avatarInitial.ts,
+                markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key)
   normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
@@ -353,6 +354,10 @@ Hard invariants — a violation is a BUG, not a style choice:
   (declared in `types/tasks.ts`, so hooks and components can share it), JS timers, the
   haptic, VoiceOver announcements and the snackbar state, with no navigation or db imports.
   TaskRow and TaskCheckbox only draw the phase they're given and hold no timers.
+- Chat's VoiceOver: ChatScreen announces each new assistant turn (the error turn
+  included) once, through `markdownToPlainText`, by comparing the message count with
+  the last one it saw: never on mount, on a re-render or for a user message. ChatBubble
+  labels use the same helper.
 - `Snackbar` never positions itself: the caller floats it. Notes, NoteDetail and Chat
   keep it at the top; Home places it at `undoBottom` (`barBottom + 62 + 8`) from
   `useFloatingBarLayout`, above the bar and capture button.
@@ -422,7 +427,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 105 suites / 1049 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 107 suites / 1082 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

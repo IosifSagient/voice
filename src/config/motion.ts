@@ -7,7 +7,7 @@ export const duration = {
   instant: 100, // press-in dips (checkbox pre-bounce, send button press)
   fast: 150, // small state flips (press tint, action-link fade)
   base: 200, // most crossfades/entries (icon swap, border color, glow intensify start)
-  medium: 250, // reserved general-purpose staggered-entry duration, unused today
+  medium: 250, // clarification row entry
   slow: 300, // message appear, record button morph
   glowIntensify: 500, // record background glow 0.12 -> 0.25 while recording
   rotatingRing: 2000, // record: solid ring 360deg loop
@@ -44,6 +44,12 @@ export const duration = {
   completionFill: 200, // tap to full ring, when the check springs in
   completionHoldEnd: 600, // tap to the earliest collapse, write permitting
   completionCollapse: 200, // row height/opacity collapse
+
+  // ANIMATION_SPEC.md CHAT > Thinking Indicator and Clarification Rows Appear.
+  thinkingDot: 300, // each half of a dot's 600ms pulse
+  thinkingDotStagger: 200, // delay between the three dots
+  thinkingPulse: 500, // each half of the container's 1000ms opacity pulse
+  clarificationStagger: 100, // per-row delay offset on clarification entry
 } as const;
 
 // ANIMATION_SPEC.md TASKS > Task Row Deletion.

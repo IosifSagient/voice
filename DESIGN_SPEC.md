@@ -439,7 +439,7 @@ Opened by Επεξεργασία κειμένου.
 
 ### Chat
 
-The Chat tab: questions about the user's own notes and tasks, answered by the agent. It has no bold move of its own and stays quiet. Items marked **(3b)** land in the next increment; until then they keep their current look and behaviour.
+The Chat tab: questions about the user's own notes and tasks, answered by the agent. It has no bold move of its own and stays quiet.
 
 - **Header:** the native header, titled "Chat" in `title` and `ink` on `paper`, with no shadow. The title matches the tab label.
   - While the conversation has messages, the trailing end carries a text button "Νέα συνομιλία" in `button` and `ink`, multiplier 1.3, at least 44 high, 24 from the trailing edge, with the press scale and `accessibilityRole="button"`. It is hidden while the conversation is empty.
@@ -455,8 +455,8 @@ The Chat tab: questions about the user's own notes and tasks, answered by the ag
 - **Thinking:** the list's footer, where the reply will appear, 16 below the last message: three 6pt dots in `muted` (decorative), 8 before "Σκέφτεται…" in `meta` and `muted` (4.79:1).
 - **Error:** a failed answer appears as an ordinary assistant reply, "Κάτι πήγε στραβά, δοκίμασε ξανά." There is no retry button and the raw error is never shown.
 - **Snackbar:** long-press copies a message and shows "Αντιγράφηκε" for 1800ms, floated at the top with 16 side margins, as on Notes.
-- **Clarification (3b):** candidates as hairline rows with no card: the snippet in `body` and `ink` with the match in `Inter_600SemiBold` and no colour, then a meta line "1 Νοε · summary" in `meta` and `muted`, all at equal emphasis. "Κανένα από αυτά" and "Δοκίμασε αλλιώς" as `fill` chips: `chip` text in `ink2`, 32 high with the target stretched to 44, the press scale.
-- **Accessibility:** the header button, composer and send button carry the roles and labels above. **(3b):** each message reads "Εσύ: …" or "Απάντηση: …" and has a "Αντιγραφή" accessibility action; a new reply is announced; clarification rows and chips are buttons.
+- **Clarification:** under the assistant's question, inside the 24 gutter. Candidates are rows with no card, ground or border, divided by a `hairline` under each, 12 vertical padding, and the press scale. The snippet in `body` and `ink` with the match in `Inter_600SemiBold` and no colour, then 4 below a meta line "1 Νοε · summary" in `meta` and `muted`: the short date, with the year only outside the current year, as on Home. All candidates have equal emphasis; they keep the ranked order. Tapping one sends the follow-up message and doesn't open the note. "Κανένα από αυτά" and "Δοκίμασε αλλιώς" follow as `fill` chips, 8 apart and wrapping: `chip` text in `ink2`, multiplier 1.3, 32 high with the target stretched to 44, the press scale. They are local to Chat; `Tag` stays display-only. "Κανένα από αυτά" sends a follow-up, "Δοκίμασε αλλιώς" focuses the composer.
+- **Accessibility:** the header button, composer and send button carry the roles and labels above. Each message is one element that reads "Εσύ: …" or "Απάντηση: …", the reply as plain text with its Markdown stripped, so links inside a reply aren't separate elements. Each has a "Αντιγραφή" accessibility action that copies like long-press, with the haptic and the snackbar. A new assistant turn, the error turn included, is announced once as plain text: never on mount, on a re-render or for the user's own message. Clarification rows are buttons labelled "snippet, 1 Νοε · summary"; the chips are buttons labelled with their text.
 - **Dynamic Type:** message and composer text scale without a cap. The header button uses 1.3; the send icon doesn't scale.
 
 | State | Title | Hint or action |
@@ -523,9 +523,8 @@ Keep these until the component and its test change together.
 
 | Dependency | Test | Rule |
 |---|---|---|
-| `Inter_600SemiBold` for assistant bold text, with no `fontWeight` | `__tests__/ChatBubble.test.tsx:86` | Family stays loaded and in use |
-| `colors.accent` | `__tests__/ClarificationChips.test.tsx:69,86` | Name stays, value changes to `ink` |
-| `colors.border` | `__tests__/ClarificationChips.test.tsx:89,91` | Name stays, value changes to `hairline` |
+| `Inter_600SemiBold` for assistant bold text, with no `fontWeight` | `__tests__/ChatBubble.test.tsx:106` | Family stays loaded and in use |
+| `colors.border` | `__tests__/ClarificationChips.test.tsx:113` | Name stays, value `hairline`: the clarification row divider |
 
 ### Colors
 
@@ -537,7 +536,7 @@ Keep these until the component and its test change together.
 | `textSecondary` | 7 | Rename, change value | `ink2` |
 | `textMuted` | 38 | Rename, change value | `muted` |
 | `white` | 29 | Stays | Glyphs on `ink` and `done` |
-| `accent` **(test)** | 34 | Stays, change value | `#16181B` |
+| `accent` | 34 | Stays, change value | `#16181B` |
 | `border` **(test)** | 20 | Stays, change value | `rgba(0,0,0,0.08)` |
 | `borderLight` | 8 | Remove | `hairline` |
 | `accentVivid` | 14 | Remove | By role: `done` for completion, `ink` otherwise |
@@ -556,8 +555,8 @@ Keep these until the component and its test change together.
 | `scrim` | 1 | Stays, change value | `rgba(22,24,27,0.45)` |
 | `filterPillBg`, `filterPillBgActive` | 1 each | Remove | Removed with `TaskFilterBar` |
 | `gradientHeader` | 3 | Remove | `paper` |
-| `gradientButton` | 2 | Remove | `ink` |
-| `gradientUserBubble` | 1 | Remove | `ink` |
+| `gradientButton` | 0 | Removed in Chat 3b | `ink` |
+| `gradientUserBubble` | 0 | Removed in Chat 3b | `ink` |
 | `gradients.recordScreen`, `gradients.auth` | 1 each | Remove | `inverseBg` |
 | `gradients.recordButton`, `gradients.authButton` | 1 each | Remove | `paper` |
 | `inverseBgCard`, `inverseBgElevated`, `inverseAccentMuted`, `inverseRecordingMuted`, `inversePersonText`, `inversePersonBg`, `inverseTopicText`, `inverseTopicBg`, `inverseDueText`, `inverseDueBg`, `inverseBorder`, `inverseBorderFaint` | 0 | Remove | None |
@@ -597,9 +596,10 @@ Also:
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
 | `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 4, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
 | `radii.full` | 14 | Replace with the named circle radii where they apply |
-| `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 after Chat 3a | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
+| `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
 | `shadows.light.card` | 7 | Remove: list rows have no shadow |
-| `shadows.light.button`, `shadows.light.bubbleUser` | 8, 1 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
+| `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
+| `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
 | `shadows.dark.fab` | 3 | Stays while RecordScreen's button uses it. `fabShadow` was removed with RecordFab |
 | `recordButton` | 19 | Stays. Colors become `paper` and `ink` |
 

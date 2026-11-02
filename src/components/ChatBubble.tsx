@@ -1,13 +1,21 @@
-import { memo, useEffect } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { memo, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  type AccessibilityActionEvent,
+} from "react-native";
 import Markdown from "react-native-markdown-display";
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { colors, spacing, type, radii } from "../config/theme";
+import { duration, easing } from "../config/motion";
+import { markdownToPlainText } from "../lib/markdownToPlainText";
+import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 import type { VisibleMessage } from "../types/agent";
 
 // DESIGN_SPEC.md section 6 Chat: replies are body text in ink. Headings and
@@ -79,20 +87,46 @@ const markdownStyles = {
   fence: PLAIN_CODE,
 };
 
-// Message Appear (ANIMATION_SPEC.md CHAT): slide in from the side the role
-// speaks from, 300ms ease-out. Runs once per mount, driven directly (not via
-// Reanimated's built-in SlideIn presets) so the 40px offset matches spec
-// exactly instead of the presets' full-width default.
-function MessageBubble({ role, children }: { role: VisibleMessage["role"]; children: React.ReactNode }) {
-  const progress = useSharedValue(0);
+// Message Appear (ANIMATION_SPEC.md CHAT): translateX start, px, on the side
+// the speaker talks from.
+const APPEAR_OFFSET = 40;
+
+const COPY_ACTION = "copy";
+const ACCESSIBILITY_ACTIONS = [{ name: COPY_ACTION, label: "Αντιγραφή" }];
+
+// Message Appear (ANIMATION_SPEC.md CHAT): a slide in from the speaker's side.
+// `animateIn` is read once, at mount, so a row that re-renders or is remounted
+// by list virtualisation with it false shows at rest. None under reduced
+// motion. `onAppear` tells the caller the message has been shown.
+function MessageBubble({
+  role,
+  animateIn,
+  onAppear,
+  children,
+}: {
+  role: VisibleMessage["role"];
+  animateIn: boolean;
+  onAppear?: () => void;
+  children: React.ReactNode;
+}) {
+  const reducedMotion = useReducedMotionPreference();
+  const [isNew] = useState(animateIn);
+  const progress = useSharedValue(isNew && !reducedMotion ? 0 : 1);
 
   useEffect(() => {
-    progress.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.ease) });
-  }, [progress]);
+    if (!isNew) return;
+    onAppear?.();
+    if (reducedMotion) return;
+    progress.value = withTiming(1, { duration: duration.slow, easing: easing.out });
+    // Mount only: the message appears once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateX: (1 - progress.value) * (role === "user" ? 40 : -40) }],
+    transform: [
+      { translateX: (1 - progress.value) * (role === "user" ? APPEAR_OFFSET : -APPEAR_OFFSET) },
+    ],
   }));
 
   return <Animated.View style={style}>{children}</Animated.View>;
@@ -102,12 +136,30 @@ type Props = {
   role: VisibleMessage["role"];
   content: string;
   onLongPress?: (text: string) => void;
+  // True only for a message added while the screen is open.
+  animateIn?: boolean;
+  onAppear?: () => void;
 };
 
-function ChatBubbleImpl({ role, content, onLongPress }: Props) {
+function ChatBubbleImpl({ role, content, onLongPress, animateIn = false, onAppear }: Props) {
+  // DESIGN_SPEC.md section 6 Chat: VoiceOver names the speaker and reads the
+  // reply without its Markdown; "Αντιγραφή" does what long-press does.
+  const accessibilityLabel =
+    role === "user" ? `Εσύ: ${content}` : `Απάντηση: ${markdownToPlainText(content)}`;
+  const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === COPY_ACTION) onLongPress?.(content);
+  };
+
   return (
-    <MessageBubble role={role}>
-      <Pressable testID="chat-bubble-pressable" onLongPress={() => onLongPress?.(content)}>
+    <MessageBubble role={role} animateIn={animateIn} onAppear={onAppear}>
+      <Pressable
+        testID="chat-bubble-pressable"
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        accessibilityActions={ACCESSIBILITY_ACTIONS}
+        onAccessibilityAction={handleAccessibilityAction}
+        onLongPress={() => onLongPress?.(content)}
+      >
         {role === "user" ? (
           <View style={styles.userMessage}>
             <Text style={styles.userText}>{content}</Text>

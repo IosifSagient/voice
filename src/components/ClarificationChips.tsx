@@ -1,16 +1,17 @@
 import { useEffect } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import { colors, spacing, type, radii } from "../config/theme";
+import { colors, field, radii, spacing, type } from "../config/theme";
+import { duration, easing } from "../config/motion";
+import { formatShortDueDate } from "../lib/dateFormat";
+import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 import type { LiteralMatchCandidate } from "../types/agent";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+import { PressableScale } from "./PressableScale";
 
 type Props = {
   candidates: LiteralMatchCandidate[];
@@ -19,155 +20,162 @@ type Props = {
   onRetry: () => void;
 };
 
+const CHIP_HEIGHT = 32;
+const CHROME_MAX_FONT_SCALE = 1.3;
+// Clarification Rows Appear (ANIMATION_SPEC.md CHAT): translateY start, px.
+const ENTRY_OFFSET = 8;
+
 // Presentational only — fed entirely by props, no services/hooks/db access.
-// candidates arrive already ranked (whole_word > word_prefix > mid_word) by
-// db/fts.js's searchNotesLiteral, so the first entry is always the strongest
-// match; only its emphasis differs here, not its position.
+// DESIGN_SPEC.md section 6 Chat: candidates arrive ranked by db/fts.js's
+// searchNotesLiteral, but all of them get equal emphasis here.
 export function ClarificationChips({ candidates, onSelect, onNone, onRetry }: Props) {
+  const now = new Date();
+
   return (
     <View style={styles.container}>
       {candidates.map((candidate, index) => (
-        <ClarificationCard
+        <ClarificationRow
           key={candidate.noteId}
           candidate={candidate}
+          date={formatShortDueDate(candidate.date, now)}
           index={index}
-          isPrimary={index === 0}
           onSelect={onSelect}
         />
       ))}
 
       <View style={styles.actionsRow}>
-        <Pressable testID="clarification-none" onPress={onNone}>
-          {({ pressed }) => (
-            <Text style={[styles.actionText, pressed && styles.actionTextPressed]}>
-              Κανένα από αυτά
-            </Text>
-          )}
-        </Pressable>
-        <Pressable testID="clarification-retry" onPress={onRetry}>
-          {({ pressed }) => (
-            <Text style={[styles.actionText, pressed && styles.actionTextPressed]}>
-              Δοκίμασε αλλιώς
-            </Text>
-          )}
-        </Pressable>
+        <ActionChip testID="clarification-none" label="Κανένα από αυτά" onPress={onNone} />
+        <ActionChip testID="clarification-retry" label="Δοκίμασε αλλιώς" onPress={onRetry} />
       </View>
     </View>
   );
 }
 
-// Clarification Cards Appear + Press (ANIMATION_SPEC.md CHAT): staggered
-// entry (250ms, 100ms stagger) and a press scale/tint, isolated per-card so
-// each candidate animates independently.
-function ClarificationCard({
+// Clarification Rows Appear (ANIMATION_SPEC.md CHAT): a staggered fade and
+// rise, none under reduced motion. The press scale comes from PressableScale.
+function ClarificationRow({
   candidate,
+  date,
   index,
-  isPrimary,
   onSelect,
 }: {
   candidate: LiteralMatchCandidate;
+  date: string;
   index: number;
-  isPrimary: boolean;
   onSelect: (candidate: LiteralMatchCandidate) => void;
 }) {
-  const entry = useSharedValue(0);
-  const pressed = useSharedValue(0);
+  const reducedMotion = useReducedMotionPreference();
+  const entry = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
+    if (reducedMotion) return;
     entry.value = withDelay(
-      index * 100,
-      withTiming(1, { duration: 250, easing: Easing.out(Easing.ease) })
+      index * duration.clarificationStagger,
+      withTiming(1, { duration: duration.medium, easing: easing.out })
     );
-  }, [index, entry]);
+  }, [index, entry, reducedMotion]);
 
-  // Entrance (opacity/translateY) lives on this outer wrapper, separate from
-  // the AnimatedPressable's own style below — keeps the emphasis dimming
-  // (cardDimmed's static opacity) independently readable/testable.
   const entryStyle = useAnimatedStyle(() => ({
     opacity: entry.value,
-    transform: [{ translateY: (1 - entry.value) * 8 }],
+    transform: [{ translateY: (1 - entry.value) * ENTRY_OFFSET }],
   }));
-  const pressStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 - pressed.value * 0.02 }],
-  }));
+
+  const { snippet, matchOffset, matchLength, summary } = candidate;
+  const meta = `${date} · ${summary}`;
 
   return (
     <Animated.View style={entryStyle}>
-      <AnimatedPressable
+      <PressableScale
         testID={`clarification-candidate-${candidate.noteId}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${snippet}, ${meta}`}
         onPress={() => onSelect(candidate)}
-        onPressIn={() => {
-          pressed.value = withTiming(1, { duration: 150 });
-        }}
-        onPressOut={() => {
-          pressed.value = withTiming(0, { duration: 150 });
-        }}
-        style={[styles.card, isPrimary ? styles.cardPrimary : styles.cardDimmed, pressStyle]}
+        style={styles.row}
+        contentStyle={styles.rowContent}
       >
-        <Text style={isPrimary ? styles.snippetPrimary : styles.snippetDimmed}>
-          {candidate.snippet.slice(0, candidate.matchOffset)}
-          <Text style={styles.highlight}>
-            {candidate.snippet.slice(candidate.matchOffset, candidate.matchOffset + candidate.matchLength)}
-          </Text>
-          {candidate.snippet.slice(candidate.matchOffset + candidate.matchLength)}
+        <Text style={styles.snippet}>
+          {snippet.slice(0, matchOffset)}
+          <Text style={styles.match}>{snippet.slice(matchOffset, matchOffset + matchLength)}</Text>
+          {snippet.slice(matchOffset + matchLength)}
         </Text>
-        <Text style={styles.meta}>
-          {candidate.date} · {candidate.summary}
-        </Text>
-      </AnimatedPressable>
+        <Text style={styles.meta}>{meta}</Text>
+      </PressableScale>
     </Animated.View>
   );
 }
 
+// A `fill` chip like Tag, but pressable: Tag stays display-only.
+function ActionChip({
+  testID,
+  label,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <PressableScale
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.chipTarget}
+      contentStyle={styles.chip}
+    >
+      <Text style={styles.chipText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+// DESIGN_SPEC.md section 6 Chat: hairline rows with no card, and section 5
+// chips stretched to a 44 target.
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  card: {
-    borderRadius: radii.lg,
-    borderWidth: 1.5,
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm,
+  row: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  cardPrimary: {
-    backgroundColor: colors.bgCard,
-    borderColor: colors.accent,
+  rowContent: {
+    paddingVertical: spacing.md,
   },
-  cardDimmed: {
-    backgroundColor: colors.bgCard,
-    borderColor: colors.border,
-    opacity: 0.6,
-  },
-  snippetPrimary: {
-    ...type.body,
+  snippet: {
+    ...type.homeBody,
     color: colors.text,
   },
-  snippetDimmed: {
-    ...type.body,
-    color: colors.textMuted,
-  },
-  highlight: {
-    color: colors.accent,
+  // Weight only: the match stays in the snippet's ink, with no colour of its own.
+  match: {
     fontFamily: "Inter_600SemiBold",
+    color: colors.text,
   },
   meta: {
-    ...type.meta,
+    ...type.homeMeta,
     color: colors.textMuted,
     marginTop: spacing.xs,
   },
   actionsRow: {
     flexDirection: "row",
-    gap: spacing.lg,
+    flexWrap: "wrap",
+    columnGap: spacing.sm,
     paddingTop: spacing.xs,
-    paddingHorizontal: spacing.xs,
   },
-  actionText: {
-    ...type.metaLarge,
-    color: colors.accent,
-    fontFamily: "Inter_600SemiBold",
+  chipTarget: {
+    minHeight: field.height,
+    justifyContent: "center",
   },
-  actionTextPressed: {
-    opacity: 0.5,
+  chip: {
+    minHeight: CHIP_HEIGHT,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.chip,
+    backgroundColor: colors.fill,
+  },
+  chipText: {
+    ...type.chip,
+    color: colors.textSecondary,
   },
 });

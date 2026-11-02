@@ -134,29 +134,28 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ## CHAT
 
-Items marked **(3b)** land in Chat increment 3b; until then the code keeps its current motion for them.
-
 ### Message Appear
 - New message (user): slides in from right, `translateX` 40→0, `opacity` 0→1, `duration.slow` (300ms), `easing.out`
 - New message (assistant): slides in from left, `translateX` -40→0, `opacity` 0→1, `duration.slow`, `easing.out`
-- **(3b)** Only messages added while the screen is open animate; a row remounted by list virtualisation shows at rest
-- **(3b)** Reduced motion: none, the message appears at rest
+- Only messages added while the screen is open animate, once, on their first mount; messages already there when the screen mounts, and a row remounted by list virtualisation, show at rest
+- Reduced motion: none, the message appears at rest
 
 ### Thinking Indicator
 - Three `muted` dots pulsing sequentially
-- Each dot: `scale` 1.0→1.4→1.0, `opacity` 0.4→1.0→0.4
-- Duration: 600ms per dot, stagger: 200ms between dots
+- Each dot: `scale` 1.0→1.4→1.0, `opacity` 0.4→1.0→0.4, `easing.standard`
+- Duration: 600ms per dot (`duration.thinkingDot` 300 each way), stagger: `duration.thinkingDotStagger` (200ms) between dots
 - Loop: infinite while `isThinking === true`
-- Container: slight `opacity` pulse 0.8→1.0, 1000ms
-- **(3b)** Reduced motion: static dots at full opacity, no loop; the "Σκέφτεται…" text carries the meaning
+- Container: slight `opacity` pulse 0.8→1.0, 1000ms (`duration.thinkingPulse` 500 each way)
+- Reduced motion: static dots at full opacity and scale 1, no loop and no container pulse; the "Σκέφτεται…" text carries the meaning
 
-### Clarification Rows Appear (3b)
-- Staggered entry: each row `opacity` 0→1, `translateY` 8→0
-- Duration: `duration.medium` (250ms), stagger: 100ms
+### Clarification Rows Appear
+- Staggered entry: each row `opacity` 0→1, `translateY` 8→0, `easing.out`
+- Duration: `duration.medium` (250ms), stagger: `duration.clarificationStagger` (100ms)
+- The two action chips appear with the message, no entry of their own
 - No border pulse
 - Reduced motion: none
 
-### Clarification Row and Action Chip Press (3b)
+### Clarification Row and Action Chip Press
 - `scale`: 0.97 via `PressableScale`, spring back
 - No tint, no select bounce, and the other rows don't fade
 
@@ -171,7 +170,7 @@ Items marked **(3b)** land in Chat increment 3b; until then the code keeps its c
 
 ### Scroll
 - New content scrolls the list to its end, animated
-- **(3b)** Reduced motion: the scroll jumps, no animation
+- Reduced motion: the scroll jumps, no animation
 
 ---
 
