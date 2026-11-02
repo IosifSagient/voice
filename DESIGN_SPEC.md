@@ -165,7 +165,7 @@ Spacing is a 4pt scale: 4, 8, 12, 16, 20, 24. The screen gutter is 24.
 | `capture` | 31 | Capture button, a circle at 62pt |
 | `avatar` | 22 | Avatar, a circle at 44pt |
 | `field` | 22 | Text fields and the controls beside them, at the `field.height` token of 44pt: radius = half the control height |
-| `fieldMultiline` | 16 | Multi-line text fields, which are too tall for half-height. Defined for the note edit increment; not yet in `theme.ts` |
+| `fieldMultiline` | 16 | Multi-line text fields, which are too tall for half-height. In `theme.ts` |
 
 Buttons sharing `activeTab` is a decision made for this spec, because the brief lists no button radius.
 
@@ -284,6 +284,16 @@ Text only: no emoji and no illustration. Title in `body` and `ink2`, hint in `me
 
 Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loading replaces the label with a small `ActivityIndicator` and keeps the button's width.
 
+`ActionButton` draws the primary and secondary rows: `PressableScale`, `accessibilityRole="button"`, label at the 1.3 multiplier, at least 50 high so a wrapped label can grow. While loading, the label stays in layout but invisible under the spinner, so the size never changes, the press is blocked and VoiceOver hears it as busy. `HomeEmptyState` still draws its own secondary button until it moves onto this.
+
+### TextField
+
+- `fill` ground with a 1pt border in `fill`, so there is no visible border at rest. On focus the border crossfades to `ink` and the floating shadow's opacity fades in, through the shared `useFocusGlow`.
+- Text in `body`'s family and size in `ink`, placeholder in `ink2`. A single-line field has no line height, which would push iOS text off centre.
+- Single-line: `field.height` 44, radius `field`. Multi-line: radius `fieldMultiline`, top-aligned, `body` line height, with its minimum height set by the caller.
+- `accessibilityLabel` is required. Other `TextInput` props pass through.
+- `AnimatedSearchInput` draws the same look on its own until it moves onto this.
+
 ---
 
 ## 6. Home screen
@@ -388,7 +398,7 @@ These use the empty state from section 5. While data loads the list stays empty,
 
 ### Note detail
 
-The screen a note opens into, in view mode. Edit and transcript-edit modes are specified with their own increment.
+The screen a note opens into. View mode comes first; edit and transcript-edit modes follow the state table.
 
 - **Header:** the native header with the back chevron. The title is the note's creation date and time in `title` and `ink` on `paper`: "Σήμερα, 14:30" for today, otherwise a short date such as "1 Νοε, 14:30", with the year only when it differs from the current one. No header buttons.
 - **Layout:** one scrolling column inside the 24 gutter, with no card, ground or shadow. In order:
@@ -407,6 +417,25 @@ The screen a note opens into, in view mode. Edit and transcript-edit modes are s
 | Loading | No message | Empty paper, no spinner |
 | Note no longer exists | "Η σημείωση δεν βρέθηκε" | "Μπορεί να έχει διαγραφεί." |
 | Load failure | "Δεν φορτώθηκε η σημείωση" | Secondary button "Δοκίμασε ξανά". The raw error is logged, never shown |
+
+#### Edit mode
+
+Opened by Επεξεργασία. One column in the 24 gutter with no card, ground, border or shadow. Every field is a TextField (section 5). In order:
+
+1. **Περίληψη:** a section label, then a multi-line field, 72 minimum.
+2. **Εργασίες:** a section label, then one row per task: a multi-line field for the text and a single-line field for the due date under it, 8 apart, still free text "YYYY-MM-DD". At the trailing end, a 44pt Ionicons `close-circle` in `ink2`, "Διαγραφή εργασίας", which asks "Διαγραφή εργασίας;". Under the rows, "Νέα εργασία" with an Ionicons `add`, in `body` and `ink2`, at least 44 high, adds an empty row.
+3. **Άτομα** and **Θέματα:** a section label each, then the chips in the Tag look with a trailing 14pt `close` icon. The whole chip is the remove target, stretched to 44, "Αφαίρεση <name>", and keeps the existing confirmation. Under them, a single-line field and a 44pt `fill` circle with Ionicons `add` in `ink2`, "Προσθήκη ατόμου" or "Προσθήκη θέματος".
+4. **Buttons:** primary "Αποθήκευση" over secondary "Άκυρο", full width, 8 apart, 24 above. They stack because "Ενημέρωση περίληψης" doesn't fit half the width at the 1.3 multiplier, and both modes share the layout.
+
+Αποθήκευση saves and returns to the note view; Άκυρο discards the draft. The scroll view keeps the focused field above the keyboard.
+
+#### Transcript-edit mode
+
+Opened by Επεξεργασία κειμένου.
+
+- A section label "Επεξεργασία απομαγνητοφώνησης", then a multi-line field, 220 minimum, "Απομαγνητοφώνηση".
+- A note in `meta` and `muted`, 12 below: "Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι."
+- Primary "Ενημέρωση περίληψης" over secondary "Άκυρο", as in edit mode. The primary keeps the existing confirmation. While the summary regenerates it shows its loading state, and Άκυρο is disabled, since it can't stop the save already running.
 
 ---
 
@@ -565,7 +594,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, and Notes and the note detail view in the "Notes list" and "Note detail" subsections of section 6. Note editing, Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, and Notes and the note detail view, including its edit modes, in the "Notes list" and "Note detail" subsections of section 6. Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

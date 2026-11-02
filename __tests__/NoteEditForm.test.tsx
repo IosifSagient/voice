@@ -4,6 +4,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { NoteEditForm } from "../src/components/NoteEditForm";
 import type { Note } from "../src/types/note";
 
+// The real icon loads its font asynchronously, outside act().
+jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+
 // Scope: only the three edit-mode delete confirms (action item / person /
 // topic) added to close the gap with view-mode deletes, which already
 // confirm before removing. Broader NoteEditForm coverage is out of scope.
@@ -66,7 +69,7 @@ describe("NoteEditForm — action item delete confirm", () => {
       renderer.root.findByProps({ testID: "note-edit-action-delete-0" }).props.onPress();
     });
     expect(alertSpy).toHaveBeenCalledWith(
-      "Διαγραφή ενέργειας;",
+      "Διαγραφή εργασίας;",
       undefined,
       expect.any(Array)
     );

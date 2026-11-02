@@ -94,6 +94,14 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 ### Snackbar
 - Bottom slot, same appear/dismiss as TOAST / SNACKBAR; a new message swaps in without a second snackbar
 
+### Field Focus (edit and transcript-edit)
+- Border color: `fill` → `ink`, plus the floating shadow's opacity fading in, 200ms, as Search Bar Focus
+- **Reduced motion**: instant
+
+### Button Press (edit and transcript-edit)
+- Primary, secondary, chip remove, add and delete buttons: `scale` 0.97 via `PressableScale`, spring back
+- Loading: the spinner appears in place of the label instantly, no crossfade
+
 ---
 
 ## TASKS

@@ -422,3 +422,58 @@ describe('NoteDetailScreen — task completion and the bottom snackbar', () => {
     expect(buttons[0].props.accessibilityLabel).toBe('Στο ημερολόγιο');
   });
 });
+
+describe('NoteDetailScreen — edit and transcript-edit modes', () => {
+  it('edit mode: section labels, no card, Αποθήκευση and Άκυρο; Άκυρο discards', async () => {
+    mockGet.mockResolvedValue(mkNote({ people: ['Μαρία'], topics: ['Σπίτι'] }));
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'note-detail-edit' }).props.onPress();
+    });
+
+    const headers = renderer.root
+      .findAll((node) => node.props.accessibilityRole === 'header' && typeof node.type !== 'string')
+      .map((node) => node.props.children);
+    expect(headers).toEqual(['Περίληψη', 'Εργασίες', 'Άτομα', 'Θέματα']);
+    expect(renderer.root.findByProps({ testID: 'note-detail-save' }).props.variant).toBe('primary');
+    expect(renderer.root.findByProps({ accessibilityLabel: 'Αφαίρεση Μαρία' })).toBeTruthy();
+
+    await act(async () => {
+      renderer.root.findByProps({ label: 'Άκυρο' }).props.onPress();
+    });
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(renderedText(renderer)).not.toContain('Αποθήκευση');
+  });
+
+  it('transcript-edit: the primary button shows its loading state while regenerating', async () => {
+    mockGet.mockResolvedValue(mkNote({ transcript: 'old transcript' }));
+    let finish!: (value: unknown) => void;
+    mockExtractNote.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'note-detail-transcript' }).props.onPress();
+    });
+    const regenerate = () => renderer.root.findByProps({ testID: 'note-detail-regenerate' });
+    expect(regenerate().props.loading).toBe(false);
+
+    await act(async () => regenerate().props.onPress());
+    const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+    const confirm = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+      (b) => b.style === 'destructive',
+    );
+    let pending!: Promise<void> | void;
+    await act(async () => { pending = confirm?.onPress?.(); });
+
+    expect(regenerate().props.loading).toBe(true);
+    expect(renderer.root.findByProps({ label: 'Άκυρο' }).props.disabled).toBe(true);
+
+    await act(async () => {
+      finish({ summary: 'new summary', people: [], topics: [], action_items: [] });
+      await pending;
+    });
+    expect(renderedText(renderer)).toContain('new summary');
+  });
+});

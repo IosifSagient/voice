@@ -4,10 +4,7 @@ import {
   StyleSheet,
   View,
   Text,
-  TextInput,
-  Pressable,
   Alert,
-  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -21,6 +18,7 @@ import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
+import { ActionButton } from "../components/ActionButton";
 import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
 import { HomeSectionLabel } from "../components/HomeSectionLabel";
@@ -29,11 +27,12 @@ import { PressableScale } from "../components/PressableScale";
 import { Snackbar } from "../components/Snackbar";
 import { Tag } from "../components/Tag";
 import { TaskRow } from "../components/TaskRow";
+import { TextField } from "../components/TextField";
 import { noteDetailTitle } from "../lib/noteDetailTitle";
 import { noteTasks } from "../lib/noteTasks";
 import type { Note, ActionItem } from "../types/note";
 import { copyNote } from "../types/note";
-import { colors, floatingBar, spacing, type, radii, shadows } from "../config/theme";
+import { colors, floatingBar, spacing, type } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
 type Mode = "view" | "edit" | "transcript";
@@ -44,6 +43,7 @@ const COPY_SNACKBAR_MS = 1800;
 
 // DESIGN_SPEC.md section 5: every touch target is at least 44pt.
 const ACTION_MIN_HEIGHT = 44;
+const TRANSCRIPT_MIN_HEIGHT = 220;
 
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
@@ -304,109 +304,97 @@ export function NoteDetailScreen({ route, navigation }: Props) {
       )}
 
       {/* ── EDIT ─────────────────────────────────────────────────── */}
+      {/* DESIGN_SPEC.md Note detail, edit mode: no card; buttons stacked so the
+          labels fit at the largest Dynamic Type. */}
       {mode === "edit" && draft && (
         <>
-          <View style={styles.card}>
-            <NoteEditForm
-              draft={draft}
-              onSummaryChange={(s) => updateDraft((d) => ({ ...d, summary: s }))}
-              onActionItemChange={(i, item: ActionItem) =>
-                updateDraft((d) => {
-                  const items = [...d.action_items];
-                  items[i] = item;
-                  return { ...d, action_items: items };
-                })
-              }
-              onActionItemDelete={(i) =>
-                updateDraft((d) => ({
-                  ...d,
-                  action_items: d.action_items.filter((_, idx) => idx !== i),
-                }))
-              }
-              onActionItemAdd={() =>
-                updateDraft((d) => ({
-                  ...d,
-                  action_items: [...d.action_items, { text: "", due_date: null }],
-                }))
-              }
-              onPersonRemove={(i) =>
-                updateDraft((d) => ({
-                  ...d,
-                  people: d.people.filter((_, idx) => idx !== i),
-                }))
-              }
-              onPersonAdd={(p) =>
-                updateDraft((d) => ({ ...d, people: [...d.people, p] }))
-              }
-              onTopicRemove={(i) =>
-                updateDraft((d) => ({
-                  ...d,
-                  topics: d.topics.filter((_, idx) => idx !== i),
-                }))
-              }
-              onTopicAdd={(t) =>
-                updateDraft((d) => ({ ...d, topics: [...d.topics, t] }))
-              }
-            />
-          </View>
+          <NoteEditForm
+            draft={draft}
+            onSummaryChange={(s) => updateDraft((d) => ({ ...d, summary: s }))}
+            onActionItemChange={(i, item: ActionItem) =>
+              updateDraft((d) => {
+                const items = [...d.action_items];
+                items[i] = item;
+                return { ...d, action_items: items };
+              })
+            }
+            onActionItemDelete={(i) =>
+              updateDraft((d) => ({
+                ...d,
+                action_items: d.action_items.filter((_, idx) => idx !== i),
+              }))
+            }
+            onActionItemAdd={() =>
+              updateDraft((d) => ({
+                ...d,
+                action_items: [...d.action_items, { text: "", due_date: null }],
+              }))
+            }
+            onPersonRemove={(i) =>
+              updateDraft((d) => ({
+                ...d,
+                people: d.people.filter((_, idx) => idx !== i),
+              }))
+            }
+            onPersonAdd={(p) =>
+              updateDraft((d) => ({ ...d, people: [...d.people, p] }))
+            }
+            onTopicRemove={(i) =>
+              updateDraft((d) => ({
+                ...d,
+                topics: d.topics.filter((_, idx) => idx !== i),
+              }))
+            }
+            onTopicAdd={(t) =>
+              updateDraft((d) => ({ ...d, topics: [...d.topics, t] }))
+            }
+          />
           <View style={styles.editActions}>
-            <Pressable
+            <ActionButton
               testID="note-detail-save"
+              label="Αποθήκευση"
+              variant="primary"
               onPress={saveEdit}
-              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.primaryBtnText}>Αποθήκευση</Text>
-            </Pressable>
-            <Pressable
-              onPress={cancelEdit}
-              style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.secondaryBtnText}>Άκυρο</Text>
-            </Pressable>
+            />
+            <ActionButton label="Άκυρο" variant="secondary" onPress={cancelEdit} />
           </View>
         </>
       )}
 
       {/* ── TRANSCRIPT RE-GENERATE ───────────────────────────────── */}
+      {/* DESIGN_SPEC.md Note detail, transcript-edit mode. Άκυρο is disabled
+          while regenerating, since it can't stop the save already running. */}
       {mode === "transcript" && (
         <>
-          <Text style={styles.transcriptHeading}>Επεξεργασία απομαγνητοφώνησης</Text>
-          <TextInput
+          <HomeSectionLabel title="Επεξεργασία απομαγνητοφώνησης" tone="default" />
+          <TextField
             testID="note-detail-transcript-input"
-            style={styles.transcriptInput}
+            accessibilityLabel="Απομαγνητοφώνηση"
             value={transcriptDraft}
             onChangeText={setTranscriptDraft}
             multiline
-            textAlignVertical="top"
-            placeholderTextColor={colors.textMuted}
+            minHeight={TRANSCRIPT_MIN_HEIGHT}
             placeholder="Κείμενο απομαγνητοφώνησης…"
+            style={styles.transcriptField}
           />
           <Text style={styles.transcriptWarning}>
             Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι.
           </Text>
-          {regenerating ? (
-            <ActivityIndicator
-              size="small"
-              color={colors.accent}
-              style={styles.regeneratingSpinner}
+          <View style={styles.editActions}>
+            <ActionButton
+              testID="note-detail-regenerate"
+              label="Ενημέρωση περίληψης"
+              variant="primary"
+              loading={regenerating}
+              onPress={handleRegenerate}
             />
-          ) : (
-            <View style={styles.editActions}>
-              <Pressable
-                testID="note-detail-regenerate"
-                onPress={handleRegenerate}
-                style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.primaryBtnText}>Ενημέρωση περίληψης</Text>
-              </Pressable>
-              <Pressable
-                onPress={cancelTranscript}
-                style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-              >
-                <Text style={styles.secondaryBtnText}>Άκυρο</Text>
-              </Pressable>
-            </View>
-          )}
+            <ActionButton
+              label="Άκυρο"
+              variant="secondary"
+              disabled={regenerating}
+              onPress={cancelTranscript}
+            />
+          </View>
         </>
       )}
     </ScrollView>
@@ -520,61 +508,16 @@ const styles = StyleSheet.create({
     ...type.button,
     color: colors.overdue,
   },
-  card: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.cardSm,
-    padding: spacing.lg,
-    ...shadows.light.card,
-  },
   editActions: {
     marginTop: spacing.xl,
     gap: spacing.sm,
   },
-  primaryBtn: {
-    backgroundColor: colors.accent,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-  },
-  primaryBtnText: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.white,
-  },
-  secondaryBtn: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  secondaryBtnText: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.text,
-  },
-  transcriptHeading: {
-    ...type.label,
-    color: colors.text,
-    marginBottom: spacing.md,
-  },
-  transcriptInput: {
-    ...type.body,
-    color: colors.text,
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    minHeight: 220,
+  transcriptField: {
+    marginTop: spacing.xs,
   },
   transcriptWarning: {
-    ...type.meta,
-    color: colors.destructive,
+    ...type.homeMeta,
+    color: colors.textMuted,
     marginTop: spacing.md,
-    textAlign: "center",
   },
-  pressed: { opacity: 0.7 },
-  regeneratingSpinner: { marginTop: spacing.xl },
 });

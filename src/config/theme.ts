@@ -18,7 +18,6 @@ export const colors = {
   accent:             "#16181B",
   accentVivid:        "#FAFAF8",
   accentSoft:         "#EEEEEA",
-  accentFaint:        "#EEEEEA",
   inverseAccentMuted: "#0D2926",
 
   // Recording / destructive state
@@ -322,6 +321,8 @@ export const radii = {
 
   // Text fields and the controls beside them: half `field.height`.
   field: 22,
+  // Multi-line text fields, too tall for half-height.
+  fieldMultiline: 16,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).

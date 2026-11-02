@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { Alert, View, Text, TextInput, Pressable, StyleSheet } from "react-native";
+import { Alert, View, Text, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { HomeSectionLabel } from "./HomeSectionLabel";
+import { PressableScale } from "./PressableScale";
+import { TextField } from "./TextField";
 import type { Note, ActionItem } from "../types/note";
-import { colors, spacing, type, radii } from "../config/theme";
+import { colors, field, spacing, type, radii } from "../config/theme";
 
 type Props = {
   draft: Note;
@@ -15,6 +19,15 @@ type Props = {
   onTopicAdd: (t: string) => void;
 };
 
+const SUMMARY_MIN_HEIGHT = 72;
+const ICON_SIZE = 24;
+// DESIGN_SPEC.md section 5 chip: 32 high, its target stretched to 44.
+const CHIP_HEIGHT = 32;
+const CHIP_HIT_SLOP = (field.height - CHIP_HEIGHT) / 2;
+const CHIP_ICON_SIZE = 14;
+const CHROME_MAX_FONT_SCALE = 1.3;
+
+// DESIGN_SPEC.md Note detail, edit mode: no card, section labels as on Home.
 export function NoteEditForm({
   draft,
   onSummaryChange,
@@ -39,7 +52,7 @@ export function NoteEditForm({
   };
 
   const confirmActionItemDelete = (i: number) => {
-    Alert.alert("Διαγραφή ενέργειας;", undefined, [
+    Alert.alert("Διαγραφή εργασίας;", undefined, [
       { text: "Άκυρο", style: "cancel" },
       { text: "Διαγραφή", style: "destructive", onPress: () => onActionItemDelete(i) },
     ]);
@@ -62,247 +75,228 @@ export function NoteEditForm({
   return (
     <View>
       {/* Summary */}
-      <Text style={styles.label}>Σύνοψη</Text>
-      <TextInput
-        style={styles.summaryInput}
+      <HomeSectionLabel title="Περίληψη" tone="default" />
+      <TextField
+        accessibilityLabel="Περίληψη"
         value={draft.summary}
         onChangeText={onSummaryChange}
         multiline
-        textAlignVertical="top"
-        placeholderTextColor={colors.textMuted}
-        placeholder="Σύνοψη σημείωσης…"
+        minHeight={SUMMARY_MIN_HEIGHT}
+        placeholder="Περίληψη σημείωσης…"
+        style={styles.fieldGap}
       />
 
       {/* Action items */}
-      <Text style={[styles.label, styles.sectionGap]}>Ενέργειες</Text>
+      <HomeSectionLabel title="Εργασίες" tone="default" />
       {draft.action_items.map((item, i) => (
-        <View key={i} style={styles.followUpRow}>
-          <View style={styles.dot} />
-          <View style={styles.followUpFields}>
-            <TextInput
-              style={styles.actionInput}
+        <View key={i} style={styles.taskRow}>
+          <View style={styles.taskFields}>
+            <TextField
+              accessibilityLabel={`Εργασία ${i + 1}`}
               value={item.text}
               onChangeText={(text) => onActionItemChange(i, { ...item, text })}
               multiline
-              textAlignVertical="top"
-              placeholderTextColor={colors.textMuted}
-              placeholder="Ενέργεια…"
+              minHeight={field.height}
+              placeholder="Εργασία…"
             />
-            <TextInput
-              style={styles.dueInput}
+            <TextField
+              accessibilityLabel={`Προθεσμία εργασίας ${i + 1}`}
               value={item.due_date ?? ""}
               onChangeText={(text) => onActionItemChange(i, { ...item, due_date: text || null })}
-              placeholderTextColor={colors.textMuted}
               placeholder="Προθεσμία (YYYY-MM-DD, προαιρετικό)"
             />
           </View>
-          <Pressable
+          <PressableScale
             testID={`note-edit-action-delete-${i}`}
+            accessibilityRole="button"
+            accessibilityLabel="Διαγραφή εργασίας"
             onPress={() => confirmActionItemDelete(i)}
-            style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
-            hitSlop={8}
+            contentStyle={styles.iconButton}
           >
-            <Text style={styles.deleteBtnText}>×</Text>
-          </Pressable>
+            <Ionicons name="close-circle" size={ICON_SIZE} color={colors.textSecondary} />
+          </PressableScale>
         </View>
       ))}
-      <Pressable
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Νέα εργασία"
         onPress={onActionItemAdd}
-        style={({ pressed }) => [styles.addLink, pressed && styles.pressed]}
+        style={styles.addTaskTarget}
+        contentStyle={styles.addTask}
       >
-        <Text style={styles.addLinkText}>+ Νέα ενέργεια</Text>
-      </Pressable>
+        <Ionicons name="add" size={ICON_SIZE} color={colors.textSecondary} />
+        <Text style={styles.addTaskText}>Νέα εργασία</Text>
+      </PressableScale>
 
       {/* People */}
-      <Text style={[styles.label, styles.sectionGap]}>Άτομα</Text>
+      <HomeSectionLabel title="Άτομα" tone="default" />
       {draft.people.length > 0 && (
-        <View style={styles.tagsRow}>
+        <View style={styles.chips}>
           {draft.people.map((p, i) => (
-            <Pressable
+            <RemovableChip
               key={i}
               testID={`note-edit-person-chip-${i}`}
+              label={p}
               onPress={() => confirmPersonRemove(i)}
-              style={({ pressed }) => [styles.chip, styles.personChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.personChipText}>{p} ×</Text>
-            </Pressable>
+            />
           ))}
         </View>
       )}
-      <View style={styles.addTagRow}>
-        <TextInput
-          style={styles.tagInput}
+      <View style={styles.addRow}>
+        <TextField
+          accessibilityLabel="Νέο άτομο"
           value={newPerson}
           onChangeText={setNewPerson}
-          placeholderTextColor={colors.textMuted}
           placeholder="Προσθήκη ατόμου…"
           onSubmitEditing={commitPerson}
           returnKeyType="done"
+          style={styles.addField}
         />
-        <Pressable
-          onPress={commitPerson}
-          style={({ pressed }) => [styles.addTagBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.addLinkText}>+</Text>
-        </Pressable>
+        <AddButton label="Προσθήκη ατόμου" onPress={commitPerson} />
       </View>
 
       {/* Topics */}
-      <Text style={[styles.label, styles.sectionGap]}>Θέματα</Text>
+      <HomeSectionLabel title="Θέματα" tone="default" />
       {draft.topics.length > 0 && (
-        <View style={styles.tagsRow}>
+        <View style={styles.chips}>
           {draft.topics.map((t, i) => (
-            <Pressable
+            <RemovableChip
               key={i}
               testID={`note-edit-topic-chip-${i}`}
+              label={t}
               onPress={() => confirmTopicRemove(i)}
-              style={({ pressed }) => [styles.chip, styles.topicChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.topicChipText}>{t} ×</Text>
-            </Pressable>
+            />
           ))}
         </View>
       )}
-      <View style={styles.addTagRow}>
-        <TextInput
-          style={styles.tagInput}
+      <View style={styles.addRow}>
+        <TextField
+          accessibilityLabel="Νέο θέμα"
           value={newTopic}
           onChangeText={setNewTopic}
-          placeholderTextColor={colors.textMuted}
           placeholder="Προσθήκη θέματος…"
           onSubmitEditing={commitTopic}
           returnKeyType="done"
+          style={styles.addField}
         />
-        <Pressable
-          onPress={commitTopic}
-          style={({ pressed }) => [styles.addTagBtn, pressed && styles.pressed]}
-        >
-          <Text style={styles.addLinkText}>+</Text>
-        </Pressable>
+        <AddButton label="Προσθήκη θέματος" onPress={commitTopic} />
       </View>
     </View>
   );
 }
 
+// The Tag look with a trailing close icon; the whole chip removes. Local to
+// this form — same convention as NoteDetailScreen's ActionRow.
+function RemovableChip({
+  label,
+  onPress,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  return (
+    <PressableScale
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={`Αφαίρεση ${label}`}
+      onPress={onPress}
+      hitSlop={CHIP_HIT_SLOP}
+      style={styles.chipTarget}
+      contentStyle={styles.chip}
+    >
+      <Text style={styles.chipText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+        {label}
+      </Text>
+      <Ionicons name="close" size={CHIP_ICON_SIZE} color={colors.textSecondary} />
+    </PressableScale>
+  );
+}
+
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      contentStyle={[styles.iconButton, styles.addButton]}
+    >
+      <Ionicons name="add" size={ICON_SIZE} color={colors.textSecondary} />
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
-  label: {
-    ...type.label,
-    color: colors.textMuted,
-    marginBottom: spacing.sm,
-  },
-  sectionGap: {
-    marginTop: spacing.xl,
-  },
-  summaryInput: {
-    ...type.headline,
-    color: colors.text,
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    minHeight: 72,
-  },
-  followUpRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: spacing.sm,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: radii.full,
-    backgroundColor: colors.accent,
-    marginRight: spacing.md,
-    marginTop: 11,
-  },
-  followUpFields: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  actionInput: {
-    ...type.body,
-    color: colors.text,
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    textAlignVertical: "top",
-  },
-  dueInput: {
-    ...type.meta,
-    color: colors.textSecondary,
-    backgroundColor: colors.borderLight,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  deleteBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingTop: 2,
-  },
-  deleteBtnText: {
-    fontSize: 20,
-    lineHeight: 26,
-    color: colors.textMuted,
-  },
-  addLink: {
-    alignSelf: "flex-start",
-    paddingVertical: spacing.xs,
+  fieldGap: {
     marginTop: spacing.xs,
   },
-  addLinkText: {
-    ...type.meta,
-    color: colors.accent,
+  taskRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.xs,
+    marginTop: spacing.sm,
   },
-  tagsRow: {
+  taskFields: {
+    flex: 1,
+    gap: spacing.sm,
+  },
+  iconButton: {
+    width: field.height,
+    height: field.height,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addButton: {
+    borderRadius: radii.field,
+    backgroundColor: colors.fill,
+  },
+  addTaskTarget: {
+    alignSelf: "flex-start",
+    marginTop: spacing.sm,
+  },
+  addTask: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: field.height,
+  },
+  addTaskText: {
+    ...type.homeBody,
+    color: colors.textSecondary,
+  },
+  chips: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  // Hugs its text, and may grow to the full width and wrap.
+  chipTarget: {
+    maxWidth: "100%",
   },
   chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.pill,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: CHIP_HEIGHT,
+    paddingVertical: (CHIP_HEIGHT - type.chip.lineHeight) / 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.chip,
+    backgroundColor: colors.fill,
   },
-  personChip: {
-    backgroundColor: colors.accentFaint,
-  },
-  personChipText: {
-    ...type.meta,
-    color: colors.accent,
-  },
-  topicChip: {
-    backgroundColor: colors.borderLight,
-  },
-  topicChipText: {
-    ...type.meta,
+  chipText: {
+    ...type.chip,
     color: colors.textSecondary,
+    flexShrink: 1,
   },
-  addTagRow: {
+  addRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-  tagInput: {
-    ...type.meta,
+  addField: {
     flex: 1,
-    color: colors.text,
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  addTagBtn: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  pressed: { opacity: 0.6 },
 });

@@ -275,7 +275,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 HomeEmptyState, Snackbar, PressableScale,
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
-                AvatarButton (Home header, the in-app Settings entry)
+                AvatarButton (Home header, the in-app Settings entry),
+                TextField (light-surface input), ActionButton (primary/secondary)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -410,7 +411,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 101 suites / 1024 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 103 suites / 1037 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
