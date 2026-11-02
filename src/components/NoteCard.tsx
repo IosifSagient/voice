@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { useState, type Ref } from "react";
+import { View, Text, StyleSheet } from "react-native";
+import type { AccessibilityActionEvent } from "react-native";
 import type { Note } from "../types/note";
 import { FollowUpRow } from "./FollowUpRow";
 import { HomeSectionLabel } from "./HomeSectionLabel";
+import { PressableScale } from "./PressableScale";
 import { Tag } from "./Tag";
 import { colors, spacing, type, radii } from "../config/theme";
 import { noteTasks } from "../lib/noteTasks";
@@ -17,18 +19,49 @@ type Props = {
   onSendToUser?: () => void;
   // For the tasks' date labels; defaults to the render time.
   now?: Date;
+  // The card's open-note element for VoiceOver: the summary area, read as
+  // "Άνοιγμα σημείωσης, <summary>". The caller owns the tap target around the
+  // card, so this element takes no touches of its own.
+  onOpen?: () => void;
+  openRef?: Ref<View>;
 };
 
+const CHROME_MAX_FONT_SCALE = 1.3;
+// The 44pt minimum target (DESIGN_SPEC.md section 5).
+const MIN_TARGET = 44;
+const ACTIVATE = [{ name: "activate" }];
+
 // DESIGN_SPEC.md section 6, Record: a light panel on the ink ground.
-export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDeleteActionItem, onCopy, onShare, onSendToUser, now = new Date() }: Props) {
+export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDeleteActionItem, onCopy, onShare, onSendToUser, now = new Date(), onOpen, openRef }: Props) {
   const [showTranscript, setShowTranscript] = useState(false);
   const tasks = new Map(noteTasks(note).map((task) => [task.id, task]));
+  const summary = note.summary ? (
+    <Text style={styles.summary}>{note.summary}</Text>
+  ) : null;
+
+  const handleOpenAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "activate") onOpen?.();
+  };
 
   return (
     <View testID="note-card" style={styles.card}>
-      {note.summary ? (
-        <Text style={styles.summary}>{note.summary}</Text>
-      ) : null}
+      {onOpen ? (
+        <View
+          testID="note-card-open"
+          ref={openRef}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={
+            note.summary ? `Άνοιγμα σημείωσης, ${note.summary}` : "Άνοιγμα σημείωσης"
+          }
+          accessibilityActions={ACTIVATE}
+          onAccessibilityAction={handleOpenAction}
+        >
+          {summary}
+        </View>
+      ) : (
+        summary
+      )}
 
       {note.action_items.length > 0 && (
         <View>
@@ -77,28 +110,34 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
           <View style={styles.divider} />
           <View style={styles.linkRow}>
             {onCopy ? (
-              <Pressable
+              <PressableScale
                 onPress={onCopy}
-                style={({ pressed }) => [styles.transcriptToggle, pressed && styles.transcriptTogglePressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Αντιγραφή"
+                style={styles.linkTarget}
               >
-                <Text style={styles.transcriptToggleText}>Αντιγραφή</Text>
-              </Pressable>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Αντιγραφή</Text>
+              </PressableScale>
             ) : null}
             {onShare ? (
-              <Pressable
+              <PressableScale
                 onPress={onShare}
-                style={({ pressed }) => [styles.transcriptToggle, pressed && styles.transcriptTogglePressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Κοινοποίηση"
+                style={styles.linkTarget}
               >
-                <Text style={styles.transcriptToggleText}>Κοινοποίηση</Text>
-              </Pressable>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Κοινοποίηση</Text>
+              </PressableScale>
             ) : null}
             {onSendToUser ? (
-              <Pressable
+              <PressableScale
                 onPress={onSendToUser}
-                style={({ pressed }) => [styles.transcriptToggle, pressed && styles.transcriptTogglePressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Αποστολή σε…"
+                style={styles.linkTarget}
               >
-                <Text style={styles.transcriptToggleText}>Αποστολή σε…</Text>
-              </Pressable>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Αποστολή σε…</Text>
+              </PressableScale>
             ) : null}
           </View>
         </>
@@ -107,14 +146,17 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
       {note.transcript ? (
         <>
           <View style={styles.divider} />
-          <Pressable
+          <PressableScale
+            testID="note-card-transcript-toggle"
             onPress={() => setShowTranscript((v) => !v)}
-            style={({ pressed }) => [styles.transcriptToggle, pressed && styles.transcriptTogglePressed]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showTranscript }}
+            style={styles.linkTarget}
           >
-            <Text style={styles.transcriptToggleText}>
+            <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
               {showTranscript ? "Απόκρυψη απομαγνητοφώνησης" : "Εμφάνιση απομαγνητοφώνησης"}
             </Text>
-          </Pressable>
+          </PressableScale>
           {showTranscript ? (
             <Text style={styles.transcriptText}>{note.transcript}</Text>
           ) : null}
@@ -149,19 +191,19 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
     marginTop: spacing.lg,
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
   },
   linkRow: {
     flexDirection: "row",
     gap: spacing.lg,
   },
-  transcriptToggle: {
-    paddingVertical: spacing.sm,
+  // Text buttons: at least 44 high, hugging their text.
+  linkTarget: {
+    alignSelf: "flex-start",
+    minHeight: MIN_TARGET,
+    justifyContent: "center",
   },
-  transcriptTogglePressed: {
-    opacity: 0.6,
-  },
-  transcriptToggleText: {
+  linkText: {
     ...type.button,
     color: colors.textSecondary,
   },

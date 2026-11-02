@@ -2,6 +2,7 @@ import {
   formatDate,
   formatDaySectionTitle,
   formatDueDate,
+  formatElapsed,
   formatHomeHeader,
   formatShortDueDate,
 } from '../src/lib/dateFormat';
@@ -148,5 +149,21 @@ describe('formatShortDueDate', () => {
   it('returns a malformed key unchanged', () => {
     expect(formatShortDueDate('garbage', now)).toBe('garbage');
     expect(formatShortDueDate('2026-13-01', now)).toBe('2026-13-01');
+  });
+});
+
+describe('formatElapsed', () => {
+  it.each([
+    [0, '0:00'],
+    [7, '0:07'],
+    [65, '1:05'],
+    [720, '12:00'],
+  ])('%i seconds -> %s', (seconds, expected) => {
+    expect(formatElapsed(seconds)).toBe(expected);
+  });
+
+  it('never goes below zero or shows a fraction', () => {
+    expect(formatElapsed(-3)).toBe('0:00');
+    expect(formatElapsed(7.9)).toBe('0:07');
   });
 });

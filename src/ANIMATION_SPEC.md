@@ -176,36 +176,31 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ## RECORD
 
-No background glow: the ground is plain `inverseBg` (DESIGN_SPEC.md section 6, Record).
-
-### Pulse Rings (3 concentric)
-- Colour: `inverseText`
-- Ring 1: `scale` 1.0→1.6, `opacity` 0.5→0, duration 3000ms, loop infinite
-- Ring 2: same, but starts 500ms delayed
-- Ring 3: same, but starts 1000ms delayed
-- All use `withRepeat(withTiming(...))`
+No background glow, no pulse rings and no recording arc: the ground is plain `inverseBg`, and recording shows as the red fill and the status line (DESIGN_SPEC.md section 6, Record).
 
 ### Record Button Press
-- `scale`: 1.0→0.97 on press-in
-- On press: rings STOP pulsing, button morphs to a rounded square (borderRadius 140→40), 300ms spring
+- `scale`: 1.0→0.97 on press-in, through `PressableScale`
+- On press: the button morphs to a rounded square (borderRadius 78→40 on the 156pt button), 300ms spring (`spring.recordMorph`)
 - Icon: mic icon crossfades to stop icon (square), 200ms
 
 ### Recording State
-- Rings replaced by: solid ring that rotates 360deg continuously, 2000ms linear loop
-- Timer text appears above button: `opacity` 0→1, `translateY` -8→0, 200ms
+- Fill turns `inverseError`
+- Timer text "Ηχογράφηση 0:07" appears in the status line: `opacity` 0→1, `translateY` -8→0 (`recordTimerEntryTranslateY`), 200ms, `easing.out`
 
 ### Stop Recording
-- Button morphs back to circle (borderRadius 40→140), 300ms spring
-- Rings resume pulsing
+- Button morphs back to circle (borderRadius 40→78), 300ms spring
 - Icon: stop → mic crossfade, 200ms
+
+### Processing
+- No animation beyond the system spinner beside the status text; the hero dims to 0.4 while disabled, instantly
 
 ### Text Mode
 - A separate text mode (no expand): "Γράψε σημείωση" swaps the voice controls for a full-height input, with no animation of its own
 - Keyboard-aware: the mode sits above the keyboard
 
 ### Reduced Motion
-- Pulse rings: one static ring. Recording ring: no rotation
-- Button morph, icon crossfade and timer entry: (5c)
+- Button morph, icon crossfade and timer entry: instant, no spring or timing
+- `PressableScale`'s own path: no press scale
 
 ---
 
@@ -248,37 +243,12 @@ const CardList = ({ items }) => {
     </Animated.View>
   ));
 };
-
-// Example: Pulse ring
-const PulseRing = ({ delay = 0 }) => {
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(0.5);
-
-  useEffect(() => {
-    // 3rd arg (reverse) must be true — without it withRepeat snaps back to
-    // the starting value at each cycle boundary instead of animating back
-    // through it, so the described smooth pulse only works with reversal.
-    scale.value = withDelay(delay,
-      withRepeat(withTiming(1.6, { duration: 3000 }), -1, true)
-    );
-    opacity.value = withDelay(delay,
-      withRepeat(withTiming(0, { duration: 3000 }), -1, true)
-    );
-  }, []);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: opacity.value,
-  }));
-
-  return <Animated.View style={[styles.ring, style]} />;
-};
 ```
 
 ---
 
 ## Priority Order
-1. Record pulse rings (hero interaction)
+1. Record button morph (hero interaction)
 2. Chat message appear + thinking dots
 3. Checkbox completion sequence
 4. Staggered card entry (notes)

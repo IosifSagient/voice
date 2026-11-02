@@ -3,6 +3,7 @@ import { StyleSheet, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { NoteCard } from "../src/components/NoteCard";
 import { FollowUpRow } from "../src/components/FollowUpRow";
+import { PressableScale } from "../src/components/PressableScale";
 import { colors, radii, type } from "../src/config/theme";
 import type { Note } from "../src/types/note";
 
@@ -114,5 +115,69 @@ describe("NoteCard — B2 result panel (Record 5b)", () => {
       fontFamily: type.button.fontFamily,
       color: colors.textSecondary,
     });
+  });
+});
+
+describe("NoteCard — accessibility and press feedback (Record 5c)", () => {
+  function renderOpen(onOpen = jest.fn()) {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        React.createElement(NoteCard, { note: mkNote(), now: NOW, onToggleCalendar: jest.fn(), onOpen }),
+      );
+    });
+    return { renderer, onOpen };
+  }
+
+  function hostOpen(renderer: ReactTestRenderer) {
+    return renderer.root.findAll((n) => typeof n.type === "string" && n.props.testID === "note-card-open")[0];
+  }
+
+  it("makes the summary area the open-note button, «Άνοιγμα σημείωσης» plus the summary", () => {
+    const { renderer, onOpen } = renderOpen();
+    const open = hostOpen(renderer);
+
+    expect(open.props.accessible).toBe(true);
+    expect(open.props.accessibilityRole).toBe("button");
+    expect(open.props.accessibilityLabel).toBe("Άνοιγμα σημείωσης, Τηλέφωνο στον Νίκο.");
+    act(() => {
+      open.props.onAccessibilityAction({ nativeEvent: { actionName: "activate" } });
+    });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the chips and the transcript toggle outside the open-note element", () => {
+    const { renderer } = renderOpen();
+    const open = hostOpen(renderer);
+
+    expect(open.findAll((n) => n.props.testID === "followup-calendar")).toHaveLength(0);
+    expect(open.findAll((n) => n.props.testID === "note-card-transcript-toggle")).toHaveLength(0);
+    const chips = renderer.root.findAll(
+      (n) => n.type === PressableScale && n.props.testID === "followup-calendar",
+    );
+    expect(chips).toHaveLength(2);
+    for (const chip of chips) expect(chip.props.accessibilityRole).toBe("button");
+  });
+
+  it("puts the transcript toggle on PressableScale with its expanded state and a 44pt target", () => {
+    const renderer = render();
+    const toggle = () =>
+      renderer.root.findAll(
+        (n) => n.type === PressableScale && n.props.testID === "note-card-transcript-toggle",
+      )[0];
+
+    expect(toggle().props.accessibilityRole).toBe("button");
+    expect(toggle().props.accessibilityState).toEqual({ expanded: false });
+    expect(StyleSheet.flatten(toggle().props.style).minHeight).toBe(44);
+    act(() => {
+      toggle().props.onPress();
+    });
+    expect(toggle().props.accessibilityState).toEqual({ expanded: true });
+  });
+
+  it("caps the transcript toggle's text at 1.3 and leaves the summary unlimited", () => {
+    const renderer = render();
+    expect(textNode(renderer, "Εμφάνιση απομαγνητοφώνησης")!.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(textNode(renderer, "Τηλέφωνο στον Νίκο.")!.props.maxFontSizeMultiplier).toBeUndefined();
   });
 });

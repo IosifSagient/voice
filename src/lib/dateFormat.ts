@@ -99,3 +99,12 @@ export function formatShortDueDate(dateKey: string, now: Date): string {
   const label = `${Number(match[3])} ${month}`;
   return Number(match[1]) === now.getFullYear() ? label : `${label} ${match[1]}`;
 }
+
+// Elapsed whole seconds as "m:ss": 7 -> "0:07", 65 -> "1:05", 720 -> "12:00".
+// For the recording timer, so minutes are never padded and never roll into hours.
+export function formatElapsed(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}

@@ -503,17 +503,30 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 ### Record
 
-Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, (5c) press feedback, accessibility, motion paths and copy.
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy.
 
-- **Ground:** a plain `inverseBg` view. No gradient and no background glow.
+- **Ground:** a plain `inverseBg` view. No gradient, no background glow, no rings.
 - **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
 - **Title:** "Νέα σημείωση" in the body, not the header: `displaySmall` in `inverseText`, `accessibilityRole="header"`, left-aligned inside the 24 gutter. It is static and never changes with the recording state.
-- **Status line:** its own line above the hero button, in `meta` (13/18, the `homeMeta` token) and `inverseMuted`. It keeps a fixed-height box so the button doesn't move between states (revisited in 5c). While recording it becomes the timer row: an 8pt `inverseError` dot, 8 before the timer text in `inverseText`. While a run is in flight a small spinner in `inverseText` sits 8 before it.
-- **Hero button:** 156pt, inside the 176pt ring stage. Idle: a solid `paper` (`inverseText`) circle with an `ink` mic icon. Recording: `inverseError` fill with an `ink` stop icon, morphing to the rounded square. No gradient and no shadow, coloured or neutral. The morph spring, icon crossfade, timer entry and 0.72 press opacity are unchanged for now (5c).
-- **Rings:** the three pulse rings in `inverseText`, looping as before. The recording ring keeps its `inverseError` arc.
-- **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων" and "Δοκιμάστε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally, keeping its pencil icon and its longer VoiceOver label.
-- **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `paper` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over the status text replaces both.
-- **Messages:** the permission hint and the empty message in `meta` and `inverseMuted`; errors in `meta` and `inverseError`. All centred, 24 from the gutter edges.
+- **Status line:** one line above the hero button, in the same place in every state, in `meta` (13/18, the `homeMeta` token) and `inverseMuted`, centred, multiplier 1.3. It has no fixed height, so it grows with the text size. It is not a live region: each change is announced once instead (Accessibility below).
+
+| State | Status line |
+|---|---|
+| Idle | "Πάτα για ηχογράφηση" |
+| Recording | An 8pt `inverseError` dot, 8 before "Ηχογράφηση 0:07" in `inverseText`: `formatElapsed` (m:ss), tabular digits |
+| Transcribing | A small `inverseText` spinner, 8 before "Μεταγραφή…" |
+| Extracting | The spinner, then "Οργάνωση σημείωσης…" |
+| Empty | "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.", the only empty message |
+| Pipeline error | "Κάτι πήγε στραβά, δοκίμασε ξανά." in `inverseError`. The raw error goes to `console.error` only |
+| Recording couldn't start | "Δεν ήταν δυνατή η έναρξη της ηχογράφησης." in `inverseError` |
+| Done | "Έτοιμο" (kept from before) |
+| Microphone, can ask | "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις." |
+| Microphone, denied | "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone." |
+
+- **Hero button:** 156pt, 24 above and below. Idle: a solid `paper` (`inverseText`) circle with an `ink` mic icon. Recording: `inverseError` fill with an `ink` stop icon, morphing to the rounded square. No gradient, no shadow and no rings or arc around it. It uses the press scale (`PressableScale`), with the morph on its contents. While a run is in flight, or without microphone access, it is disabled at 0.4 opacity, as `ActionButton` is.
+- **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων iPhone" and "Δοκίμασε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally on `PressableScale`, keeping its pencil icon and its VoiceOver label "Γράψε σημείωση με πληκτρολόγιο". It is hidden while recording, while a run is in flight and once a note is done.
+- **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `paper` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`, `accessibilityLabel="Κείμενο σημείωσης"`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over "Οργάνωση σημείωσης…" replaces both.
+- **Copy:** "ηχογράφηση" throughout, never "εγγραφή"; the informal singular ("Πάτα", "Δοκίμασε"); "Ρυθμίσεις iPhone" for the OS settings.
 - **Spacing:** the 24 gutter; spacing from the 4–24 scale only, with `spacing.listBottomInset` below the voice-mode content to clear the home indicator.
 - **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered only while Record is focused, so a screen pushed over it (NoteDetail) keeps its own dark status bar.
 - **Result card:** `NoteCard`, a light panel on the ink ground, full gutter width, 24 below the controls. `bgCard` ground, radius `radii.card` (16), no shadow, 20 inner padding.
@@ -523,8 +536,16 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
   - The calendar chip under the meta line, as NoteDetail draws it: a 32-high `fill` chip, radius `chip`, Ionicons `calendar-outline` / `calendar` at 14pt and `chip` text in `ink2`, reading "Προσθήκη στο ημερολόγιο" or "Στο ημερολόγιο". No "✓". Shown for a task with a due date, as before; it calls the same calendar toggle.
   - Tags as `Tag` draws them, 20 below the tasks.
   - A `border` hairline, then the transcript toggle "Εμφάνιση απομαγνητοφώνησης" / "Απόκρυψη απομαγνητοφώνησης" in `button` and `ink2`, with no glyphs. The open transcript in `body` and `ink2`.
-  - The whole card stays one press target that opens NoteDetail. Its press opacity, the rows' and chip's press feedback, roles and labels, and 44pt targets are (5c).
-- **Press feedback, VoiceOver announcements, reduced-motion paths for the morph, icon and timer, timer format and copy fixes:** (5c).
+  - A tap anywhere on the card that isn't a control opens NoteDetail, with the press scale on the whole card. For VoiceOver the card is not one element: the summary area is the open-note button, labelled "Άνοιγμα σημείωσης, <summary>", and the chips and the transcript toggle are their own elements.
+  - The calendar chip is a button on `PressableScale`, its 32 height stretched to a 44pt target, labelled with its text then the task ("Προσθήκη στο ημερολόγιο, Να πάρω τον Νίκο τηλέφωνο"), `selected` while the task is in the calendar.
+  - The transcript toggle is a button on `PressableScale`, at least 44 high, with `expanded` as its state.
+  - Chrome text (chips, the toggle) uses the 1.3 multiplier; the summary, tasks, meta and transcript scale without a cap.
+- **Accessibility:**
+  - The hero is a button labelled "Έναρξη ηχογράφησης" / "Διακοπή ηχογράφησης", with `disabled` and `busy` (while transcribing or extracting) in its state.
+  - Each status change is announced once, never on mount or a re-render: "Ηχογράφηση", "Μεταγραφή", "Οργάνωση σημείωσης", "Η σημείωση αποθηκεύτηκε", and the empty, error and couldn't-start status texts. The ticking timer is never announced. Idle and the microphone states aren't announced.
+  - After a save, VoiceOver focus moves to the card's open-note element, once per note, through `AccessibilityInfo.sendAccessibilityEvent(…, "focus")`.
+  - After an error, focus stays where it is; the announcement carries the message. Moving it to "Δοκίμασε ξανά" needs a ref through `ActionButton`, which it doesn't take yet.
+- **Motion:** the morph spring, icon crossfade and timer entry (src/ANIMATION_SPEC.md RECORD) are instant under reduced motion.
 
 ---
 
@@ -664,7 +685,7 @@ Also:
 | `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
 | `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
 | `shadows.dark.fab` | 0 | Removed in Record 5a, with the button's red recording shadow. `fabShadow` was removed with RecordFab |
-| `recordButton` | 19 | Stays. Colors become `paper` and `ink` |
+| `recordButton` | 2 | `innerSize` and `innerRadius` stay. `outerSize` and `outerRadius` were removed with the rings in Record 5c |
 
 ### Behavior that must change
 
@@ -687,7 +708,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record's static screen and result card are defined in the "Record" subsection, with its interaction pass (5c) still to come. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record is fully defined in the "Record" subsection. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

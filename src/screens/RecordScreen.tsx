@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   StyleSheet,
   Text,
   View,
-  Pressable,
   ScrollView,
   ActivityIndicator,
   TextInput,
@@ -15,7 +15,6 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
-  Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -30,21 +29,59 @@ import { usePipelineRun } from "../hooks/usePipelineRun";
 import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { NoteCard } from "../components/NoteCard";
 import { ActionButton } from "../components/ActionButton";
-import { PulseRings, RotatingRing } from "../components/PulseRings";
+import { PressableScale } from "../components/PressableScale";
 import { colors, spacing, type, radii, recordButton } from "../config/theme";
-import { duration, spring, recordButtonRadius } from "../config/motion";
+import {
+  duration,
+  easing,
+  spring,
+  recordButtonRadius,
+  recordTimerEntryTranslateY,
+} from "../config/motion";
+import { formatElapsed } from "../lib/dateFormat";
+import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
+
+const CHROME_MAX_FONT_SCALE = 1.3;
+const DISABLED_OPACITY = 0.4;
+const ERROR_TEXT = "Κάτι πήγε στραβά, δοκίμασε ξανά.";
+const EMPTY_TEXT = "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.";
+
+// One status line per state (DESIGN_SPEC.md section 6, Record).
+type Status =
+  | "idle"
+  | "recording"
+  | "transcribing"
+  | "extracting"
+  | "permission"
+  | "startError"
+  | "error"
+  | "empty"
+  | "done";
+
+// Spoken once when the status changes to it. The ticking timer never is.
+const ANNOUNCEMENTS: Partial<Record<Status, string>> = {
+  recording: "Ηχογράφηση",
+  transcribing: "Μεταγραφή",
+  extracting: "Οργάνωση σημείωσης",
+  done: "Η σημείωση αποθηκεύτηκε",
+  error: ERROR_TEXT,
+  empty: EMPTY_TEXT,
+};
 
 // Icon crossfade (ANIMATION_SPEC.md RECORD > Record Button Press / Stop
-// Recording): mic<->stop, 200ms. Stays inline with the button — tightly
-// coupled to isRecording, same reasoning as the morph below.
-function RecordIcon({ isRecording }: { isRecording: boolean }) {
+// Recording): mic<->stop, 200ms, instant under reduced motion. Stays inline
+// with the button — tightly coupled to isRecording, same reasoning as the
+// morph below.
+function RecordIcon({ isRecording, reducedMotion }: { isRecording: boolean; reducedMotion: boolean }) {
   const micOpacity = useSharedValue(isRecording ? 0 : 1);
   const stopOpacity = useSharedValue(isRecording ? 1 : 0);
 
   useEffect(() => {
-    micOpacity.value = withTiming(isRecording ? 0 : 1, { duration: duration.base });
-    stopOpacity.value = withTiming(isRecording ? 1 : 0, { duration: duration.base });
-  }, [isRecording, micOpacity, stopOpacity]);
+    const mic = isRecording ? 0 : 1;
+    const stop = isRecording ? 1 : 0;
+    micOpacity.value = reducedMotion ? mic : withTiming(mic, { duration: duration.base });
+    stopOpacity.value = reducedMotion ? stop : withTiming(stop, { duration: duration.base });
+  }, [isRecording, reducedMotion, micOpacity, stopOpacity]);
 
   const micStyle = useAnimatedStyle(() => ({ opacity: micOpacity.value }));
   const stopStyle = useAnimatedStyle(() => ({ opacity: stopOpacity.value }));
@@ -62,25 +99,29 @@ function RecordIcon({ isRecording }: { isRecording: boolean }) {
 }
 
 // Timer text entry (ANIMATION_SPEC.md RECORD > Recording State): opacity
-// 0->1, translateY -8->0, 200ms — fires once per mount, same manual-shared-
-// value technique ChatScreen's MessageBubble uses (not Reanimated's `entering`
-// presets) so the -8px offset matches the spec exactly.
-function RecordingTimerText({ elapsed }: { elapsed: number }) {
-  const progress = useSharedValue(0);
+// 0->1, translateY -8->0, 200ms — fires once per mount, and not at all under
+// reduced motion. Same manual-shared-value technique ChatScreen's
+// MessageBubble uses (not Reanimated's `entering` presets) so the -8px
+// offset matches the spec exactly.
+function RecordingTimerText({ elapsed, reducedMotion }: { elapsed: number; reducedMotion: boolean }) {
+  const progress = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
-    progress.value = withTiming(1, { duration: duration.base, easing: Easing.out(Easing.ease) });
-  }, [progress]);
+    if (reducedMotion) return;
+    progress.value = withTiming(1, { duration: duration.base, easing: easing.out });
+  }, [progress, reducedMotion]);
 
   const style = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * -8 }],
+    transform: [{ translateY: (1 - progress.value) * recordTimerEntryTranslateY }],
   }));
 
   return (
-    <Animated.View style={[styles.recordingRow, style]}>
+    <Animated.View style={[styles.statusRow, style]}>
       <View style={styles.recordingDot} />
-      <Text style={styles.timerText}>Εγγραφή… {elapsed}s</Text>
+      <Text style={[styles.statusText, styles.timerText]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+        Ηχογράφηση {formatElapsed(elapsed)}
+      </Text>
     </Animated.View>
   );
 }
@@ -105,23 +146,62 @@ export function RecordScreen({ navigation }: Props) {
   const [startError, setStartError] = useState<string | null>(null);
   const headerHeight = useHeaderHeight();
   const isFocused = useIsFocused();
+  const reducedMotion = useReducedMotionPreference();
   const handleToggleCalendar = useCalendarToggle(note, setNote);
+  const openNoteRef = useRef<View>(null);
+
+  const busy = phase === "transcribing" || phase === "extracting";
+  const startDisabled = !isRecording && !permissionGranted;
+  const heroBlocked = busy || startDisabled;
+
+  const status: Status = isRecording
+    ? "recording"
+    : phase === "transcribing" || phase === "extracting"
+      ? phase
+      : !permissionGranted
+        ? "permission"
+        : startError
+          ? "startError"
+          : error
+            ? "error"
+            : phase === "empty" || phase === "done"
+              ? phase
+              : "idle";
+
+  // Announced once per status change, never on mount or a re-render: the
+  // ref starts at the mount status, as ChatScreen does with its message count.
+  const announcedStatus = useRef(status);
+  useEffect(() => {
+    if (announcedStatus.current === status) return;
+    announcedStatus.current = status;
+    const message = status === "startError" ? startError : ANNOUNCEMENTS[status];
+    if (message) AccessibilityInfo.announceForAccessibility(message);
+  }, [status, startError]);
+
+  // After a save, VoiceOver focus moves to the card's open-note element,
+  // once per note and only once the card is on screen.
+  const focusedNoteId = useRef<string | null>(null);
+  const cardShown = phase === "done" && !!note && !showTextEntry;
+  useEffect(() => {
+    if (!cardShown || !note || focusedNoteId.current === note.id) return;
+    const target = openNoteRef.current;
+    if (!target) return;
+    focusedNoteId.current = note.id;
+    AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+  }, [cardShown, note]);
 
   // Button morph (ANIMATION_SPEC.md RECORD > Record Button Press / Stop
   // Recording): borderRadius spring between idle (full circle) and
-  // recording (rounded square). Stays inline — tightly coupled to
-  // isRecording, shared by both the button's wrapper and its fill-clip mask
-  // below so the two never animate out of sync.
+  // recording (rounded square), instant under reduced motion. Stays inline —
+  // tightly coupled to isRecording.
   const morphRadius = useSharedValue(
     isRecording ? recordButtonRadius.recording : recordButtonRadius.idle
   );
 
   useEffect(() => {
-    morphRadius.value = withSpring(
-      isRecording ? recordButtonRadius.recording : recordButtonRadius.idle,
-      spring.recordMorph
-    );
-  }, [isRecording, morphRadius]);
+    const target = isRecording ? recordButtonRadius.recording : recordButtonRadius.idle;
+    morphRadius.value = reducedMotion ? target : withSpring(target, spring.recordMorph);
+  }, [isRecording, reducedMotion, morphRadius]);
 
   const morphStyle = useAnimatedStyle(() => ({
     borderRadius: morphRadius.value,
@@ -157,8 +237,31 @@ export function RecordScreen({ navigation }: Props) {
     setTextEntry("");
   };
 
-  const busy = phase === "transcribing" || phase === "extracting";
-  const startDisabled = !isRecording && !permissionGranted;
+  // The raw pipeline error goes to the log, never the screen.
+  useEffect(() => {
+    if (error) console.error("[RecordScreen:pipeline] note run failed", error);
+  }, [error]);
+
+  const statusText =
+    status === "permission"
+      ? canAskAgain
+        ? "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις."
+        : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone."
+      : status === "startError"
+        ? startError
+        : status === "error"
+          ? ERROR_TEXT
+          : status === "empty"
+            ? EMPTY_TEXT
+            : status === "done"
+              ? "Έτοιμο"
+              : status === "transcribing"
+                ? "Μεταγραφή…"
+                : status === "extracting"
+                  ? "Οργάνωση σημείωσης…"
+                  : "Πάτα για ηχογράφηση";
+  const statusTone =
+    status === "error" || status === "startError" ? styles.statusError : null;
 
   return (
     <View testID="record-ground" style={styles.root}>
@@ -181,71 +284,52 @@ export function RecordScreen({ navigation }: Props) {
             contentContainerStyle={styles.voiceContainer}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Centered mic cluster — status label + hero button own the
+            {/* Centered mic cluster — status line + hero button own the
                 vertically-centered space; centerRegion's flex:1 is what makes
                 that centering real (see bottomRegion below for the other half
-                of the split). alignItems/justifyContent live on this wrapper,
-                never on buttonStage — buttonStage's fixed 176x176 is
-                load-bearing for the rings' absolute top:50%/left:50%
-                anchoring inside it. */}
+                of the split). */}
             <View style={styles.centerRegion}>
-              {/* Status line */}
-              <View style={styles.statusBox}>
-                {isRecording ? (
-                  <RecordingTimerText elapsed={elapsed} />
-                ) : busy ? (
-                  <>
-                    <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
-                    <Text style={styles.statusText}>
-                      {phase === "transcribing" ? "Απομαγνητοφώνηση…" : "Δόμηση σημείωσης…"}
-                    </Text>
-                  </>
-                ) : !permissionGranted ? (
-                  <Text style={styles.statusText}>Δεν επιτρέπεται η πρόσβαση στο μικρόφωνο</Text>
+              {/* Status line: one place for every state, and it grows with
+                  the text size. Not a live region: state changes are
+                  announced once above. */}
+              <View testID="record-status" style={styles.statusLine}>
+                {status === "recording" ? (
+                  <RecordingTimerText elapsed={elapsed} reducedMotion={reducedMotion} />
                 ) : (
-                  <Text style={styles.statusText}>
-                    {phase === "done"
-                      ? "Έτοιμο"
-                      : phase === "error"
-                        ? "Σφάλμα"
-                        : phase === "empty"
-                          ? "Δεν καταγράφηκε ομιλία"
-                          : "Πάτησε για ηχογράφηση"}
-                  </Text>
+                  <View style={styles.statusRow}>
+                    {busy ? (
+                      <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
+                    ) : null}
+                    <Text
+                      style={[styles.statusText, statusTone]}
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+                    >
+                      {statusText}
+                    </Text>
+                  </View>
                 )}
               </View>
 
-              {/* Hero record button */}
-              <View style={styles.buttonStage}>
-                {/* Render order is the stacking order: the ring layer, then
-                    the button — both share buttonStage as their positioning
-                    parent so top:50%/left:50% anchors to the button's actual
-                    center, not the screen's. */}
-                <View style={styles.ringLayer} pointerEvents="none">
-                  {isRecording ? <RotatingRing /> : <PulseRings />}
-                </View>
-                <Animated.View style={[styles.buttonMorph, morphStyle]}>
-                  <Pressable
-                    onPress={isRecording ? handleStop : handleStart}
-                    disabled={busy || startDisabled}
-                    accessibilityRole="button"
-                    accessibilityLabel={isRecording ? "Διακοπή ηχογράφησης" : "Έναρξη ηχογράφησης"}
-                    style={({ pressed }) => [
-                      styles.buttonInner,
-                      pressed && styles.buttonPressed,
-                      (busy || startDisabled) && styles.buttonDisabled,
-                    ]}
-                  >
-                    <Animated.View style={[styles.buttonFillClip, morphStyle]}>
-                      <View
-                        testID="record-button-fill"
-                        style={[styles.buttonFill, isRecording && styles.buttonFillRecording]}
-                      />
-                    </Animated.View>
-                    <RecordIcon isRecording={isRecording} />
-                  </Pressable>
+              {/* Hero record button. The hit area keeps the size; the morph
+                  and the press scale act on the contents. */}
+              <PressableScale
+                testID="record-button"
+                onPress={isRecording ? handleStop : handleStart}
+                disabled={heroBlocked}
+                accessibilityRole="button"
+                accessibilityLabel={isRecording ? "Διακοπή ηχογράφησης" : "Έναρξη ηχογράφησης"}
+                accessibilityState={{ disabled: heroBlocked, busy }}
+                style={styles.button}
+                contentStyle={[styles.buttonInner, heroBlocked && styles.buttonDisabled]}
+              >
+                <Animated.View style={[styles.buttonFillClip, morphStyle]}>
+                  <View
+                    testID="record-button-fill"
+                    style={[styles.buttonFill, isRecording && styles.buttonFillRecording]}
+                  />
                 </Animated.View>
-              </View>
+                <RecordIcon isRecording={isRecording} reducedMotion={reducedMotion} />
+              </PressableScale>
             </View>
 
             {/* Bottom-anchored region — sibling after centerRegion, not
@@ -258,64 +342,59 @@ export function RecordScreen({ navigation }: Props) {
                   inverseSecondary look: ActionButton has no icon and reads
                   its visible label, and this one's VoiceOver label is longer. */}
               {!isRecording && !busy && phase !== "done" && (
-                <Pressable
+                <PressableScale
+                  testID="record-text-toggle"
                   onPress={() => setShowTextEntry(true)}
                   accessibilityRole="button"
                   accessibilityLabel="Γράψε σημείωση με πληκτρολόγιο"
                   hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
-                  style={({ pressed }) => [styles.textToggle, pressed && styles.buttonPressed]}
+                  contentStyle={styles.textToggle}
                 >
                   <Ionicons name="pencil-outline" size={16} color={colors.inverseText} />
-                  <Text style={styles.textToggleText}>Γράψε σημείωση</Text>
-                </Pressable>
+                  <Text style={styles.textToggleText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                    Γράψε σημείωση
+                  </Text>
+                </PressableScale>
               )}
 
               {!isRecording && !busy && !permissionGranted && (
-                <View style={styles.permissionBox}>
-                  <Text style={styles.permissionHint}>
-                    {canAskAgain
-                      ? "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις."
-                      : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις."}
-                  </Text>
-                  <ActionButton
-                    testID="record-permission-action"
-                    variant="inverseSecondary"
-                    label={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων"}
-                    onPress={canAskAgain ? requestPermission : () => Linking.openSettings()}
-                  />
-                </View>
+                <ActionButton
+                  testID="record-permission-action"
+                  variant="inverseSecondary"
+                  label={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων iPhone"}
+                  onPress={canAskAgain ? requestPermission : () => Linking.openSettings()}
+                  style={styles.bottomAction}
+                />
               )}
 
-              {phase === "empty" && (
-                <Text style={styles.emptyText}>Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.</Text>
-              )}
-
-              {startError && <Text style={styles.errorText}>{startError}</Text>}
-
-              {error && (
-                <>
-                  <Text style={styles.errorText}>{error}</Text>
-                  {canRetry && (
-                    <ActionButton
-                      testID="record-retry"
-                      variant="inverseSecondary"
-                      label="Δοκιμάστε ξανά"
-                      onPress={retry}
-                      style={styles.retryBtn}
-                    />
-                  )}
-                </>
+              {error && canRetry && (
+                <ActionButton
+                  testID="record-retry"
+                  variant="inverseSecondary"
+                  label="Δοκίμασε ξανά"
+                  onPress={retry}
+                  style={styles.bottomAction}
+                />
               )}
             </View>
 
-            {phase === "done" && note && (
-              <Pressable
+            {/* The card's whole surface opens the note for a tap, but it isn't
+                one VoiceOver element: NoteCard's own open-note element, its
+                chips and its transcript toggle are reached separately. */}
+            {cardShown && note && (
+              <PressableScale
                 testID="record-note-card"
+                accessible={false}
                 onPress={() => navigation.navigate("NoteDetail", { id: note.id })}
-                style={({ pressed }) => [styles.cardWrapper, pressed && styles.buttonPressed]}
+                style={styles.cardWrapper}
               >
-                <NoteCard note={note} onToggleCalendar={handleToggleCalendar} />
-              </Pressable>
+                <NoteCard
+                  note={note}
+                  onToggleCalendar={handleToggleCalendar}
+                  onOpen={() => navigation.navigate("NoteDetail", { id: note.id })}
+                  openRef={openNoteRef}
+                />
+              </PressableScale>
             )}
           </ScrollView>
         )}
@@ -326,7 +405,9 @@ export function RecordScreen({ navigation }: Props) {
             {busy ? (
               <View style={styles.textModeBusy}>
                 <ActivityIndicator size="small" color={colors.inverseText} />
-                <Text style={styles.statusText}>Δόμηση σημείωσης…</Text>
+                <Text style={styles.statusText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                  Οργάνωση σημείωσης…
+                </Text>
               </View>
             ) : (
               <>
@@ -338,6 +419,7 @@ export function RecordScreen({ navigation }: Props) {
                   scrollEnabled
                   autoFocus
                   textAlignVertical="top"
+                  accessibilityLabel="Κείμενο σημείωσης"
                   placeholder="Γράψε τη σημείωσή σου εδώ…"
                   placeholderTextColor={colors.inverseMuted}
                 />
@@ -384,18 +466,24 @@ const styles = StyleSheet.create({
   },
   centerRegion: {
     flex: 1,
+    alignSelf: "stretch",
     alignItems: "center",
     justifyContent: "center",
   },
   bottomRegion: {
     alignItems: "center",
     alignSelf: "stretch",
+    gap: spacing.md,
   },
-  statusBox: {
+  statusLine: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    marginBottom: spacing.xl,
+  },
+  statusRow: {
     flexDirection: "row",
     alignItems: "center",
-    height: 22,
-    marginBottom: spacing.xl,
+    justifyContent: "center",
   },
   recordingDot: {
     width: 8,
@@ -408,36 +496,27 @@ const styles = StyleSheet.create({
   statusText: {
     ...type.homeMeta,
     color: colors.inverseMuted,
+    textAlign: "center",
+    flexShrink: 1,
   },
   timerText: {
-    ...type.homeMeta,
     color: colors.inverseText,
+    fontVariant: ["tabular-nums"],
   },
-  buttonStage: {
-    width: recordButton.outerSize,
-    height: recordButton.outerSize,
-    alignItems: "center",
-    justifyContent: "center",
-    marginVertical: spacing.lg,
+  statusError: {
+    color: colors.inverseError,
   },
-  ringLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // borderRadius is animated (morphStyle), so the wrapper carries no static
-  // radius of its own.
-  buttonMorph: {
+  button: {
     width: recordButton.innerSize,
     height: recordButton.innerSize,
+    marginVertical: spacing.xl,
   },
   buttonInner: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonPressed: { opacity: 0.72 },
-  buttonDisabled: { opacity: 0.4 },
+  buttonDisabled: { opacity: DISABLED_OPACITY },
   buttonFillClip: {
     ...StyleSheet.absoluteFillObject,
     overflow: "hidden",
@@ -458,10 +537,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  recordingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
   // ActionButton's inverseSecondary look (DESIGN_SPEC.md section 5 Buttons).
   textToggle: {
     flexDirection: "row",
@@ -478,33 +553,8 @@ const styles = StyleSheet.create({
     ...type.button,
     color: colors.inverseText,
   },
-  errorText: {
-    ...type.homeMeta,
-    color: colors.inverseError,
-    marginTop: spacing.xl,
-    textAlign: "center",
-    paddingHorizontal: spacing.xl,
-  },
-  emptyText: {
-    ...type.homeMeta,
-    color: colors.inverseMuted,
-    marginTop: spacing.xl,
-    textAlign: "center",
-    paddingHorizontal: spacing.xl,
-  },
-  retryBtn: {
-    marginTop: spacing.md,
-  },
-  permissionBox: {
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  permissionHint: {
-    ...type.homeMeta,
-    color: colors.inverseMuted,
-    textAlign: "center",
-    paddingHorizontal: spacing.xl,
+  bottomAction: {
+    alignSelf: "center",
   },
   cardWrapper: {
     width: "100%",

@@ -2,6 +2,7 @@ import * as React from "react";
 import { StyleSheet, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { FollowUpRow } from "../src/components/FollowUpRow";
+import { PressableScale } from "../src/components/PressableScale";
 import { colors, type } from "../src/config/theme";
 import { noteTasks } from "../src/lib/noteTasks";
 import type { ActionItem, Note } from "../src/types/note";
@@ -113,7 +114,7 @@ describe("FollowUpRow — TaskRow look (Record 5b)", () => {
       const renderer = render(item);
       expect(allText(renderer)).not.toContain("✓");
       const chip = renderer.root.findByProps({ testID: "followup-calendar" });
-      const ground = StyleSheet.flatten(chip.props.style({ pressed: false }));
+      const ground = StyleSheet.flatten(chip.props.contentStyle);
       expect(ground.backgroundColor).toBe(colors.fill);
       const label = chip.findByType(Text);
       expect(StyleSheet.flatten(label.props.style)).toMatchObject({
@@ -158,5 +159,37 @@ describe("FollowUpRow — TaskRow look (Record 5b)", () => {
     const renderer = render(mkItem({ due_date: null }));
     expect(renderer.root.findAllByProps({ testID: "followup-calendar" })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ testID: "followup-date" })).toHaveLength(0);
+  });
+});
+
+describe("FollowUpRow — accessibility and press feedback (Record 5c)", () => {
+  function chipOf(renderer: ReactTestRenderer) {
+    return renderer.root.findAll((n) => n.type === PressableScale && n.props.testID === "followup-calendar")[0];
+  }
+
+  it("puts the chip on PressableScale as a button labelled with its text, then the task", () => {
+    const off = chipOf(render());
+    expect(off.props.accessibilityRole).toBe("button");
+    expect(off.props.accessibilityLabel).toBe("Προσθήκη στο ημερολόγιο, Προσφορά στην Ελένη");
+    expect(off.props.accessibilityState).toEqual({ selected: false });
+
+    const on = chipOf(render(mkItem({ calendar_event_id: "ev1" })));
+    expect(on.props.accessibilityLabel).toBe("Στο ημερολόγιο, Προσφορά στην Ελένη");
+    expect(on.props.accessibilityState).toEqual({ selected: true });
+  });
+
+  it("stretches the 32 chip to a 44pt target", () => {
+    const chip = chipOf(render());
+    expect(StyleSheet.flatten(chip.props.contentStyle).minHeight).toBe(32);
+    expect(32 + 2 * chip.props.hitSlop).toBe(44);
+  });
+
+  it("is not one VoiceOver element: the row's container is not accessible", () => {
+    const renderer = render();
+    const row = renderer.root.findAll(
+      (n) => typeof n.type !== "string" && "onLongPress" in n.props,
+      { deep: false },
+    )[0];
+    expect(row.props.accessible).toBe(false);
   });
 });

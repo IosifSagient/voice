@@ -9,8 +9,6 @@ export const duration = {
   base: 200, // most crossfades/entries (icon swap, border color)
   medium: 250, // clarification row entry
   slow: 300, // message appear, record button morph
-  rotatingRing: 2000, // record: solid ring 360deg loop
-  ringPulse: 3000, // record: pulse ring scale/opacity loop
   logoFloat: 4000, // login logo float loop
 
   // ANIMATION_SPEC.md LOGIN/REGISTER > Input Focus: same 200ms value as
@@ -62,8 +60,9 @@ export const taskTextNudge = 2;
 // taskTextNudge above, which is an unrelated toggle-feedback nudge).
 export const noteCardEntryTranslateY = 12;
 
-// Per-ring stagger for the 3 concentric record pulse rings (500ms, 1000ms).
-export const ringStagger = 500;
+// ANIMATION_SPEC.md RECORD > Recording State: the timer's entry starts this
+// far above its place, px.
+export const recordTimerEntryTranslateY = -8;
 
 export const easing = {
   standard: Easing.inOut(Easing.ease),
@@ -111,23 +110,6 @@ export const recordButtonRadius = {
   idle: recordButton.innerRadius,
   recording: 40,
 } as const;
-
-// ANIMATION_SPEC.md RECORD > Pulse Rings (3 concentric): scale 1.0->1.6,
-// opacity 0.5->0, 3000ms loop, each ring delayed by one more `ringStagger`.
-// Not `as const`: opacityFrom/opacityTo feed the same shared value at
-// different times, so they need the widened `number` type, not distinct
-// numeric literal types.
-export const pulseRing: {
-  scaleTo: number;
-  opacityFrom: number;
-  opacityTo: number;
-  count: number;
-} = {
-  scaleTo: 1.6,
-  opacityFrom: 0.5,
-  opacityTo: 0,
-  count: 3,
-};
 
 // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "Shadow intensity
 // decreases on press". `restOpacity` mirrors shadows.light.button's resting

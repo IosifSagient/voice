@@ -320,10 +320,9 @@ export const shadows = {
   },
 } as const;
 
-// Record button dimensions — defined once so ring and button stay in sync
+// Record button dimensions — defined once so the button and its morph's idle
+// radius stay in sync
 export const recordButton = {
-  outerSize:   176,
-  outerRadius: 88,
   innerSize:   156,
   innerRadius: 78,
 } as const;

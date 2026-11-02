@@ -2,7 +2,8 @@ import { View, Text, Pressable, Alert, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ActionItem } from "../types/note";
 import type { TaskWithContext } from "../types/tasks";
-import { colors, spacing, type, radii } from "../config/theme";
+import { PressableScale } from "./PressableScale";
+import { colors, spacing, type, radii, taskCheckbox } from "../config/theme";
 import { toLocalDateString } from "../lib/localDate";
 import { formatTaskMetaParts } from "../lib/taskMeta";
 
@@ -21,6 +22,8 @@ const SEPARATOR = " · ";
 const TODAY_DOT_SIZE = 6;
 // DESIGN_SPEC.md section 5 chip, as NoteDetail's TaskRow draws it.
 const CHIP_HEIGHT = 32;
+// Stretches the 32 chip to the 44pt target.
+const CHIP_HIT_SLOP = (taskCheckbox.hitTarget - CHIP_HEIGHT) / 2;
 const CHIP_ICON_SIZE = 14;
 const CHROME_MAX_FONT_SCALE = 1.3;
 
@@ -33,6 +36,7 @@ export function FollowUpRow({ item, task, now, onToggleCalendar, onComplete, onD
   const today = toLocalDateString(now);
   const overdue = open && !!task?.dueDate && task.dueDate < today;
   const dueToday = open && task?.dueDate === today;
+  const chipText = hasCalendar ? "Στο ημερολόγιο" : "Προσθήκη στο ημερολόγιο";
 
   const handleLongPress = () => {
     Alert.alert("Διαγραφή ενέργειας;", undefined, [
@@ -41,9 +45,11 @@ export function FollowUpRow({ item, task, now, onToggleCalendar, onComplete, onD
     ]);
   };
 
+  // Not one VoiceOver element: the text and the chip are reached separately.
   return (
     <Pressable
       style={styles.row}
+      accessible={false}
       onLongPress={onDelete ? handleLongPress : undefined}
     >
       {onComplete ? (
@@ -70,10 +76,15 @@ export function FollowUpRow({ item, task, now, onToggleCalendar, onComplete, onD
           </View>
         ) : null}
         {item.due_date && item.id && onToggleCalendar ? (
-          <Pressable
+          <PressableScale
             testID="followup-calendar"
             onPress={onToggleCalendar}
-            style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`${chipText}, ${item.text}`}
+            accessibilityState={{ selected: hasCalendar }}
+            hitSlop={CHIP_HIT_SLOP}
+            style={styles.chipTarget}
+            contentStyle={styles.chip}
           >
             <Ionicons
               name={hasCalendar ? "calendar" : "calendar-outline"}
@@ -81,9 +92,9 @@ export function FollowUpRow({ item, task, now, onToggleCalendar, onComplete, onD
               color={colors.textSecondary}
             />
             <Text style={styles.chipText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
-              {hasCalendar ? "Στο ημερολόγιο" : "Προσθήκη στο ημερολόγιο"}
+              {chipText}
             </Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
       </View>
     </Pressable>
@@ -134,16 +145,18 @@ const styles = StyleSheet.create({
     color: colors.overdue,
   },
   // Hugs its text at the text edge, and may grow to the full width and wrap.
-  chip: {
+  chipTarget: {
     alignSelf: "flex-start",
     maxWidth: "100%",
+    marginTop: spacing.xs,
+  },
+  chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
     minHeight: CHIP_HEIGHT,
     paddingVertical: (CHIP_HEIGHT - type.chip.lineHeight) / 2,
     paddingHorizontal: spacing.md,
-    marginTop: spacing.xs,
     borderRadius: radii.chip,
     backgroundColor: colors.fill,
   },
@@ -151,8 +164,5 @@ const styles = StyleSheet.create({
     ...type.chip,
     color: colors.textSecondary,
     flexShrink: 1,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 });
