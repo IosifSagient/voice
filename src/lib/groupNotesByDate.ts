@@ -15,7 +15,7 @@ const BUCKET_LABELS: Record<BucketKey, string> = {
 //
 // "This week" starts Monday 00:00 local of `now`'s week, computed via local
 // Date-constructor arithmetic (getFullYear/getMonth/getDate - offset), the
-// same DST-safe pattern services/taskBuckets.ts uses for its +7 day cutoff —
+// same DST-safe pattern lib/groupHomeTasks.ts uses for its week boundaries —
 // a fixed-millis offset (now.getTime() - N*86400000) shifts by an hour across
 // a DST transition, which can land on the wrong calendar day near midnight.
 export function groupNotesByDate(notes: Note[], now: Date = new Date()): NoteListItem[] {

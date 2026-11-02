@@ -1,25 +1,20 @@
 import { notesRepository } from "../services/notesRepository";
 import { cancelReminder, scheduleReminder } from "../services/notifications";
 
-// The single complete/reopen path, shared by useTodayTasks, useTasks and
-// useNoteActionItems so all three react identically. Both functions resolve
+// The single complete/reopen path, shared by useAllTasks and
+// useNoteActionItems so both react identically. Both functions resolve
 // false only when the status write itself fails and never reject: once the
 // write has committed the task really did change, so a reminder bookkeeping
 // failure after it is logged rather than reported as a failed completion.
 // Widget sync fires from notesRepository's status write, once per call.
-//
-// `onWriteError` hands the failure to a caller that displays it in its own
-// error state (useTodayTasks); other callers rely on the log.
 
 export async function completeTask(
   task: { id: string; notificationId: string | null },
-  onWriteError?: (e: unknown) => void,
 ): Promise<boolean> {
   try {
     await notesRepository.completeActionItem(task.id);
   } catch (e) {
     console.error("[taskCompletion:completeTask] status write failed", e);
-    onWriteError?.(e);
     return false;
   }
   if (task.notificationId) {
@@ -37,15 +32,11 @@ export async function completeTask(
   return true;
 }
 
-export async function reopenTask(
-  id: string,
-  onWriteError?: (e: unknown) => void,
-): Promise<boolean> {
+export async function reopenTask(id: string): Promise<boolean> {
   try {
     await notesRepository.reopenActionItem(id);
   } catch (e) {
     console.error("[taskCompletion:reopenTask] status write failed", e);
-    onWriteError?.(e);
     return false;
   }
   try {

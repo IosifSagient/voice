@@ -79,12 +79,10 @@ describe('completeTask', () => {
   it('returns false with no side effects when the status write fails', async () => {
     const error = new Error('write failed');
     mockCompleteWrite.mockRejectedValue(error);
-    const onWriteError = jest.fn();
 
-    await expect(completeTask({ id: 't1', notificationId: 'notif-1' }, onWriteError)).resolves.toBe(false);
+    await expect(completeTask({ id: 't1', notificationId: 'notif-1' })).resolves.toBe(false);
 
     expect(calls).toEqual([]);
-    expect(onWriteError).toHaveBeenCalledWith(error);
     expect(consoleError).toHaveBeenCalled();
   });
 
@@ -97,13 +95,11 @@ describe('completeTask', () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('returns true when clearing the id fails, without reporting a write error', async () => {
+  it('returns true and logs when clearing the id fails', async () => {
     mockSetId.mockRejectedValue(new Error('clear failed'));
-    const onWriteError = jest.fn();
 
-    await expect(completeTask({ id: 't1', notificationId: null }, onWriteError)).resolves.toBe(true);
+    await expect(completeTask({ id: 't1', notificationId: null })).resolves.toBe(true);
 
-    expect(onWriteError).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalled();
   });
 });
@@ -142,12 +138,10 @@ describe('reopenTask', () => {
   it('returns false with no side effects when the status write fails', async () => {
     const error = new Error('write failed');
     mockReopenWrite.mockRejectedValue(error);
-    const onWriteError = jest.fn();
 
-    await expect(reopenTask('t1', onWriteError)).resolves.toBe(false);
+    await expect(reopenTask('t1')).resolves.toBe(false);
 
     expect(calls).toEqual([]);
-    expect(onWriteError).toHaveBeenCalledWith(error);
     expect(consoleError).toHaveBeenCalled();
   });
 

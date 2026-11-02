@@ -1,5 +1,5 @@
 // Pin the process's local timezone to Europe/Athens BEFORE any Date is
-// constructed, matching taskBuckets.test.ts's convention — computeFireTime's
+// constructed, matching groupNotesByDate.test.ts's convention — computeFireTime's
 // local-getter/constructor derivation is only testable deterministically if
 // the machine/CI running this suite can't silently use a different zone.
 process.env.TZ = "Europe/Athens";

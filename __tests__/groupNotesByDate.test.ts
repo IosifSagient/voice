@@ -1,8 +1,6 @@
 // Pin the process's local timezone to Europe/Athens BEFORE any Date is
 // constructed, so toLocalDateString's local-getter derivation is testable
-// deterministically regardless of the machine/CI running this suite — same
-// rationale as __tests__/taskBuckets.test.ts, which this file's DST case
-// mirrors.
+// deterministically regardless of the machine/CI running this suite.
 process.env.TZ = "Europe/Athens";
 
 import { groupNotesByDate } from "../src/lib/groupNotesByDate";

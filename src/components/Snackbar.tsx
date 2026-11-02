@@ -41,9 +41,8 @@ export function Snackbar({
 }: Props) {
   const reducedMotion = useReducedMotionPreference();
 
-  // Restarts whenever visible/message/restartKey changes (a parent keying this
-  // component by the pending item's id also gets a fresh effect run here, full
-  // duration). Cleared on unmount or re-run so a stale timer never fires against
+  // Restarts whenever visible/message/restartKey changes, for the full
+  // duration. Cleared on unmount or re-run so a stale timer never fires against
   // gone state.
   useEffect(() => {
     if (!visible) return;

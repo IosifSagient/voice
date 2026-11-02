@@ -4,9 +4,8 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { PressableScale } from "../src/components/PressableScale";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { TaskRow } from "../src/components/TaskRow";
-import type { TaskPhase } from "../src/config/motion";
 import { colors } from "../src/config/theme";
-import type { TaskWithContext } from "../src/types/tasks";
+import type { TaskPhase, TaskWithContext } from "../src/types/tasks";
 
 // The real icon loads its font asynchronously, outside act().
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));

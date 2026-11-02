@@ -75,10 +75,6 @@ export const colors = {
   // Modal/sheet backdrop tint (e.g. TagFilterSheet).
   scrim: "rgba(22,24,27,0.45)",
 
-  // TaskFilterBar background crossfade endpoints, on the paper header band.
-  filterPillBg:       "rgba(22,24,27,0)",
-  filterPillBgActive: "#16181B",
-
   // RecordScreen and Auth glass fill (dark-surface only).
   inverseGlass: "rgba(255,255,255,0.10)",
   inverseFill:  "rgba(255,255,255,0.10)",
@@ -120,7 +116,7 @@ export const spacing = {
   xl:   24,
   xxl:  32,
   xxxl: 48,
-  // clears home indicator / FAB area at list bottom
+  // clears the home indicator at list bottom
   listBottomInset: 60,
 } as const;
 

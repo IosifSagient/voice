@@ -25,15 +25,13 @@ export const duration = {
   // entries (not aliased to base/medium/slow above) even where the ms value
   // coincides, since those generic buckets are already commented for a
   // different feature and reusing them here would blur intent at the call site.
-  checkboxFill: 250, // pending -> complete: inner circle scale 0 -> 1
-  checkboxStroke: 300, // checkmark stroke-dashoffset draw, starts after checkboxFill
+  checkboxStroke: 300, // checkmark stroke-dashoffset draw
   checkboxUnfill: 200, // complete -> pending: inner circle scale 1 -> 0
   checkboxCheckmarkFadeOut: 150, // complete -> pending: checkmark opacity 1 -> 0
   checkboxTextFade: 200, // task text opacity 1.0 <-> 0.5 on complete/un-complete
 
-  // ANIMATION_SPEC.md TASKS > Filter Pills / Task Card Deletion. Named per-feature (not aliased to base/medium/slow) for the same
+  // ANIMATION_SPEC.md TASKS > Task Row Deletion. Named per-feature (not aliased to base/medium/slow) for the same
   // reason as the checkbox entries above.
-  filterPillSwap: 200, // pill active/inactive fill crossfade — task filter pills (TaskFilterBar)
   taskDelete: 300, // task card exit: height/opacity/scale collapse
   taskEnter: 200, // task card entrance: plain FadeIn when a filter re-admits a row
 
@@ -48,19 +46,6 @@ export const duration = {
   completionHoldEnd: 600, // tap to the earliest collapse, write permitting
   completionCollapse: 200, // row height/opacity collapse
 } as const;
-
-// One task row's place in Home's completion or delete sequence
-// (hooks/useHomeCompletion.ts drives it, TaskRow and TaskCheckbox draw it).
-// Here because both layers can import config, and neither can import the other.
-export type TaskPhase =
-  | "idle"
-  | "filling" // ring filling, no check yet
-  | "holding" // full ring and check
-  | "collapsing" // completed, row folding away
-  | "reversing" // the completion write failed, ring emptying
-  | "undoing" // undo running, row coming back
-  | "reopening" // a done row's checkbox was tapped, ring emptying
-  | "deleting"; // deleted, row folding away
 
 // ANIMATION_SPEC.md TASKS > Task Row Deletion.
 export const taskDeleteScale = 0.95;

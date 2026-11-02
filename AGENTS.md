@@ -253,7 +253,7 @@ write fails and never reject; failures after the write are logged.
 
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
 `scheduleReminder` / `cancelReminder` are called only from hooks or screens
-(`useNotificationSettings`, `useTasks`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
+(`useNotificationSettings`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
 `usePipelineRun`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
@@ -267,10 +267,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /screens    — RecordScreen, NotesListScreen, NoteDetailScreen, HomeScreen (Tasks route),
                 ChatScreen, AuthScreen, LockScreen, SettingsScreen
   /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
-                useCalendarToggle, useCalendarSettings, useTasks, useTodayTasks,
-                useAllTasks, useHomeCompletion, useRefreshOnActive,
-                useNoteActionItems, useNotificationSettings, useAgentChat, useAuth,
-                useAppLock
+                useCalendarToggle, useCalendarSettings, useAllTasks, useHomeCompletion,
+                useRefreshOnActive, useNoteActionItems, useNotificationSettings,
+                useAgentChat, useAuth, useAppLock
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale,
@@ -278,7 +277,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 App.tsx is the only navigation-aware piece of the bar),
                 AvatarButton (Home header, the in-app Settings entry)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
-                calendar.ts, calendarPrefs.ts, notifications.ts, taskBuckets.ts,
+                calendar.ts, calendarPrefs.ts, notifications.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
                 notesRepository.ts (db/ wrapper)
   /types      — note.ts (Note, ActionItem, ReminderIds, UpdateNoteDiff), agent.ts,
@@ -339,7 +338,7 @@ Hard invariants — a violation is a BUG, not a style choice:
   out of `openTasks` (and out of `doneTasks` too after a delete). A refresh in that gap
   may remove the row early, which is accepted.
 - `useHomeCompletion` owns Home's completion and delete timelines: per-task `TaskPhase`
-  (declared in `config/motion.ts`, so hooks and components can share it), JS timers, the
+  (declared in `types/tasks.ts`, so hooks and components can share it), JS timers, the
   haptic, VoiceOver announcements and the snackbar state, with no navigation or db imports.
   TaskRow and TaskCheckbox only draw the phase they're given and hold no timers.
 - `Snackbar` never positions itself: the caller floats it. Notes, NoteDetail and Chat
@@ -411,8 +410,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 99 suites / 1027 tests passing, 0 failures — ground truth as of
-  2026-11-01; a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 96 suites / 974 tests passing, 0 failures — ground truth as of
+  2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no

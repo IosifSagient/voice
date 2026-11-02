@@ -24,7 +24,7 @@ module.exports = defineConfig([
       // default set includes newer React Compiler-style rules that flag
       // pre-existing, unrelated patterns written before any lint gate existed:
       // - set-state-in-effect fires on the routine "load data in useEffect"
-      //   shape used throughout src/hooks/ (useTasks, useRecorder, etc.).
+      //   shape used throughout src/hooks/ (useRecorder, useCalendarSettings, etc.).
       // - immutability false-positives on Reanimated's `sharedValue.value = …`
       //   idiom (ChatScreen.tsx and others assign to shared values by design).
       // Turned off here rather than mass-editing unrelated files as a side

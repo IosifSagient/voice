@@ -4,12 +4,12 @@ import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { PressableScale } from "./PressableScale";
 import { TaskCheckbox } from "./TaskCheckbox";
-import { duration, easing, taskDeleteScale, type TaskPhase } from "../config/motion";
+import { duration, easing, taskDeleteScale } from "../config/motion";
 import { colors, spacing, taskCheckbox, type } from "../config/theme";
 import { toLocalDateString } from "../lib/localDate";
 import { formatTaskMeta, formatTaskMetaParts } from "../lib/taskMeta";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
-import type { TaskWithContext } from "../types/tasks";
+import type { TaskPhase, TaskWithContext } from "../types/tasks";
 
 type Props = {
   task: TaskWithContext;

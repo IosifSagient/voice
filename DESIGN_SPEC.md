@@ -59,7 +59,7 @@ One bold move per screen. On Home it is the large Literata date header, and ever
 
 These screens use an ink ground with paper text, replacing the current green.
 
-The first three tokens below are additions to the proposed palette, needed because those screens have secondary text, inputs and errors. The existing light tokens fail on ink: `muted` is 3.55:1 and `overdue` is 2.71:1. `faint` passes at 5.46:1, but it is reserved for two other roles.
+The first three tokens below are additions to the proposed palette, needed because those screens have secondary text, inputs and errors. The existing light tokens fail on ink: `muted` is 3.55:1 and `overdue` is 2.71:1. `faint` passes at 5.46:1, but it is reserved for completed-task text.
 
 | Token | Value | Role |
 |---|---|---|
@@ -89,7 +89,7 @@ Ratios are computed from the hex values with the WCAG relative-luminance formula
 | `overdue` | `overdueFill` | 5.75 | Overdue chip | Pass |
 | `todayText` | `paper` | 7.16 | Reserved | Pass |
 | `todayText` | `todayFill` | 6.83 | Today chip | Pass |
-| `surface` | `ink` | 17.79 | Primary button label, snackbar | Pass |
+| `surface` | `ink` | 17.79 | Primary button label | Pass |
 | `paper` | `ink` | 17.02 | Text on inverse screens | Pass |
 | `ink` | `paper` | 17.02 | Inverse primary button label | Pass |
 | `inverseMuted` | `ink` | 7.81 | Inverse secondary text | Pass |
@@ -262,7 +262,7 @@ A 44pt `fill` circle, radius 22, with the user's initial in `title` and `ink`. T
 ### Snackbar (undo)
 
 - `ink` ground, radius 16, at least 48 high, 16 horizontal padding, 8 above the floating bar for undo on Home. Other uses keep their position.
-- Message in `meta` with `surface` text. Action in `button` with `surface` text and a 44pt target.
+- Message in `meta` with `inverseText` (`paper`) text. Action in `button` with `inverseText` (`paper`) text and a 44pt target.
 - Copy: "Η εργασία ολοκληρώθηκε", action "Αναίρεση".
 - Keeps the existing 4000ms default and the existing behavior where a new completion restarts the timer.
 

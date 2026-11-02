@@ -15,8 +15,10 @@ export async function getActionItemsFiltered({
   if (overdue) {
     // Strict day-boundary against the SAME Athens "today" the agent's date
     // reasoning uses (agent.ts), computed here in code rather than by the
-    // LLM. Mirrors taskBuckets.ts's open+dated+due<today definition — see
-    // __tests__/getActionItemsFiltered.test.js for the parity check.
+    // LLM. Mirrors Home's overdue section (lib/groupHomeTasks.ts): open, dated,
+    // due before today — see __tests__/getActionItemsFiltered.test.js for the
+    // parity check. Home uses device-local today, so the two can differ near
+    // midnight outside Athens (DESIGN_SPEC.md section 9).
     // due_before/due_after are ignored: "overdue" isn't a range query.
     const todayTs = parseDueDate(todayAthens);
     if (todayTs != null) {
@@ -117,8 +119,8 @@ export async function getOpenActionItemsForWidget(limit) {
 }
 
 // All open action items with a due_date, joined with parent note context.
-// No date-bucket filtering here — that's done in the service layer
-// (src/services/taskBuckets.ts) so the boundary logic is testable in JS.
+// No date grouping here — Home groups its tasks in lib/groupHomeTasks.ts,
+// so the boundary logic is testable in JS.
 export async function getTasksWithDueDates() {
   const db = await getDb();
   const rows = await db.getAllAsync(

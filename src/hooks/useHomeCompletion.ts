@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import * as Haptics from "expo-haptics";
-import { duration, type TaskPhase } from "../config/motion";
+import { duration } from "../config/motion";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
-import type { TaskWithContext } from "../types/tasks";
+import type { TaskPhase, TaskWithContext } from "../types/tasks";
 
 type Actions = {
   complete: (task: TaskWithContext) => Promise<boolean>;

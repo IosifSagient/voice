@@ -1,5 +1,3 @@
-export type TaskFilter = "all" | "pending" | "completed" | "overdue";
-
 export type TaskWithContext = {
   id: string;
   noteId: string;
@@ -17,12 +15,19 @@ export type TaskWithContext = {
 };
 
 // TaskWithContext narrowed to rows that are guaranteed to have a due date
-// (what getTasksWithDueDates returns) — lets bucketing code compare dueDate
-// as a string without null-checking.
+// (what getTasksWithDueDates returns) — lets callers use dueDate as a string
+// without null-checking.
 export type TaskWithDueDate = TaskWithContext & { dueDate: string };
 
-export type TaskBuckets = {
-  overdue: TaskWithDueDate[];
-  today: TaskWithDueDate[];
-  upcoming: TaskWithDueDate[];
-};
+// One task row's place in Home's completion or delete sequence
+// (hooks/useHomeCompletion.ts drives it, TaskRow and TaskCheckbox draw it).
+// A type, so both layers can share it without importing each other.
+export type TaskPhase =
+  | "idle"
+  | "filling" // ring filling, no check yet
+  | "holding" // full ring and check
+  | "collapsing" // completed, row folding away
+  | "reversing" // the completion write failed, ring emptying
+  | "undoing" // undo running, row coming back
+  | "reopening" // a done row's checkbox was tapped, ring emptying
+  | "deleting"; // deleted, row folding away

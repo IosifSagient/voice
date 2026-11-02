@@ -41,8 +41,7 @@ function mkNote(actionItems: ActionItem[]): Note {
   };
 }
 
-// Manual render-hook helper, matching __tests__/useTasks.test.ts — no
-// @testing-library/react-hooks is installed. Holds note state in the test
+// Manual render-hook helper — no @testing-library/react-hooks is installed. Holds note state in the test
 // component itself, the same way NoteDetailScreen owns it.
 async function renderUseNoteActionItems(initialNote: Note) {
   let hookResult!: ReturnType<typeof useNoteActionItems>;

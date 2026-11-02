@@ -22,6 +22,12 @@ jest.mock('expo-sqlite', () => {
       status: 'done', calendar_event_id: null, notification_id: null,
       created_at: 0, note_summary: '', people_json: '[]',
     },
+    {
+      id: 'undated', note_id: 'n1', text: 'Undated task',
+      due_date: null, due_time: null, all_day: 1,
+      status: 'open', calendar_event_id: null, notification_id: null,
+      created_at: 0, note_summary: '', people_json: '[]',
+    },
   ];
 
   async function execAsync() {}
@@ -49,7 +55,7 @@ jest.mock('expo-sqlite', () => {
 });
 
 const { getActionItemsFiltered } = require('../src/db');
-const { bucketTasksByDueDate } = require('../src/services/taskBuckets');
+const { groupHomeTasks } = require('../src/lib/groupHomeTasks');
 
 describe('getActionItemsFiltered — overdue', () => {
   it('a task due today is NOT overdue', async () => {
@@ -77,8 +83,10 @@ describe('getActionItemsFiltered — overdue', () => {
     expect(result.map((r) => r.id)).toEqual(['due-yesterday']);
   });
 
-  it("matches taskBuckets' overdue boundary for the same due dates", async () => {
-    const now = new Date('2026-07-08T10:00:00.000Z'); // same fixture taskBuckets.test.ts uses
+  it("matches Home's overdue section for the same due dates", async () => {
+    // 10:00Z is 8 July in every zone from UTC-10 to UTC+13, so this holds
+    // whatever timezone the machine running the suite uses.
+    const now = new Date('2026-07-08T10:00:00.000Z');
     const mkTask = (id, dueDate, status = 'open') => ({
       id, noteId: 'n1', text: '', dueDate, dueTime: null, allDay: true,
       status, calendarEventId: null, notificationId: null, createdAt: 0,
@@ -87,13 +95,14 @@ describe('getActionItemsFiltered — overdue', () => {
     const tasks = [
       mkTask('due-today', '2026-07-08'),
       mkTask('due-yesterday', '2026-07-07'),
+      mkTask('undated', null),
     ];
-    const { overdue: bucketOverdue } = bucketTasksByDueDate(tasks, now);
+    const homeOverdue = groupHomeTasks(tasks, now).find((s) => s.key === 'overdue')?.data ?? [];
 
     const agentOverdue = await getActionItemsFiltered({ overdue: true, todayAthens: '2026-07-08' });
 
     expect(agentOverdue.map((r) => r.id).sort()).toEqual(
-      bucketOverdue.map((t) => t.id).sort(),
+      homeOverdue.map((t) => t.id).sort(),
     );
   });
 });
