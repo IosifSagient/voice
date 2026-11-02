@@ -472,7 +472,7 @@ Not built: suggested prompts, a retry button, and task or note rows inside repli
 
 ### Settings
 
-Pushed from the Home avatar. It has no bold move of its own and stays quiet. Items marked **(4b)** land in the next increment; until then they keep their current look and behaviour.
+Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 - **Header:** the native header with the back chevron, titled "Ρυθμίσεις" in `title` and `ink` on `paper`, with no shadow.
 - **Layout:** one scrolling column inside the 24 gutter on `paper`, with no card, ground or shadow, and `spacing.listBottomInset` below the last row. Nothing truncates, so at the largest text size the screen scrolls and sign-out stays reachable.
@@ -480,15 +480,21 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet. Ite
 - **Rows:** full-width, at least 44 high, 12 vertical padding, each with a `hairline` below it and one above the first in its group, as NoteDetail's actions. Labels in `body` and `ink`. A row's hint follows the group in `meta` and `muted`, 8 below.
 - **Ασφάλεια:** "Face ID / Κωδικός" with the native `Switch` at the trailing end: track `ink` when on, `checkRing` when off (3.12:1 on `paper`, section 2). No extra haptic.
 - **Ημερολόγιο:**
-  - Without permission: one row, "Παραχώρηση πρόσβασης" while iOS can still ask, otherwise "Άνοιγμα Ρυθμίσεων", which opens the OS settings. Each has its hint.
+  - Without permission: one row, "Παραχώρηση πρόσβασης" while iOS can still ask, otherwise "Άνοιγμα Ρυθμίσεων iPhone", which opens the OS settings. Each has its hint.
   - With permission: one row per writable calendar. The calendar's own colour as a 10pt dot (decorative, hidden from VoiceOver), then its title in `body` and `ink` over its account in `meta` and `muted`. The selected calendar has an Ionicons `checkmark` at 20pt in `ink` at the trailing end, shown and hidden instantly, with no row tint. With no writable calendar, one `meta` line in `muted`: "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής."
   - When the saved calendar has gone, a `meta` line in `ink2` above the rows asks for a new one. It is guidance, not an error, so it is not red.
-  - iOS only: the Google Calendar help text in `meta` and `muted` closes the section. It still opens the app's settings page **(4b: plain text with new copy)**.
+  - iOS only: the Google Calendar help text in `meta` and `muted` closes the section: "Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί." It is plain text and opens nothing, since iOS gives no link to that page.
 - **Ειδοποιήσεις:** without permission, the same two rows as Ημερολόγιο with their hints. With permission, one row "Ενεργές" in `body` and `ink2`, with no dot or glow.
 - **Αποσύνδεση:** the last row, 24 below the sections, in `button` and `overdue` and left-aligned, like NoteDetail's Διαγραφή. It keeps the existing confirmation "Αποσύνδεση;" with "Άκυρο" and "Αποσύνδεση".
-- **Press feedback (4b):** rows keep their current 0.72 pressed opacity until they move to the press scale.
-- **Accessibility (4b):** row roles, the switch's label, the selected calendar's state and header roles on the section labels.
-- **Copy (4b):** the strings are unchanged for now, still in the formal register; they move to the informal singular.
+- **Press feedback:** every pressable row (permission, open-settings, calendar and sign-out) uses the press scale from section 7, through `PressableScale`. The hairline and minimum height stay on the unscaled hit area; only the contents scale.
+- **Accessibility:**
+  - The section labels are headers.
+  - The switch is labelled "Κλείδωμα με Face ID ή κωδικό" and keeps its native role and on/off state.
+  - Permission rows are buttons whose labels name their section, so they differ in the rotor while the visible text stays short: "Παραχώρηση πρόσβασης στο ημερολόγιο", "Παραχώρηση πρόσβασης στις ειδοποιήσεις", "Άνοιγμα Ρυθμίσεων iPhone για το ημερολόγιο", "Άνοιγμα Ρυθμίσεων iPhone για τις ειδοποιήσεις".
+  - Calendar rows are buttons labelled "title, account", with `selected` on the chosen one. The dot and checkmark are hidden.
+  - "Ενεργές" reads "Ειδοποιήσεις ενεργές". Sign-out is a button labelled "Αποσύνδεση".
+  - Hints stay visible text, not accessibility hints, so sighted users see them too.
+- **Copy:** the informal singular, as on Home: "διαλέξεις", "είχες", "Διάλεξε", "λαμβάνεις… σου", and "Ρυθμίσεις iPhone" for the OS settings, so they aren't confused with this screen.
 
 | State | Title | Hint or action |
 |---|---|---|

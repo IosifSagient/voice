@@ -204,24 +204,26 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ## SETTINGS
 
-### Toggle Switch
-- Thumb `translateX`: 2→22 (on) or 22→2 (off), 200ms spring (damping: 15)
-- Track color: `fill` → `ink` crossfade, 200ms
-- Haptic feedback: light impact on toggle
+### Open
+- Push: standard native iOS slide-from-right
+- No entry animation and no stagger: the rows are there when the screen arrives
 
-### Section Cards
-- Staggered entry on screen load: `opacity` 0→1, `translateY` 8→0, 250ms, stagger 80ms
+### Lock Switch
+- Native `Switch`, its own animation only: no custom thumb or track crossfade
+- No haptic beyond what iOS gives the native control
 
-### Logout Button Press
-- `backgroundColor` flashes to `overdueFill`, 150ms, then back
-- `scale`: 0.97 → 1.0, spring
+### Row Press
+- Permission, open-settings, calendar and sign-out rows: `scale` 0.97 via `PressableScale`, spring back
+- Sign-out has no colour flash; its confirmation is the native alert, no custom animation
 
-### Calendar Row Selection
-- Checkmark: `scale` 0→1.2→1.0, 300ms spring
-- Row background: brief `fill` tint, 200ms fade in/out
+### Calendar Selection
+- The checkmark moves to the chosen row instantly: no spring, no scale, no row tint
 
-### Notification Dot
-- No glow, no animation
+### Notifications Status
+- "Ενεργές" is plain text: no dot, glow or animation
+
+### Reduced Motion
+- `PressableScale`'s own path: no press scale. Nothing else on the screen animates
 
 ---
 

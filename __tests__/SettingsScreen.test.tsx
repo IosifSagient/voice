@@ -3,6 +3,7 @@ import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from "reac
 import { Ionicons } from "@expo/vector-icons";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { SettingsScreen } from "../src/screens/SettingsScreen";
+import { PressableScale } from "../src/components/PressableScale";
 import { colors, radii, shadows, type } from "../src/config/theme";
 import type { CalendarOption } from "../src/types/calendar";
 
@@ -78,6 +79,34 @@ function allViews(root: ReactTestInstance) {
   return root.findAllByType(View);
 }
 
+const GOOGLE_HELP =
+  "Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.";
+
+// Every permission branch, so every string the screen can show is rendered once.
+const BRANCHES: Partial<Props>[] = [
+  { calendarRePickNeeded: true },
+  { calendarPermissionGranted: false, notificationPermissionGranted: false },
+  {
+    calendarPermissionGranted: false,
+    calendarCanAskAgain: false,
+    notificationPermissionGranted: false,
+    notificationCanAskAgain: false,
+  },
+];
+
+function allStrings() {
+  return BRANCHES.flatMap((overrides) =>
+    render(overrides)
+      .root.findAllByType(Text)
+      .map((n) => n.props.children)
+      .filter((c): c is string => typeof c === "string"),
+  );
+}
+
+function buttonLabelled(root: ReactTestInstance, label: string) {
+  return root.findAllByType(PressableScale).filter((p) => p.props.accessibilityLabel === label);
+}
+
 describe("SettingsScreen layout", () => {
   it("scrolls inside the 24 gutter on paper", () => {
     const scroll = render().root.findByType(ScrollView);
@@ -137,7 +166,7 @@ describe("SettingsScreen layout", () => {
   it("shows the re-pick warning in textSecondary", () => {
     const warning = textNode(
       render({ calendarRePickNeeded: true }).root,
-      "Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Επιλέξτε ένα νέο.",
+      "Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Διάλεξε ένα νέο.",
     );
     expect(flat(warning)).toMatchObject({ fontSize: type.homeMeta.fontSize, color: colors.textSecondary });
   });
@@ -255,7 +284,7 @@ describe("SettingsScreen actions", () => {
       notificationPermissionGranted: false,
       notificationCanAskAgain: false,
     });
-    const rows = pressablesWith(root, "Άνοιγμα Ρυθμίσεων");
+    const rows = pressablesWith(root, "Άνοιγμα Ρυθμίσεων iPhone");
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       act(() => {
@@ -265,13 +294,135 @@ describe("SettingsScreen actions", () => {
     expect(openSettings).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the Google help text opening app-settings:", () => {
+  it("shows the Google help text on iOS as plain text that opens nothing", () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     const { root } = render();
-    const help = pressables(root).find((p) => hasText(p, (t) => t.includes("Google Calendar")))!;
+    const help = textNode(root, GOOGLE_HELP);
+    expect(help).toBeDefined();
+    expect(flat(help)).toMatchObject({ fontSize: type.homeMeta.fontSize, color: colors.textMuted });
+    expect(pressables(root).some((p) => hasText(p, (t) => t === GOOGLE_HELP))).toBe(false);
     act(() => {
-      help.props.onPress();
+      help.props.onPress?.();
     });
-    expect(openURL).toHaveBeenCalledWith("app-settings:");
+    expect(openURL).not.toHaveBeenCalled();
+  });
+});
+
+describe("SettingsScreen press feedback", () => {
+  it("draws every pressable row with PressableScale and no pressed opacity", () => {
+    const { root } = render({ calendarPermissionGranted: false, notificationPermissionGranted: false });
+    const rows = root.findAllByType(PressableScale);
+    // Two permission rows and sign-out.
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(typeof row.props.style).not.toBe("function");
+      expect(StyleSheet.flatten(row.props.style).opacity).toBeUndefined();
+    }
+    expect(render().root.findAllByType(PressableScale)).toHaveLength(CALENDARS.length + 1);
+  });
+
+  it("keeps the hairline and min height on the unscaled hit area", () => {
+    const row = render().root.findAllByType(PressableScale)[0];
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+      minHeight: 44,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    });
+    expect(StyleSheet.flatten(row.props.contentStyle).borderBottomWidth).toBeUndefined();
+  });
+});
+
+describe("SettingsScreen accessibility", () => {
+  it("names the lock switch", () => {
+    expect(render().root.findByType(Switch).props.accessibilityLabel).toBe("Κλείδωμα με Face ID ή κωδικό");
+  });
+
+  it("labels each permission row with its section, as a button", () => {
+    const ask = render({ calendarPermissionGranted: false, notificationPermissionGranted: false }).root;
+    const determined = render({
+      calendarPermissionGranted: false,
+      calendarCanAskAgain: false,
+      notificationPermissionGranted: false,
+      notificationCanAskAgain: false,
+    }).root;
+    const cases: [ReactTestInstance, string][] = [
+      [ask, "Παραχώρηση πρόσβασης στο ημερολόγιο"],
+      [ask, "Παραχώρηση πρόσβασης στις ειδοποιήσεις"],
+      [determined, "Άνοιγμα Ρυθμίσεων iPhone για το ημερολόγιο"],
+      [determined, "Άνοιγμα Ρυθμίσεων iPhone για τις ειδοποιήσεις"],
+    ];
+    for (const [root, label] of cases) {
+      const rows = buttonLabelled(root, label);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].props.accessibilityRole).toBe("button");
+    }
+  });
+
+  it("keeps the visible permission text short", () => {
+    const { root } = render({ calendarPermissionGranted: false, notificationPermissionGranted: false });
+    expect(pressablesWith(root, "Παραχώρηση πρόσβασης")).toHaveLength(2);
+  });
+
+  it("reads each calendar as a button with its account, selected only when chosen", () => {
+    const { root } = render();
+    const personal = buttonLabelled(root, "Προσωπικό, iCloud")[0];
+    const work = buttonLabelled(root, "Δουλειά, Google")[0];
+    expect(personal.props.accessibilityRole).toBe("button");
+    expect(personal.props.accessibilityState).toEqual({ selected: true });
+    expect(work.props.accessibilityRole).toBe("button");
+    expect(work.props.accessibilityState).toEqual({ selected: false });
+  });
+
+  it("hides the checkmark from accessibility", () => {
+    const check = render().root.findByType(Ionicons);
+    expect(check.props.accessibilityElementsHidden).toBe(true);
+    expect(check.props.importantForAccessibility).toBe("no-hide-descendants");
+  });
+
+  it("reads Ενεργές with its section", () => {
+    expect(textNode(render().root, "Ενεργές").props.accessibilityLabel).toBe("Ειδοποιήσεις ενεργές");
+  });
+
+  it("makes sign-out a button labelled Αποσύνδεση", () => {
+    const rows = buttonLabelled(render().root, "Αποσύνδεση");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].props.accessibilityRole).toBe("button");
+  });
+
+  it("marks the section labels as headers", () => {
+    const { root } = render();
+    for (const title of ["Ασφάλεια", "Ημερολόγιο", "Ειδοποιήσεις"]) {
+      expect(textNode(root, title).props.accessibilityRole).toBe("header");
+    }
+  });
+
+  it("keeps the hints as visible text, not accessibility hints", () => {
+    const { root } = render();
+    expect(root.findAll((n) => n.props.accessibilityHint !== undefined)).toHaveLength(0);
+  });
+});
+
+describe("SettingsScreen copy", () => {
+  it("speaks in the informal singular", () => {
+    const strings = allStrings();
+    for (const expected of [
+      "Χρειάζεται για να διαλέξεις πού αποθηκεύονται οι υπενθυμίσεις.",
+      "Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχες επιλέξει «Προσθήκη συμβάντων μόνο», μετράει ως περιορισμένη πρόσβαση.",
+      "Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Διάλεξε ένα νέο.",
+      "Χρειάζεται για να λαμβάνεις υπενθυμίσεις για τις προθεσμίες σου.",
+      "Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.",
+      "Άνοιγμα Ρυθμίσεων iPhone",
+      GOOGLE_HELP,
+    ]) {
+      expect(strings).toContain(expected);
+    }
+  });
+
+  it("keeps none of the formal forms", () => {
+    const text = allStrings().join("\n");
+    for (const formal of ["επιλέξετε", "είχατε", "Επιλέξτε", "βλέπετε", "Προσθέστε", "λαμβάνετε", " σας", "της συσκευής"]) {
+      expect(text).not.toContain(formal);
+    }
+    expect(allStrings()).not.toContain("Άνοιγμα Ρυθμίσεων");
   });
 });

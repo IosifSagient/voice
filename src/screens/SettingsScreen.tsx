@@ -1,6 +1,7 @@
-import { View, Text, Pressable, ScrollView, Switch, StyleSheet, Alert, Platform, Linking } from 'react-native';
+import { View, Text, ScrollView, Switch, StyleSheet, Alert, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { HomeSectionLabel } from '../components/HomeSectionLabel';
+import { PressableScale } from '../components/PressableScale';
 import { colors, spacing, type } from '../config/theme';
 import type { CalendarOption } from '../types/calendar';
 
@@ -26,8 +27,6 @@ type Props = {
 const ROW_MIN_HEIGHT = 44;
 const CHECKMARK_SIZE = 20;
 const CALENDAR_DOT_SIZE = 10;
-// The existing pressed feedback; PressableScale replaces it in 4b.
-const PRESSED_OPACITY = 0.72;
 
 export function SettingsScreen({
   lockAvailable,
@@ -60,9 +59,10 @@ export function SettingsScreen({
         <>
           <HomeSectionLabel title="Ασφάλεια" tone="default" />
           <View style={styles.rows}>
-            <View style={styles.row}>
+            <View style={[styles.rowTarget, styles.rowContent]}>
               <Text style={styles.rowLabel}>Face ID / Κωδικός</Text>
               <Switch
+                accessibilityLabel="Κλείδωμα με Face ID ή κωδικό"
                 value={lockEnabled}
                 onValueChange={onSetLockEnabled}
                 trackColor={{ false: colors.checkRing, true: colors.text }}
@@ -83,29 +83,27 @@ export function SettingsScreen({
           {calendarCanAskAgain ? (
             <>
               <View style={styles.rows}>
-                <Pressable
+                <ActionRow
+                  label="Παραχώρηση πρόσβασης"
+                  accessibilityLabel="Παραχώρηση πρόσβασης στο ημερολόγιο"
                   onPress={onRequestCalendarPermission}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
-                </Pressable>
+                />
               </View>
               <Text style={styles.hint}>
-                Χρειάζεται για να επιλέξετε πού αποθηκεύονται οι υπενθυμίσεις.
+                Χρειάζεται για να διαλέξεις πού αποθηκεύονται οι υπενθυμίσεις.
               </Text>
             </>
           ) : (
             <>
               <View style={styles.rows}>
-                <Pressable
+                <ActionRow
+                  label="Άνοιγμα Ρυθμίσεων iPhone"
+                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για το ημερολόγιο"
                   onPress={() => Linking.openSettings()}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
-                </Pressable>
+                />
               </View>
               <Text style={styles.hint}>
-                Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχατε επιλέξει
+                Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχες επιλέξει
                 «Προσθήκη συμβάντων μόνο», μετράει ως περιορισμένη πρόσβαση.
               </Text>
             </>
@@ -117,7 +115,7 @@ export function SettingsScreen({
         <>
           {calendarRePickNeeded && (
             <Text style={styles.warning}>
-              Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Επιλέξτε ένα νέο.
+              Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Διάλεξε ένα νέο.
             </Text>
           )}
           {calendars.length === 0 ? (
@@ -126,42 +124,53 @@ export function SettingsScreen({
             </Text>
           ) : (
             <View style={styles.rows}>
-              {calendars.map((cal) => (
-                <Pressable
-                  key={cal.id}
-                  onPress={() => onSelectCalendar(cal.id)}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                >
-                  <View style={styles.calendarRowMain}>
-                    {/* Decorative: the calendar's own colour, not an app colour. */}
-                    <View
-                      testID="calendar-dot"
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                      style={[styles.colorDot, { backgroundColor: cal.color }]}
-                    />
-                    <View style={styles.calendarText}>
-                      <Text style={styles.rowLabel}>{cal.title}</Text>
-                      <Text style={styles.calendarAccount}>{cal.accountName}</Text>
+              {calendars.map((cal) => {
+                const selected = cal.id === selectedCalendarId;
+                return (
+                  <PressableScale
+                    key={cal.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${cal.title}, ${cal.accountName}`}
+                    accessibilityState={{ selected }}
+                    onPress={() => onSelectCalendar(cal.id)}
+                    style={styles.rowTarget}
+                    contentStyle={styles.rowContent}
+                  >
+                    <View style={styles.calendarRowMain}>
+                      {/* Decorative: the calendar's own colour, not an app colour. */}
+                      <View
+                        testID="calendar-dot"
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                        style={[styles.colorDot, { backgroundColor: cal.color }]}
+                      />
+                      <View style={styles.calendarText}>
+                        <Text style={styles.rowLabel}>{cal.title}</Text>
+                        <Text style={styles.calendarAccount}>{cal.accountName}</Text>
+                      </View>
                     </View>
-                  </View>
-                  {cal.id === selectedCalendarId && (
-                    <Ionicons name="checkmark" size={CHECKMARK_SIZE} color={colors.text} />
-                  )}
-                </Pressable>
-              ))}
+                    {selected && (
+                      <Ionicons
+                        name="checkmark"
+                        size={CHECKMARK_SIZE}
+                        color={colors.text}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      />
+                    )}
+                  </PressableScale>
+                );
+              })}
             </View>
           )}
         </>
       )}
 
       {Platform.OS === 'ios' && (
-        <Pressable onPress={() => Linking.openURL('app-settings:')}>
-          <Text style={styles.hint}>
-            Δεν βλέπετε το Google Calendar; Προσθέστε τον λογαριασμό Google στις
-            Ρυθμίσεις iOS → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
-          </Text>
-        </Pressable>
+        <Text style={styles.hint}>
+          Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις
+          Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
+        </Text>
       )}
 
       <HomeSectionLabel title="Ειδοποιήσεις" tone="default" />
@@ -171,29 +180,27 @@ export function SettingsScreen({
           {notificationCanAskAgain ? (
             <>
               <View style={styles.rows}>
-                <Pressable
+                <ActionRow
+                  label="Παραχώρηση πρόσβασης"
+                  accessibilityLabel="Παραχώρηση πρόσβασης στις ειδοποιήσεις"
                   onPress={onRequestNotificationPermission}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
-                </Pressable>
+                />
               </View>
               <Text style={styles.hint}>
-                Χρειάζεται για να λαμβάνετε υπενθυμίσεις για τις προθεσμίες σας.
+                Χρειάζεται για να λαμβάνεις υπενθυμίσεις για τις προθεσμίες σου.
               </Text>
             </>
           ) : (
             <>
               <View style={styles.rows}>
-                <Pressable
+                <ActionRow
+                  label="Άνοιγμα Ρυθμίσεων iPhone"
+                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για τις ειδοποιήσεις"
                   onPress={() => Linking.openSettings()}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
-                </Pressable>
+                />
               </View>
               <Text style={styles.hint}>
-                Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις της συσκευής.
+                Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.
               </Text>
             </>
           )}
@@ -202,26 +209,48 @@ export function SettingsScreen({
 
       {!notificationLoading && notificationPermissionGranted && (
         <View style={styles.rows}>
-          <View style={styles.row}>
-            <Text style={styles.statusText}>Ενεργές</Text>
+          <View style={[styles.rowTarget, styles.rowContent]}>
+            <Text style={styles.statusText} accessibilityLabel="Ειδοποιήσεις ενεργές">
+              Ενεργές
+            </Text>
           </View>
         </View>
       )}
 
       <View style={[styles.rows, styles.signOutGroup]}>
-        <Pressable
-          onPress={handleSignOut}
-          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-        >
-          <Text style={styles.signOutText}>Αποσύνδεση</Text>
-        </Pressable>
+        <ActionRow label="Αποσύνδεση" onPress={handleSignOut} destructive />
       </View>
     </ScrollView>
   );
 }
 
+// One full-width hairline action row, as NoteDetail's. Local to this screen.
+function ActionRow({
+  label,
+  accessibilityLabel = label,
+  onPress,
+  destructive = false,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  destructive?: boolean;
+}) {
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={styles.rowTarget}
+      contentStyle={styles.rowContent}
+    >
+      <Text style={destructive ? styles.signOutText : styles.rowLabel}>{label}</Text>
+    </PressableScale>
+  );
+}
+
 // The hairlines follow NoteDetail's action rows: one above each group, one
-// below every row.
+// below every row. They stay on the unscaled hit area; only the contents scale.
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -235,17 +264,19 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  row: {
+  rowTarget: {
     minHeight: ROW_MIN_HEIGHT,
+    justifyContent: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  rowContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
     paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
-  rowPressed: { opacity: PRESSED_OPACITY },
   rowLabel: {
     ...type.homeBody,
     color: colors.text,
