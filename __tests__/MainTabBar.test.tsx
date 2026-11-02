@@ -40,6 +40,9 @@ jest.mock("../src/services/widgetSync", () => ({
   clearWidget: jest.fn(),
 }));
 jest.mock("../src/services/notifications", () => ({ handleInitialNotification: jest.fn() }));
+// App.tsx's PipelineRunProvider reaches the OpenAI proxy client, which creates
+// the Supabase client at import.
+jest.mock("../src/services/openaiClient", () => ({}));
 jest.mock("../src/services/inboundLinks", () => ({
   drainPendingLink: jest.fn(),
   getInitialLinkUrl: jest.fn(),

@@ -1,11 +1,13 @@
-import { useEffect } from "react";
-import { StyleSheet, View, ActivityIndicator } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, StyleSheet, View, ActivityIndicator } from "react-native";
 import {
   CommonActions,
   NavigationContainer,
   type LinkingOptions,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { SafeAreaProviderCompat } from "@react-navigation/elements";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   createBottomTabNavigator,
   type BottomTabBarProps,
@@ -43,11 +45,12 @@ import { LockScreen } from "./src/screens/LockScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ShareReceiveScreen } from "./src/screens/ShareReceiveScreen";
 import { CaptureButton } from "./src/components/CaptureButton";
+import { Snackbar } from "./src/components/Snackbar";
 import {
   FloatingTabBar,
   type FloatingTab,
 } from "./src/components/FloatingTabBar";
-import { colors, floatingBar, type } from "./src/config/theme";
+import { colors, floatingBar, spacing, type } from "./src/config/theme";
 import { initDb } from "./src/db";
 import { useAuth } from "./src/hooks/useAuth";
 import { useAppLock } from "./src/hooks/useAppLock";
@@ -55,11 +58,16 @@ import { useCalendarSettings } from "./src/hooks/useCalendarSettings";
 import { useNotificationSettings } from "./src/hooks/useNotificationSettings";
 import { useWidgetSync } from "./src/hooks/useWidgetSync";
 import {
+  PipelineRunProvider,
+  usePipelineMessage,
+  usePipelineShell,
+} from "./src/hooks/PipelineRunProvider";
+import {
   LINKING_CONFIG,
   LINKING_PREFIXES,
   getLinkingActionFromState,
 } from "./src/lib/linking";
-import { floatingBarLayout } from "./src/lib/floatingBar";
+import { floatingBarLayout, useFloatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
 import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
 import { handleInitialNotification } from "./src/services/notifications";
@@ -72,6 +80,7 @@ import type {
   RootStackParamList,
   MainTabParamList,
 } from "./src/types/navigation";
+import type { PipelineMessage } from "./src/types/pipeline";
 
 export type { RootStackParamList, MainTabParamList };
 
@@ -215,7 +224,87 @@ function MainTabs({ email }: { email?: string }) {
   );
 }
 
+const PIPELINE_MESSAGES: Record<PipelineMessage["kind"], string> = {
+  saved: "Η σημείωση αποθηκεύτηκε",
+  failed: "Η σημείωση δεν αποθηκεύτηκε",
+  empty: "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.",
+};
+const FAILED_MESSAGE_MS = 8000;
+
+function currentRouteName(): string | undefined {
+  return navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
+}
+
+// The app-level message for a note run that finished away from Record
+// (DESIGN_SPEC.md "App-level messages"). It renders only in the unlocked
+// branch, so it waits through the lock screen; it also waits while Record is
+// focused (Record shows its own state) and while the keyboard is open.
+export function PipelineMessageHost() {
+  const { message, recordFocused, dismissMessage, retryFromMessage } = usePipelineMessage();
+  const keyboardVisible = useKeyboardVisible();
+  const { undoBottom } = useFloatingBarLayout();
+  const insets = useSafeAreaInsets();
+  const [routeName, setRouteName] = useState(currentRouteName);
+
+  useEffect(
+    () => navigationRef.addListener("state", () => setRouteName(currentRouteName())),
+    [],
+  );
+
+  // Kept through the exit fade, after the message itself is cleared.
+  const lastMessage = useRef(message);
+  if (message) lastMessage.current = message;
+  const shown = lastMessage.current;
+  const visible = message !== null && !recordFocused && !keyboardVisible;
+
+  const announcedKey = useRef<number | null>(null);
+  useEffect(() => {
+    if (!visible || !message || announcedKey.current === message.key) return;
+    announcedKey.current = message.key;
+    AccessibilityInfo.announceForAccessibility(PIPELINE_MESSAGES[message.kind]);
+  }, [visible, message]);
+
+  if (!shown) return null;
+
+  // Above the floating bar where it shows; elsewhere 16 above the safe-area
+  // inset, as on NoteDetail. Before the container is ready it starts on Main.
+  const tabsVisible =
+    routeName === undefined || routeName === "Main" || routeName in TAB_META;
+  const failed = shown.kind === "failed";
+
+  return (
+    <View
+      testID="pipeline-message"
+      pointerEvents="box-none"
+      style={[
+        styles.messageFloat,
+        { bottom: tabsVisible ? undoBottom : insets.bottom + spacing.base },
+      ]}
+    >
+      <Snackbar
+        visible={visible}
+        message={PIPELINE_MESSAGES[shown.kind]}
+        actionLabel={failed ? "Δοκίμασε ξανά" : undefined}
+        onAction={failed ? retryFromMessage : undefined}
+        onDismiss={dismissMessage}
+        durationMs={failed ? FAILED_MESSAGE_MS : undefined}
+        restartKey={shown.key}
+      />
+    </View>
+  );
+}
+
+// Above every branch below, so a note run outlives Record, the lock screen
+// and the signed-out screen.
 export default function App() {
+  return (
+    <PipelineRunProvider>
+      <AppRoot />
+    </PipelineRunProvider>
+  );
+}
+
+function AppRoot() {
   const [fontsLoaded] = useFonts({
     Literata_400Regular,
     Literata_500Medium,
@@ -225,8 +314,10 @@ export default function App() {
     Inter_600SemiBold,
   });
   const { session, loading, signOut } = useAuth();
+  const { takeOpen, cancelForSignOut } = usePipelineShell();
+  // An open take defers the background lock (DESIGN_SPEC.md section 6, Record).
   const { locked, lockDecided, lockAvailable, lockEnabled, unlock, setLockEnabled } =
-    useAppLock(!!session, loading);
+    useAppLock(!!session, loading, takeOpen);
   useWidgetSync(!!session);
   const {
     loading: calendarLoading,
@@ -252,6 +343,11 @@ export default function App() {
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync();
   }, [fontsLoaded]);
+
+  // Signing out cancels a run: it writes nothing more and leaves no message.
+  useEffect(() => {
+    if (!loading && !session) cancelForSignOut();
+  }, [loading, session, cancelForSignOut]);
 
   // Keep the native splash covering the screen until fonts are ready —
   // avoids any flash of system-font text.
@@ -282,64 +378,69 @@ export default function App() {
     );
   }
 
+  // One safe-area provider for the navigators and the message host: the
+  // navigators' own SafeAreaProviderCompat reuses it.
   return (
-    <NavigationContainer
-      ref={navigationRef}
-      linking={linking}
-      onReady={() => {
-        handleInitialNotification();
-        drainPendingLink();
-      }}
-    >
-      <Stack.Navigator screenOptions={rootStackOptions}>
-        <Stack.Screen
-          name="Main"
-          options={{ headerShown: false }}
-        >
-          {() => <MainTabs email={session.user.email} />}
-        </Stack.Screen>
-        <Stack.Screen
-          name="Record"
-          component={RecordScreen}
-          options={recordHeaderOptions}
-        />
-        <Stack.Screen
-          name="NoteDetail"
-          component={NoteDetailScreen}
-          options={{ title: "", headerTitleStyle: type.title }}
-        />
-        <Stack.Screen
-          name="ShareReceive"
-          component={ShareReceiveScreen}
-          options={{ title: "Κοινοποιημένη σημείωση" }}
-        />
-        <Stack.Screen
-          name="Settings"
-          options={{ title: "Ρυθμίσεις", headerTitleStyle: type.title }}
-        >
-          {() => (
-            <SettingsScreen
-              lockAvailable={lockAvailable}
-              lockEnabled={lockEnabled}
-              onSetLockEnabled={setLockEnabled}
-              onSignOut={signOut}
-              calendarLoading={calendarLoading}
-              calendarPermissionGranted={calendarPermissionGranted}
-              calendarCanAskAgain={calendarCanAskAgain}
-              calendars={calendars}
-              selectedCalendarId={selectedCalendarId}
-              calendarRePickNeeded={calendarRePickNeeded}
-              onRequestCalendarPermission={onRequestCalendarPermission}
-              onSelectCalendar={onSelectCalendar}
-              notificationLoading={notificationLoading}
-              notificationPermissionGranted={notificationPermissionGranted}
-              notificationCanAskAgain={notificationCanAskAgain}
-              onRequestNotificationPermission={onRequestNotificationPermission}
-            />
-          )}
-        </Stack.Screen>
-      </Stack.Navigator>
-    </NavigationContainer>
+    <SafeAreaProviderCompat>
+      <NavigationContainer
+        ref={navigationRef}
+        linking={linking}
+        onReady={() => {
+          handleInitialNotification();
+          drainPendingLink();
+        }}
+      >
+        <Stack.Navigator screenOptions={rootStackOptions}>
+          <Stack.Screen
+            name="Main"
+            options={{ headerShown: false }}
+          >
+            {() => <MainTabs email={session.user.email} />}
+          </Stack.Screen>
+          <Stack.Screen
+            name="Record"
+            component={RecordScreen}
+            options={recordHeaderOptions}
+          />
+          <Stack.Screen
+            name="NoteDetail"
+            component={NoteDetailScreen}
+            options={{ title: "", headerTitleStyle: type.title }}
+          />
+          <Stack.Screen
+            name="ShareReceive"
+            component={ShareReceiveScreen}
+            options={{ title: "Κοινοποιημένη σημείωση" }}
+          />
+          <Stack.Screen
+            name="Settings"
+            options={{ title: "Ρυθμίσεις", headerTitleStyle: type.title }}
+          >
+            {() => (
+              <SettingsScreen
+                lockAvailable={lockAvailable}
+                lockEnabled={lockEnabled}
+                onSetLockEnabled={setLockEnabled}
+                onSignOut={signOut}
+                calendarLoading={calendarLoading}
+                calendarPermissionGranted={calendarPermissionGranted}
+                calendarCanAskAgain={calendarCanAskAgain}
+                calendars={calendars}
+                selectedCalendarId={selectedCalendarId}
+                calendarRePickNeeded={calendarRePickNeeded}
+                onRequestCalendarPermission={onRequestCalendarPermission}
+                onSelectCalendar={onSelectCalendar}
+                notificationLoading={notificationLoading}
+                notificationPermissionGranted={notificationPermissionGranted}
+                notificationCanAskAgain={notificationCanAskAgain}
+                onRequestNotificationPermission={onRequestNotificationPermission}
+              />
+            )}
+          </Stack.Screen>
+        </Stack.Navigator>
+      </NavigationContainer>
+      <PipelineMessageHost />
+    </SafeAreaProviderCompat>
   );
 }
 
@@ -349,6 +450,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inverseBg,
     alignItems: "center",
     justifyContent: "center",
+  },
+  messageFloat: {
+    position: "absolute",
+    left: floatingBar.sideMargin,
+    right: floatingBar.sideMargin,
   },
   tabBarWrapper: {
     position: "absolute",

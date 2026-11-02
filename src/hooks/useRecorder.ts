@@ -136,11 +136,17 @@ export function useRecorder(): RecorderState {
     setExpecting(true);
   };
 
+  // Never rejects: the take is gone either way, so a failed native stop is
+  // logged and the file is still deleted.
   const discard = async () => {
     if (takeRef.current !== "active") return;
     setTake("none");
     setExpecting(false);
-    await recorder.stop();
+    try {
+      await recorder.stop();
+    } catch (err) {
+      console.error("[useRecorder:discard] failed to stop recording", err);
+    }
     const uri = recorder.uri;
     if (uri) deleteRecording(uri);
   };

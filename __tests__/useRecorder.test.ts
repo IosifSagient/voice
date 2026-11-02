@@ -308,6 +308,28 @@ describe('useRecorder — the current take', () => {
     expect(latest.elapsed).toBe(0);
   });
 
+  it('discards when the native stop throws: logs, still deletes the file, leaves no take, never rejects', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('native stop failed');
+    mockRecorder.uri = 'file://take.m4a';
+    mockRecorder.stop.mockImplementation(() => Promise.reject(failure));
+    await startTake();
+    await poll({ isRecording: true, durationMillis: 4000 });
+
+    await act(async () => {
+      await expect(latest.discard()).resolves.toBeUndefined();
+    });
+
+    expect(consoleError).toHaveBeenCalledWith(
+      '[useRecorder:discard] failed to stop recording',
+      failure,
+    );
+    expect(mockDeleteRecording).toHaveBeenCalledWith('file://take.m4a');
+    expect(latest.isRecording).toBe(false);
+    expect(latest.paused).toBe(false);
+    consoleError.mockRestore();
+  });
+
   it('discards nothing once the take is handed off', async () => {
     await startTake();
     await act(async () => {

@@ -15,10 +15,20 @@ const mockHasHardware = jest.fn();
 const mockIsEnrolled = jest.fn();
 const mockGetItem = jest.fn();
 const mockDrainLog: string[] = [];
+let mockAuthListener: ((event: string, session: unknown) => void) | null = null;
+// Record's open take and its pipeline run, driven from the tests below.
+let mockSetTakeOpen: ((open: boolean) => void) | null = null;
+let mockRecordRun: { runFromUri: (uri: string) => Promise<void> } | null = null;
+const mockTranscribe = jest.fn();
+const mockCreate = jest.fn();
+const mockDeleteRecording = jest.fn();
 
 jest.mock("../src/services/authService", () => ({
   getSession: mockGetSession,
-  onAuthStateChange: () => () => {},
+  onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
+    mockAuthListener = listener;
+    return () => {};
+  },
   signIn: jest.fn(),
   signUp: jest.fn(),
   signOut: jest.fn(),
@@ -50,6 +60,28 @@ jest.mock("../src/services/widgetSync", () => ({
 
 jest.mock("../src/services/notifications", () => ({
   handleInitialNotification: jest.fn(),
+  getPermissionStatus: jest.fn(() => Promise.resolve({ granted: true })),
+  ensurePermission: jest.fn(),
+  scheduleReminder: jest.fn(),
+  cancelReminder: jest.fn(),
+}));
+
+jest.mock("../src/services/transcription", () => ({ transcribe: mockTranscribe }));
+jest.mock("../src/services/extraction", () => ({
+  extractNote: jest.fn(() =>
+    Promise.resolve({ summary: "s", people: [], topics: [], action_items: [] }),
+  ),
+}));
+jest.mock("../src/services/notesRepository", () => ({
+  notesRepository: {
+    create: mockCreate,
+    get: jest.fn(() => Promise.resolve(null)),
+    setNotificationId: jest.fn(),
+  },
+}));
+jest.mock("../src/services/recordingFiles", () => ({ deleteRecording: mockDeleteRecording }));
+jest.mock("../src/lib/useReducedMotionPreference", () => ({
+  useReducedMotionPreference: () => true,
 }));
 
 jest.mock("../src/hooks/useCalendarSettings", () => ({
@@ -83,7 +115,20 @@ function mockScreen(name: string) {
 }
 
 jest.mock("../src/screens/NotesListScreen", () => mockScreen("NotesListScreen"));
-jest.mock("../src/screens/RecordScreen", () => mockScreen("RecordScreen"));
+// The real pipeline hook, so the gate's provider, lock deferral and message
+// host are exercised end to end; the recorder is reduced to an open-take flag.
+jest.mock("../src/screens/RecordScreen", () => ({
+  RecordScreen: () => {
+    const React = require("react");
+    const { Text } = require("react-native");
+    const { useIsFocused } = require("@react-navigation/native");
+    const { usePipelineRun } = require("../src/hooks/usePipelineRun");
+    const [takeOpen, setTakeOpen] = React.useState(false);
+    mockSetTakeOpen = setTakeOpen;
+    mockRecordRun = usePipelineRun({ focused: useIsFocused(), takeOpen });
+    return React.createElement(Text, null, "screen:RecordScreen");
+  },
+}));
 jest.mock("../src/screens/NoteDetailScreen", () => mockScreen("NoteDetailScreen"));
 jest.mock("../src/screens/ChatScreen", () => mockScreen("ChatScreen"));
 // Shows its email prop, so App's wiring is visible from here.
@@ -192,6 +237,11 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDrainLog.length = 0;
+  mockAuthListener = null;
+  mockSetTakeOpen = null;
+  mockRecordRun = null;
+  mockTranscribe.mockResolvedValue("a transcript");
+  mockCreate.mockResolvedValue("n1");
   jest.spyOn(console, "log").mockImplementation(() => {});
   mockGetSession.mockResolvedValue({ data: { session: SESSION } });
   mockHasHardware.mockResolvedValue(true);
@@ -356,5 +406,110 @@ describe("App gate — not locked", () => {
     expect(app.showing("screen:AuthScreen")).toBe(true);
     expect(mockAuthenticate).not.toHaveBeenCalled();
     expect(app.navigationRef.isReady()).toBe(false);
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+// Signed in with the lock on and passed, on Record.
+async function unlockedOnRecord() {
+  const current = setup();
+  await launchReadSettled();
+  await current.mount();
+  mockAuthenticate.mockResolvedValue({ success: true });
+  await current.pressUnlock();
+  await current.act(async () => {
+    current.navigationRef.navigate("Record");
+  });
+  await current.settle();
+  mockAuthenticate.mockClear();
+  return current;
+}
+
+describe("App gate — a take open on Record (6b)", () => {
+  it("backgrounding with a take open doesn't lock; the next background after it ends does", async () => {
+    app = await unlockedOnRecord();
+    await app.act(async () => {
+      mockSetTakeOpen!(true);
+    });
+
+    await app.emitAppState("background");
+    expect(app.showing("Ξεκλείδωμα")).toBe(false);
+    expect(app.navigationRef.isReady()).toBe(true);
+    await app.emitAppState("active");
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+    expect(app.routes()).toEqual(["Main", "Record"]);
+    expect(app.showing("screen:RecordScreen")).toBe(true);
+
+    await app.act(async () => {
+      mockSetTakeOpen!(false);
+    });
+    await app.emitAppState("background");
+    expect(app.showing("Ξεκλείδωμα")).toBe(true);
+    expect(app.navigationRef.isReady()).toBe(false);
+  });
+});
+
+describe("App gate — a note run across the lock and sign-out (6b)", () => {
+  it("a run that finishes while locked shows «Η σημείωση αποθηκεύτηκε» only after unlock", async () => {
+    const stt = deferred<string>();
+    mockTranscribe.mockReturnValueOnce(stt.promise);
+    app = await unlockedOnRecord();
+    await app.act(async () => {
+      mockRecordRun!.runFromUri("file://take.m4a");
+    });
+
+    mockAuthenticate.mockResolvedValue({ success: false });
+    await app.emitAppState("background");
+    await app.act(async () => {
+      stt.resolve("a transcript");
+    });
+    await app.settle();
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(app.showing("Ξεκλείδωμα")).toBe(true);
+    expect(app.showing("Η σημείωση αποθηκεύτηκε")).toBe(false);
+
+    mockAuthenticate.mockResolvedValue({ success: true });
+    await app.emitAppState("active");
+
+    expect(app.routes()).toEqual(["Main"]);
+    expect(app.showing("Η σημείωση αποθηκεύτηκε")).toBe(true);
+  });
+
+  it("signing out mid-run saves nothing, deletes the file, and leaves no message for the next sign-in", async () => {
+    const stt = deferred<string>();
+    mockTranscribe.mockReturnValueOnce(stt.promise);
+    app = await unlockedOnRecord();
+    await app.act(async () => {
+      mockRecordRun!.runFromUri("file://take.m4a");
+    });
+
+    await app.act(async () => {
+      mockAuthListener!("SIGNED_OUT", null);
+    });
+    await app.settle();
+    expect(app.showing("screen:AuthScreen")).toBe(true);
+    expect(mockDeleteRecording).toHaveBeenCalledWith("file://take.m4a");
+
+    await app.act(async () => {
+      stt.resolve("a transcript");
+    });
+    await app.settle();
+    expect(mockCreate).not.toHaveBeenCalled();
+
+    await app.act(async () => {
+      mockAuthListener!("SIGNED_IN", SESSION);
+    });
+    await app.settle();
+    expect(app.navigationRef.isReady()).toBe(true);
+    expect(app.showing("Η σημείωση αποθηκεύτηκε")).toBe(false);
+    expect(app.showing("Η σημείωση δεν αποθηκεύτηκε")).toBe(false);
   });
 });

@@ -154,13 +154,15 @@ export function RecordScreen({ navigation }: Props) {
     discard,
     requestPermission,
   } = useRecorder();
+  const headerHeight = useHeaderHeight();
+  const isFocused = useIsFocused();
+  // A take that is recording or paused hasn't been handed to the pipeline yet.
+  const takeOpen = isRecording || paused;
   const { phase, note, error, canRetry, setNote, runFromUri, runFromText, retry, reset } =
-    usePipelineRun();
+    usePipelineRun({ focused: isFocused, takeOpen });
   const [showTextEntry, setShowTextEntry] = useState(false);
   const [textEntry, setTextEntry] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
-  const headerHeight = useHeaderHeight();
-  const isFocused = useIsFocused();
   const reducedMotion = useReducedMotionPreference();
   const handleToggleCalendar = useCalendarToggle(note, setNote);
   const openNoteRef = useRef<View>(null);
@@ -169,8 +171,6 @@ export function RecordScreen({ navigation }: Props) {
   const [stopping, setStopping] = useState(false);
   const stoppingRef = useRef(false);
 
-  // A take that is recording or paused hasn't been handed to the pipeline yet.
-  const takeOpen = isRecording || paused;
   const busy = phase === "transcribing" || phase === "extracting" || stopping;
   const startDisabled = !takeOpen && !permissionGranted;
   const heroBlocked = busy || startDisabled;
@@ -255,7 +255,14 @@ export function RecordScreen({ navigation }: Props) {
     setStopping(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
-      const uri = await stop();
+      let uri: string | null;
+      try {
+        uri = await stop();
+      } catch (err) {
+        console.error("[RecordScreen:handleStop] failed to stop recording", err);
+        setStartError(ERROR_TEXT);
+        return;
+      }
       if (!uri) {
         console.error("[RecordScreen:handleStop] no recording file after stop");
         setStartError(ERROR_TEXT);
@@ -278,11 +285,7 @@ export function RecordScreen({ navigation }: Props) {
         text: "Απόρριψη",
         style: "destructive",
         onPress: async () => {
-          try {
-            await discard();
-          } catch (err) {
-            console.error("[RecordScreen:confirmDiscard] failed to discard recording", err);
-          }
+          await discard();
           after?.();
         },
       },

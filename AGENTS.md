@@ -263,7 +263,7 @@ write fails and never reject; failures after the write are logged.
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
 `scheduleReminder` / `cancelReminder` are called only from hooks or screens
 (`useNotificationSettings`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
-`usePipelineRun`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
+`PipelineRunProvider`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
 `calendar_event_id`) so the *caller* can cancel the device-side reminder; `db/`
@@ -275,7 +275,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
 /src
   /screens    — RecordScreen, NotesListScreen, NoteDetailScreen, HomeScreen (Tasks route),
                 ChatScreen, AuthScreen, LockScreen, SettingsScreen
-  /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
+  /hooks      — useRecorder, PipelineRunProvider (the app-level note run, its
+                message and the open-take flag), usePipelineRun (Record's view
+                of it), reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useAllTasks, useHomeCompletion,
                 useRefreshOnActive, useNoteActionItems, useNotificationSettings,
                 useAgentChat, useAuth, useAppLock, useNote
@@ -294,7 +296,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 notesRepository.ts (db/ wrapper), recordingFiles.ts (deletes a
                 recording's audio file; never throws)
   /types      — note.ts (Note, ActionItem, ReminderIds, UpdateNoteDiff), agent.ts,
-                tasks.ts, calendar.ts, navigation.ts
+                tasks.ts, calendar.ts, navigation.ts, pipeline.ts (PipelinePhase,
+                RetryableRun, PipelineMessage)
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
                 greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
@@ -362,6 +365,26 @@ Hard invariants — a violation is a BUG, not a style choice:
 - `Snackbar` never positions itself: the caller floats it. Notes, NoteDetail and Chat
   keep it at the top; Home places it at `undoBottom` (`barBottom + 62 + 8`) from
   `useFloatingBarLayout`, above the bar and capture button.
+- The note pipeline run lives in `PipelineRunProvider`, mounted by App.tsx above every
+  branch (fonts, auth, lock), so a run outlives Record, the lock screen and the
+  sign-in screen. Only one run at a time. Record tells it, through
+  `usePipelineRun({ focused, takeOpen })`, whether Record is focused and whether a take
+  is open — the provider never reads navigation. A run that finishes while Record is
+  focused shows on Record; otherwise it leaves a message and never navigates. A failed
+  run (and its audio file) stays until a retry saves it, a new take (`reset`) or
+  sign-out; App.tsx calls `cancelForSignOut` when the session goes away, after which
+  the run writes and schedules nothing. Notification permission is asked from the
+  pipeline only while Record is focused.
+- `PipelineMessageHost` (App.tsx) is the only app-level message. It renders only in
+  the unlocked, signed-in branch, so it waits through the lock; it is hidden while
+  Record is focused or the keyboard is open, and sits at `undoBottom` on a tab and
+  16 above the safe-area inset on a pushed screen. The unlocked branch is wrapped in
+  `SafeAreaProviderCompat`, which the navigators reuse — don't add a second
+  safe-area provider.
+- App Lock deferral: `useAppLock`'s third argument is the open-take flag from
+  `usePipelineShell()`. While a take is open, backgrounding doesn't lock (the lock
+  screen would unmount the recorder); the next background after it ends does. Nothing
+  else may defer the lock.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
   modal open) — anything touching the pipeline belongs in a hook.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
@@ -428,7 +451,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 111 suites / 1202 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 113 suites / 1248 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { RecordScreen } from '../src/screens/RecordScreen';
+import { PipelineRunProvider } from '../src/hooks/PipelineRunProvider';
 import { useRecorder } from '../src/hooks/useRecorder';
 import { transcribe } from '../src/services/transcription';
 import { extractNote } from '../src/services/extraction';
@@ -163,12 +164,21 @@ function mkNote(overrides: Partial<Note> = {}): Note {
 const navigation = { navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() } as any;
 const route = { params: undefined } as any;
 
+// RecordScreen reads the app-level run, which App.tsx provides.
+function recordElement() {
+  return React.createElement(
+    PipelineRunProvider,
+    null,
+    React.createElement(RecordScreen, { navigation, route }),
+  );
+}
+
 let activeRenderers: ReactTestRenderer[] = [];
 
 async function renderScreen() {
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(RecordScreen, { navigation, route }));
+    renderer = create(recordElement());
   });
   activeRenderers.push(renderer);
   return renderer;
@@ -274,7 +284,7 @@ describe('RecordScreen — inputs disabled while the pipeline is running', () =>
     // matches the real useRecorder transition once stop() resolves.
     setRecorderState({ isRecording: false, uri: 'file://rec.m4a' });
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
 
     const button = renderer.root.findByProps({ accessibilityLabel: 'Έναρξη ηχογράφησης' });
@@ -316,7 +326,7 @@ describe('RecordScreen — inputs disabled while the pipeline is running', () =>
 
     setRecorderState({ isRecording: false, uri: 'file://rec.m4a' });
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
 
     const button = renderer.root.findByProps({ accessibilityLabel: 'Έναρξη ηχογράφησης' });
@@ -337,7 +347,7 @@ describe('RecordScreen — inputs disabled while the pipeline is running', () =>
 
     setRecorderState({ isRecording: false, uri: 'file://rec.m4a' });
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
 
     const button = renderer.root.findByProps({ accessibilityLabel: 'Έναρξη ηχογράφησης' });
@@ -428,7 +438,7 @@ describe('RecordScreen — empty transcript (#3)', () => {
     // real-useRecorder-transition rule the "inputs disabled" tests above follow.
     setRecorderState({ isRecording: false, uri: 'file://rec.m4a' });
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
 
     expect(renderer.root.findByProps({ children: 'Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.' })).toBeTruthy();
@@ -469,11 +479,13 @@ describe('RecordScreen — transcription failure retry (#2)', () => {
     );
   });
 
-  it('does not show a retry affordance for a non-transcription pipeline error', async () => {
+  it('offers a retry for an extraction failure that re-extracts without re-transcribing', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
     mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
-    mockExtractNote.mockRejectedValue(new Error('boom'));
+    mockExtractNote.mockRejectedValueOnce(new Error('boom'));
+    mockCreate.mockResolvedValue('n1');
+    mockGet.mockResolvedValue(mkNote());
 
     const renderer = await renderScreen();
 
@@ -482,7 +494,16 @@ describe('RecordScreen — transcription failure retry (#2)', () => {
     });
     await flushMicrotasks();
 
-    expect(renderer.root.findAllByProps({ testID: 'record-retry' })).toHaveLength(0);
+    const retryButton = renderer.root.findByProps({ testID: 'record-retry' });
+    await act(async () => {
+      await retryButton.props.onPress();
+    });
+    await flushMicrotasks();
+
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+    expect(mockExtractNote).toHaveBeenNthCalledWith(2, 'a transcript');
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByProps({ testID: 'record-note-card' }).length).toBeGreaterThan(0);
   });
 });
 
@@ -576,7 +597,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
   async function renderWithNodes() {
     let renderer!: ReactTestRenderer;
     await act(async () => {
-      renderer = create(React.createElement(RecordScreen, { navigation, route }), {
+      renderer = create(recordElement(), {
         createNodeMock: () => ({}),
       });
     });
@@ -586,7 +607,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   async function rerender(renderer: ReactTestRenderer) {
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
   }
 
@@ -907,7 +928,7 @@ describe('RecordScreen — recorder safety (6a)', () => {
 
   async function rerender(renderer: ReactTestRenderer) {
     await act(async () => {
-      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+      renderer.update(recordElement());
     });
   }
 
@@ -1232,5 +1253,164 @@ describe('RecordScreen — recorder safety (6a)', () => {
       expect(order).toEqual(['stop', 'deleteRecording file://take.m4a', 'dispatch']);
       expect(mockTranscribe).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('RecordScreen — processing survives leaving Record (6b)', () => {
+  let consoleError: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  // Record mounted or not under one provider, as App.tsx keeps the run above it.
+  function withRecord(shown: boolean) {
+    return React.createElement(
+      PipelineRunProvider,
+      null,
+      shown ? React.createElement(RecordScreen, { navigation, route }) : null,
+    );
+  }
+
+  async function mount() {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(withRecord(true));
+    });
+    activeRenderers.push(renderer);
+    return renderer;
+  }
+
+  async function show(renderer: ReactTestRenderer, shown: boolean) {
+    await act(async () => {
+      renderer.update(withRecord(shown));
+    });
+  }
+
+  function statusText(renderer: ReactTestRenderer): string {
+    return renderer.root
+      .findByProps({ testID: 'record-status' })
+      .findAllByType(Text)
+      .flatMap((node) => React.Children.toArray(node.props.children))
+      .filter((child): child is string => typeof child === 'string')
+      .join('');
+  }
+
+  function hero(renderer: ReactTestRenderer) {
+    return renderer.root.findByProps({ testID: 'record-button' });
+  }
+
+  // Stops the take and leaves Record before the pipeline finishes.
+  async function stopAndLeave(renderer: ReactTestRenderer) {
+    await act(async () => {
+      stopButton(renderer).props.onPress();
+    });
+    await flushMicrotasks();
+    setRecorderState();
+    await show(renderer, false);
+  }
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (err: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  beforeEach(() => {
+    setRecorderState({ isRecording: true });
+    mockStop.mockResolvedValue('file://rec.m4a');
+    mockCreate.mockResolvedValue('n1');
+    mockGet.mockResolvedValue(mkNote());
+    mockExtractNote.mockResolvedValue({ summary: 's', people: [], topics: [], action_items: [] });
+  });
+
+  it('reopening Record mid-run shows that run\'s processing status with the hero disabled', async () => {
+    const stt = deferred<string>();
+    mockTranscribe.mockReturnValueOnce(stt.promise);
+    const renderer = await mount();
+    await stopAndLeave(renderer);
+
+    await show(renderer, true);
+
+    expect(statusText(renderer)).toBe('Μεταγραφή…');
+    expect(hero(renderer).props.disabled).toBe(true);
+    expect(hero(renderer).props.accessibilityState).toEqual({ disabled: true, busy: true });
+    await act(async () => {
+      stt.resolve('a transcript');
+    });
+    await flushMicrotasks();
+  });
+
+  it('leaving mid-run doesn\'t cancel it, and Record reopens idle after the save', async () => {
+    const stt = deferred<string>();
+    mockTranscribe.mockReturnValueOnce(stt.promise);
+    const renderer = await mount();
+    await stopAndLeave(renderer);
+
+    await act(async () => {
+      stt.resolve('a transcript');
+    });
+    await flushMicrotasks();
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+
+    await show(renderer, true);
+    expect(statusText(renderer)).toBe('Πάτα για ηχογράφηση');
+    expect(renderer.root.findAllByProps({ testID: 'record-note-card' })).toHaveLength(0);
+    expect(hero(renderer).props.disabled).toBe(false);
+  });
+
+  it('a run that failed after leaving reopens Record on the error with «Δοκίμασε ξανά»', async () => {
+    const stt = deferred<string>();
+    mockTranscribe.mockReturnValueOnce(stt.promise);
+    const renderer = await mount();
+    await stopAndLeave(renderer);
+
+    await act(async () => {
+      stt.reject(new Error('network down'));
+    });
+    await flushMicrotasks();
+
+    await show(renderer, true);
+    expect(statusText(renderer)).toBe('Κάτι πήγε στραβά, δοκίμασε ξανά.');
+    const retryButton = renderer.root.findByProps({ testID: 'record-retry' });
+
+    mockTranscribe.mockResolvedValueOnce('a transcript');
+    await act(async () => {
+      await retryButton.props.onPress();
+    });
+    await flushMicrotasks();
+
+    expect(mockTranscribe).toHaveBeenNthCalledWith(2, 'file://rec.m4a');
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(statusText(renderer)).toBe('Έτοιμο');
+  });
+
+  it('a native stop that throws shows the error status, logs, and runs no pipeline', async () => {
+    const failure = new Error('native stop failed');
+    mockStop.mockRejectedValue(failure);
+    const renderer = await mount();
+
+    await act(async () => {
+      stopButton(renderer).props.onPress();
+    });
+    setRecorderState();
+    await show(renderer, true);
+    await flushMicrotasks();
+
+    expect(consoleError).toHaveBeenCalledWith(
+      '[RecordScreen:handleStop] failed to stop recording',
+      failure,
+    );
+    expect(statusText(renderer)).toBe('Κάτι πήγε στραβά, δοκίμασε ξανά.');
+    expect(mockTranscribe).not.toHaveBeenCalled();
+    expect(hero(renderer).props.disabled).toBe(false);
   });
 });

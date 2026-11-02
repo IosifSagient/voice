@@ -29,8 +29,16 @@ const capture = (state: HookResult) => {
   latest = state;
   renders.push({ locked: state.locked, lockDecided: state.lockDecided });
 };
-function Harness({ session, authLoading }: { session: boolean; authLoading: boolean }) {
-  capture(useAppLock(session, authLoading));
+function Harness({
+  session,
+  authLoading,
+  deferLock,
+}: {
+  session: boolean;
+  authLoading: boolean;
+  deferLock?: boolean;
+}) {
+  capture(useAppLock(session, authLoading, deferLock));
   return null;
 }
 
@@ -57,6 +65,15 @@ async function render(session: boolean, authLoading: boolean) {
 async function update(session: boolean, authLoading: boolean) {
   await act(async () => {
     renderer!.update(React.createElement(Harness, { session, authLoading }));
+  });
+}
+
+// A take opening or ending on Record, as App.tsx passes it.
+async function setTakeOpen(open: boolean) {
+  await act(async () => {
+    renderer!.update(
+      React.createElement(Harness, { session: true, authLoading: false, deferLock: open }),
+    );
   });
 }
 
@@ -321,6 +338,39 @@ describe('useAppLock — re-lock trigger', () => {
     await render(false, false);
     await emitAppState('background');
     expect(latest.locked).toBe(false);
+  });
+});
+
+describe('useAppLock — deferred while a take is open', () => {
+  it('does not lock on background while a take is open, nor prompt on the return', async () => {
+    await signedInAfterDecision();
+    await setTakeOpen(true);
+
+    await emitAppState('background');
+    expect(latest.locked).toBe(false);
+    await emitAppState('active');
+    expect(latest.locked).toBe(false);
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+  });
+
+  it('locks on the next background after the take ends', async () => {
+    await signedInAfterDecision();
+    await setTakeOpen(true);
+    await emitAppState('background');
+    await emitAppState('active');
+
+    await setTakeOpen(false);
+    expect(latest.locked).toBe(false);
+    await emitAppState('background');
+    expect(latest.locked).toBe(true);
+  });
+
+  it('a take opening after the lock engaged does not unlock it', async () => {
+    mockAuthenticate.mockResolvedValue({ success: false });
+    await signedInAfterDecision();
+    await emitAppState('background');
+    await setTakeOpen(true);
+    expect(latest.locked).toBe(true);
   });
 });
 

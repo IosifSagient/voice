@@ -20,7 +20,7 @@ Colors now follow the `DESIGN_SPEC.md` tokens. Any older color values below (gre
 
 ## TOAST / SNACKBAR
 
-Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
+Shared component (`Snackbar`), used by Home, Notes, NoteDetail, Chat and the app-level note message (App.tsx, DESIGN_SPEC.md "App-level messages"), which uses the same appear/dismiss.
 
 ### Appear / Dismiss
 - **Appear**: fade `opacity` 0→1 + `translateY`, `duration.base` (200ms), `easing.out`

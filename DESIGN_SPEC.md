@@ -503,7 +503,7 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 ### Record
 
-Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy.
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy. 6a made the take safe; 6b lets processing outlive the screen.
 
 - **Ground:** a plain `inverseBg` view. No gradient, no background glow, no rings.
 - **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
@@ -520,7 +520,7 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 | Empty | "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.", the only empty message |
 | Pipeline error | "Κάτι πήγε στραβά, δοκίμασε ξανά." in `inverseError`. The raw error goes to `console.error` only |
 | Recording couldn't start | "Δεν ήταν δυνατή η έναρξη της ηχογράφησης." in `inverseError` |
-| Stopped with no file | "Κάτι πήγε στραβά, δοκίμασε ξανά." in `inverseError`; the pipeline doesn't run |
+| Stopped with no file, or the stop itself failed | "Κάτι πήγε στραβά, δοκίμασε ξανά." in `inverseError`; the failure is logged and the pipeline doesn't run |
 | Done | "Έτοιμο" (kept from before) |
 | Microphone, can ask | "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις." |
 | Microphone, denied | "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone." |
@@ -529,7 +529,16 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 - **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων iPhone" and "Δοκίμασε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally on `PressableScale`, keeping its pencil icon and its VoiceOver label "Γράψε σημείωση με πληκτρολόγιο". It is hidden while recording or paused, while a run is in flight and once a note is done.
 - **Paused:** the take can be kept or discarded, not continued. The hero stays red and finishes the take as when recording; while paused its VoiceOver label is "Αποθήκευση ηχογράφησης". "Απόρριψη" and the leave question work as while recording. When iOS resumes the recorder on its own (back from the background, or an interruption that ends with "should resume"), the screen simply shows recording again with the time continuing.
   - Queued for 6c: continuing a take after an interruption. On device, `record()` on the paused recorder doesn't restart capture after a phone call, so there is no "Συνέχεια" until 6c fixes it; `useRecorder` keeps `resume()` for that.
-- **Discard:** while recording or paused, "Απόρριψη" sits under the hero: a text button in `button` and `inverseMuted`, at least 44 high, the press scale, multiplier 1.3, `accessibilityRole="button"`. It asks "Απόρριψη ηχογράφησης;" with the message "Η ηχογράφηση θα χαθεί.", "Άκυρο" (cancel) and "Απόρριψη" (destructive). "Απόρριψη" stops the take, deletes its file and returns to idle; no note is made.
+- **Discard:** while recording or paused, "Απόρριψη" sits under the hero: a text button in `button` and `inverseMuted`, at least 44 high, the press scale, multiplier 1.3, `accessibilityRole="button"`. It asks "Απόρριψη ηχογράφησης;" with the message "Η ηχογράφηση θα χαθεί.", "Άκυρο" (cancel) and "Απόρριψη" (destructive). "Απόρριψη" stops the take, deletes its file and returns to idle; no note is made. If the stop fails, it is logged and the file is still deleted; the screen returns to idle either way.
+- **Processing outlives Record (6b):** the run belongs to the app (`PipelineRunProvider`, mounted in App.tsx above the lock and sign-in screens), not to the screen. Leaving during "Μεταγραφή…" or "Οργάνωση σημείωσης…" asks nothing and the run continues; only one run exists at a time, and the hero stays disabled while it does.
+  - Record focused when the run finishes: the screen shows done, empty or the error as above, and no app-level message appears.
+  - Record not focused: the result is an app-level message (below) and the screen never navigates. Reopening Record afterwards shows idle after a save or an empty take, and the error with "Δοκίμασε ξανά" after a failure.
+  - Reopening Record during a run (capture button or widget) shows that run's status, with the hero disabled.
+  - A failure keeps its file and stays until the user acts: a retry that saves, a new take, or sign-out. The message timing out deletes nothing. Retry repeats the failed step: transcription again for a transcription failure; for an extraction failure, extraction of the known transcript with no new transcription. Once the note is saved, nothing is retried (a later failure to read it back or schedule its reminders is logged, and the run counts as saved).
+  - The audio file is deleted after a save or an empty take, when a new take abandons a failed run, and on sign-out. A failed run's file outlives an app kill only until iOS purges Caches.
+  - Sign-out cancels the run: nothing more is written or scheduled, its file is deleted and no message is left for the next sign-in.
+  - Notification permission is asked only while Record is focused. A run finishing elsewhere schedules reminders only when permission is already granted; granting it later in Settings fills them in.
+- **App Lock and an open take:** while a take is recording or paused, backgrounding doesn't lock, because the lock screen would unmount the recorder and lose the take; the app returns to Record with the take intact. The next background after the take ends (stop or discard) locks as normal. Trade-off: for as long as a take is open, the app reopens without Face ID. A run still processing does lock, and its message waits until after unlock.
 - **Leaving with an unsaved take:** while a take is recording or paused, the back button and the swipe back ask the same question (`usePreventRemove` in the screen). "Απόρριψη" discards and deletes, then leaves; "Άκυρο" stays and the take continues. Once stop is tapped the take belongs to the pipeline: leaving no longer asks, and "Απόρριψη" is gone. The header's long-press back menu is off.
 - **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `paper` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`, `accessibilityLabel="Κείμενο σημείωσης"`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over "Οργάνωση σημείωσης…" replaces both.
 - **Copy:** "ηχογράφηση" throughout, never "εγγραφή"; the informal singular ("Πάτα", "Δοκίμασε"); "Ρυθμίσεις iPhone" for the OS settings.
@@ -552,6 +561,21 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
   - After a save, VoiceOver focus moves to the card's open-note element, once per note, through `AccessibilityInfo.sendAccessibilityEvent(…, "focus")`.
   - After an error, focus stays where it is; the announcement carries the message. Moving it to "Δοκίμασε ξανά" needs a ref through `ActionButton`, which it doesn't take yet.
 - **Motion:** the morph spring, icon crossfade and timer entry (src/ANIMATION_SPEC.md RECORD) are instant under reduced motion.
+
+### App-level messages
+
+One message host in App.tsx (`PipelineMessageHost`) reports a note run that finished while Record wasn't focused. It reuses `Snackbar` unchanged.
+
+| Result | Message | Action | Duration |
+|---|---|---|---|
+| Saved | "Η σημείωση αποθηκεύτηκε" | none | 4000ms |
+| Failed | "Η σημείωση δεν αποθηκεύτηκε" | "Δοκίμασε ξανά", which retries the same run | 8000ms |
+| Empty | "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά." | none | 4000ms |
+
+- **Where:** over whatever screen is showing: 8 above the floating bar (`undoBottom`) while the tabs show; 16 above the safe-area inset on a pushed screen, as on NoteDetail; 16 side margins.
+- **When:** never over the lock screen or the sign-in screen (it renders only in the unlocked branch, so it waits and shows after unlock), never while Record is focused, and not while the keyboard is open. Opening Record clears a failure's message, since Record then shows the error itself.
+- **Accessibility:** announced once when it shows.
+- Queued: on Home it shares the `undoBottom` slot with the completion undo snackbar, so the two can overlap if both show at once.
 
 ---
 

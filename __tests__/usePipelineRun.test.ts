@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { usePipelineRun } from '../src/hooks/usePipelineRun';
+import { PipelineRunProvider } from '../src/hooks/PipelineRunProvider';
 import { transcribe } from '../src/services/transcription';
 import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
@@ -24,6 +25,9 @@ jest.mock('../src/services/notesRepository', () => ({
     get: jest.fn(),
     setNotificationId: jest.fn(),
   },
+}));
+jest.mock('../src/services/recordingFiles', () => ({
+  deleteRecording: jest.fn(),
 }));
 jest.mock('../src/services/notifications', () => ({
   getPermissionStatus: jest.fn(),
@@ -58,12 +62,14 @@ function mkNote(actionItems: Note['action_items']): Note {
 async function renderUsePipelineRun() {
   let hookResult!: ReturnType<typeof usePipelineRun>;
   function TestComponent() {
-    hookResult = usePipelineRun();
+    hookResult = usePipelineRun({ focused: true, takeOpen: false });
     return null;
   }
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    renderer = create(
+      React.createElement(PipelineRunProvider, null, React.createElement(TestComponent)),
+    );
   });
   return { getResult: () => hookResult };
 }
@@ -161,11 +167,12 @@ describe('usePipelineRun — automatic notification scheduling on save', () => {
       await getResult().runFromText('t');
     });
 
-    // The whole run() is wrapped in try/catch, so a scheduling error surfaces
-    // as a pipeline error rather than crashing silently — documenting current
-    // behavior rather than asserting a specific resilience guarantee beyond
-    // R4/permission-denial, which scheduleReminder itself already handles.
-    expect(getResult().phase).toBe('error');
+    // Scheduling runs after the note is saved, so its failure is logged and
+    // the run still ends saved: never "not saved", never a retry that would
+    // save the note twice.
+    expect(getResult().phase).toBe('done');
+    expect(getResult().canRetry).toBe(false);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
   it('cancels the orphaned notification and still succeeds when persisting the id fails AFTER scheduling succeeded', async () => {
@@ -249,9 +256,10 @@ describe('usePipelineRun — transcription-failure retry (#2)', () => {
     expect(getResult().canRetry).toBe(false);
   });
 
-  it('does not set canRetry for a failure after a successful transcription (e.g. extraction failure)', async () => {
+  it('sets canRetry for an extraction failure, and retry() re-extracts the known transcript without re-transcribing', async () => {
     mockTranscribe.mockResolvedValue('a real transcript');
     mockExtractNote.mockRejectedValueOnce(new Error('boom'));
+    mockGet.mockResolvedValue(mkNote([]));
     const { getResult } = await renderUsePipelineRun();
 
     await act(async () => {
@@ -259,6 +267,15 @@ describe('usePipelineRun — transcription-failure retry (#2)', () => {
     });
 
     expect(getResult().phase).toBe('error');
+    expect(getResult().canRetry).toBe(true);
+
+    await act(async () => {
+      await getResult().retry();
+    });
+
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+    expect(mockExtractNote).toHaveBeenNthCalledWith(2, 'a real transcript');
+    expect(getResult().phase).toBe('done');
     expect(getResult().canRetry).toBe(false);
   });
 });

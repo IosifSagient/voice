@@ -16,7 +16,10 @@ export function shouldLockOnColdStart(sessionExists: boolean, read: LockRead): b
   return read.available && read.enabled;
 }
 
-export function useAppLock(sessionExists: boolean, authLoading: boolean) {
+// deferLock: a take is open on Record. Backgrounding then doesn't lock, since
+// the lock screen would unmount the recorder; the next background after the
+// take ends locks as normal.
+export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLock = false) {
   const [locked, setLocked] = useState(false);
   const [lockDecided, setLockDecided] = useState(false);
   const [lockRead, setLockRead] = useState<LockRead | null>(null);
@@ -31,6 +34,8 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean) {
   const lockedRef = useRef(false);
   const wentToBackground = useRef(false);
   const promptInFlight = useRef(false);
+  const deferLockRef = useRef(deferLock);
+  deferLockRef.current = deferLock;
 
   useEffect(() => {
     async function readSettings(): Promise<LockRead> {
@@ -124,7 +129,13 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean) {
     function handleAppStateChange(nextState: AppStateStatus) {
       if (nextState === 'background') {
         wentToBackground.current = true;
-        if (initialized.current && sessionExists && lockAvailable && lockEnabled) {
+        if (
+          initialized.current &&
+          sessionExists &&
+          lockAvailable &&
+          lockEnabled &&
+          !deferLockRef.current
+        ) {
           lockedRef.current = true;
           setLocked(true);
         }
