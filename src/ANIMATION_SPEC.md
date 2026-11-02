@@ -187,6 +187,9 @@ No background glow, no pulse rings and no recording arc: the ground is plain `in
 - Fill turns `inverseError`
 - Timer text "Ηχογράφηση 0:07" appears in the status line: `opacity` 0→1, `translateY` -8→0 (`recordTimerEntryTranslateY`), 200ms, `easing.out`
 
+### Paused
+- No animation: the timer row stays in place, its dot goes and the text reads "Η ηχογράφηση διακόπηκε · 0:20" instantly, with its hint line appearing under it. The button keeps its recording shape and fill
+
 ### Stop Recording
 - Button morphs back to circle (borderRadius 40→78), 300ms spring
 - Icon: stop → mic crossfade, 200ms

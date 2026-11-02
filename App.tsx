@@ -102,6 +102,8 @@ const recordHeaderOptions = {
   headerBackground: () => <View style={styles.recordHeaderBackground} />,
   headerTintColor: colors.inverseText,
   headerShadowVisible: false,
+  // The long-press back menu would pop Record past its unsaved-take guard.
+  headerBackButtonMenuEnabled: false,
 };
 
 const linking: LinkingOptions<RootStackParamList> = {

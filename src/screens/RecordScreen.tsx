@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  Alert,
   StyleSheet,
   Text,
   View,
@@ -21,7 +22,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useIsFocused } from "@react-navigation/native";
+import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
 import { useRecorder } from "../hooks/useRecorder";
@@ -43,6 +44,8 @@ import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 
 const CHROME_MAX_FONT_SCALE = 1.3;
 const DISABLED_OPACITY = 0.4;
+// The 44pt minimum target (DESIGN_SPEC.md section 5).
+const MIN_TARGET = 44;
 const ERROR_TEXT = "Κάτι πήγε στραβά, δοκίμασε ξανά.";
 const EMPTY_TEXT = "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.";
 
@@ -50,6 +53,7 @@ const EMPTY_TEXT = "Δεν ακούστηκε τίποτα. Ηχογράφησε
 type Status =
   | "idle"
   | "recording"
+  | "paused"
   | "transcribing"
   | "extracting"
   | "permission"
@@ -61,6 +65,7 @@ type Status =
 // Spoken once when the status changes to it. The ticking timer never is.
 const ANNOUNCEMENTS: Partial<Record<Status, string>> = {
   recording: "Ηχογράφηση",
+  paused: "Η ηχογράφηση διακόπηκε",
   transcribing: "Μεταγραφή",
   extracting: "Οργάνωση σημείωσης",
   done: "Η σημείωση αποθηκεύτηκε",
@@ -103,7 +108,15 @@ function RecordIcon({ isRecording, reducedMotion }: { isRecording: boolean; redu
 // reduced motion. Same manual-shared-value technique ChatScreen's
 // MessageBubble uses (not Reanimated's `entering` presets) so the -8px
 // offset matches the spec exactly.
-function RecordingTimerText({ elapsed, reducedMotion }: { elapsed: number; reducedMotion: boolean }) {
+function RecordingTimerText({
+  elapsed,
+  paused,
+  reducedMotion,
+}: {
+  elapsed: number;
+  paused: boolean;
+  reducedMotion: boolean;
+}) {
   const progress = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
@@ -118,9 +131,10 @@ function RecordingTimerText({ elapsed, reducedMotion }: { elapsed: number; reduc
 
   return (
     <Animated.View style={[styles.statusRow, style]}>
-      <View style={styles.recordingDot} />
+      {paused ? null : <View testID="record-dot" style={styles.recordingDot} />}
       <Text style={[styles.statusText, styles.timerText]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
-        Ηχογράφηση {formatElapsed(elapsed)}
+        {paused ? "Η ηχογράφηση διακόπηκε · " : "Ηχογράφηση "}
+        {formatElapsed(elapsed)}
       </Text>
     </Animated.View>
   );
@@ -131,12 +145,13 @@ type Props = NativeStackScreenProps<RootStackParamList, "Record">;
 export function RecordScreen({ navigation }: Props) {
   const {
     isRecording,
+    paused,
     elapsed,
-    uri: recordingUri,
     permissionGranted,
     canAskAgain,
     start,
     stop,
+    discard,
     requestPermission,
   } = useRecorder();
   const { phase, note, error, canRetry, setNote, runFromUri, runFromText, retry, reset } =
@@ -149,24 +164,36 @@ export function RecordScreen({ navigation }: Props) {
   const reducedMotion = useReducedMotionPreference();
   const handleToggleCalendar = useCalendarToggle(note, setNote);
   const openNoteRef = useRef<View>(null);
+  // From the stop tap until the take is handed to the pipeline: a second tap
+  // does nothing, and the hero reads as busy.
+  const [stopping, setStopping] = useState(false);
+  const stoppingRef = useRef(false);
 
-  const busy = phase === "transcribing" || phase === "extracting";
-  const startDisabled = !isRecording && !permissionGranted;
+  // A take that is recording or paused hasn't been handed to the pipeline yet.
+  const takeOpen = isRecording || paused;
+  const busy = phase === "transcribing" || phase === "extracting" || stopping;
+  const startDisabled = !takeOpen && !permissionGranted;
   const heroBlocked = busy || startDisabled;
 
+  // Stopping already reads as transcribing: it's the next step, so the
+  // pipeline entering it later isn't announced twice.
   const status: Status = isRecording
     ? "recording"
-    : phase === "transcribing" || phase === "extracting"
-      ? phase
-      : !permissionGranted
-        ? "permission"
-        : startError
-          ? "startError"
-          : error
-            ? "error"
-            : phase === "empty" || phase === "done"
-              ? phase
-              : "idle";
+    : paused
+      ? "paused"
+      : stopping
+        ? "transcribing"
+        : phase === "transcribing" || phase === "extracting"
+          ? phase
+          : !permissionGranted
+            ? "permission"
+            : startError
+              ? "startError"
+              : error
+                ? "error"
+                : phase === "empty" || phase === "done"
+                  ? phase
+                  : "idle";
 
   // Announced once per status change, never on mount or a re-render: the
   // ref starts at the mount status, as ChatScreen does with its message count.
@@ -193,15 +220,15 @@ export function RecordScreen({ navigation }: Props) {
   // Button morph (ANIMATION_SPEC.md RECORD > Record Button Press / Stop
   // Recording): borderRadius spring between idle (full circle) and
   // recording (rounded square), instant under reduced motion. Stays inline —
-  // tightly coupled to isRecording.
+  // tightly coupled to the open take (recording or paused).
   const morphRadius = useSharedValue(
-    isRecording ? recordButtonRadius.recording : recordButtonRadius.idle
+    takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle
   );
 
   useEffect(() => {
-    const target = isRecording ? recordButtonRadius.recording : recordButtonRadius.idle;
+    const target = takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle;
     morphRadius.value = reducedMotion ? target : withSpring(target, spring.recordMorph);
-  }, [isRecording, reducedMotion, morphRadius]);
+  }, [takeOpen, reducedMotion, morphRadius]);
 
   const morphStyle = useAnimatedStyle(() => ({
     borderRadius: morphRadius.value,
@@ -223,11 +250,50 @@ export function RecordScreen({ navigation }: Props) {
   };
 
   const handleStop = async () => {
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    setStopping(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await stop();
-    if (!recordingUri) return;
-    await runFromUri(recordingUri);
+    try {
+      const uri = await stop();
+      if (!uri) {
+        console.error("[RecordScreen:handleStop] no recording file after stop");
+        setStartError(ERROR_TEXT);
+        return;
+      }
+      setStopping(false);
+      await runFromUri(uri);
+    } finally {
+      stoppingRef.current = false;
+      setStopping(false);
+    }
   };
+
+  // Discarding loses the take, so it always asks first. `after` runs once the
+  // file is gone: the blocked navigation, when leaving.
+  const confirmDiscard = (after?: () => void) => {
+    Alert.alert("Απόρριψη ηχογράφησης;", "Η ηχογράφηση θα χαθεί.", [
+      { text: "Άκυρο", style: "cancel" },
+      {
+        text: "Απόρριψη",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await discard();
+          } catch (err) {
+            console.error("[RecordScreen:confirmDiscard] failed to discard recording", err);
+          }
+          after?.();
+        },
+      },
+    ]);
+  };
+
+  // Back and swipe ask before an unsaved take is lost. Off once the take is
+  // handed to the pipeline: leaving while it processes is allowed.
+  usePreventRemove(takeOpen, ({ data }) => {
+    confirmDiscard(() => navigation.dispatch(data.action));
+  });
 
   const handleTextBuild = async () => {
     const trimmed = textEntry.trim();
@@ -293,9 +359,24 @@ export function RecordScreen({ navigation }: Props) {
                   the text size. Not a live region: state changes are
                   announced once above. */}
               <View testID="record-status" style={styles.statusLine}>
-                {status === "recording" ? (
-                  <RecordingTimerText elapsed={elapsed} reducedMotion={reducedMotion} />
-                ) : (
+                {status === "recording" || status === "paused" ? (
+                  <RecordingTimerText
+                    elapsed={elapsed}
+                    paused={status === "paused"}
+                    reducedMotion={reducedMotion}
+                  />
+                ) : null}
+                {/* After a system pause the take can be kept or discarded; it
+                    can't be continued yet (ANIMATION_SPEC.md RECORD > Paused). */}
+                {status === "paused" ? (
+                  <Text
+                    testID="record-paused-hint"
+                    style={[styles.statusText, styles.statusHint]}
+                    maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+                  >
+                    Πάτα το κουμπί για να κρατήσεις όσα είπες.
+                  </Text>
+                ) : status === "recording" ? null : (
                   <View style={styles.statusRow}>
                     {busy ? (
                       <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
@@ -314,10 +395,16 @@ export function RecordScreen({ navigation }: Props) {
                   and the press scale act on the contents. */}
               <PressableScale
                 testID="record-button"
-                onPress={isRecording ? handleStop : handleStart}
+                onPress={takeOpen ? handleStop : handleStart}
                 disabled={heroBlocked}
                 accessibilityRole="button"
-                accessibilityLabel={isRecording ? "Διακοπή ηχογράφησης" : "Έναρξη ηχογράφησης"}
+                accessibilityLabel={
+                  paused
+                    ? "Αποθήκευση ηχογράφησης"
+                    : takeOpen
+                      ? "Διακοπή ηχογράφησης"
+                      : "Έναρξη ηχογράφησης"
+                }
                 accessibilityState={{ disabled: heroBlocked, busy }}
                 style={styles.button}
                 contentStyle={[styles.buttonInner, heroBlocked && styles.buttonDisabled]}
@@ -325,11 +412,25 @@ export function RecordScreen({ navigation }: Props) {
                 <Animated.View style={[styles.buttonFillClip, morphStyle]}>
                   <View
                     testID="record-button-fill"
-                    style={[styles.buttonFill, isRecording && styles.buttonFillRecording]}
+                    style={[styles.buttonFill, takeOpen && styles.buttonFillRecording]}
                   />
                 </Animated.View>
-                <RecordIcon isRecording={isRecording} reducedMotion={reducedMotion} />
+                <RecordIcon isRecording={takeOpen} reducedMotion={reducedMotion} />
               </PressableScale>
+
+              {takeOpen && (
+                <PressableScale
+                  testID="record-discard"
+                  onPress={() => confirmDiscard()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Απόρριψη"
+                  style={styles.discardTarget}
+                >
+                  <Text style={styles.discardText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                    Απόρριψη
+                  </Text>
+                </PressableScale>
+              )}
             </View>
 
             {/* Bottom-anchored region — sibling after centerRegion, not
@@ -341,7 +442,7 @@ export function RecordScreen({ navigation }: Props) {
               {/* Text entry toggle — only when idle. Drawn locally in the
                   inverseSecondary look: ActionButton has no icon and reads
                   its visible label, and this one's VoiceOver label is longer. */}
-              {!isRecording && !busy && phase !== "done" && (
+              {!takeOpen && !busy && phase !== "done" && (
                 <PressableScale
                   testID="record-text-toggle"
                   onPress={() => setShowTextEntry(true)}
@@ -357,7 +458,7 @@ export function RecordScreen({ navigation }: Props) {
                 </PressableScale>
               )}
 
-              {!isRecording && !busy && !permissionGranted && (
+              {!takeOpen && !busy && !permissionGranted && (
                 <ActionButton
                   testID="record-permission-action"
                   variant="inverseSecondary"
@@ -506,6 +607,9 @@ const styles = StyleSheet.create({
   statusError: {
     color: colors.inverseError,
   },
+  statusHint: {
+    marginTop: spacing.xs,
+  },
   button: {
     width: recordButton.innerSize,
     height: recordButton.innerSize,
@@ -517,6 +621,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonDisabled: { opacity: DISABLED_OPACITY },
+  // A text button under the hero, with the 44pt minimum target.
+  discardTarget: {
+    minHeight: MIN_TARGET,
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    marginTop: -spacing.sm,
+  },
+  discardText: {
+    ...type.button,
+    color: colors.inverseMuted,
+  },
   buttonFillClip: {
     ...StyleSheet.absoluteFillObject,
     overflow: "hidden",

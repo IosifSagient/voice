@@ -7,7 +7,8 @@ import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
 import { getPermissionStatus, ensurePermission, scheduleReminder, cancelReminder } from '../src/services/notifications';
 import type { Note } from '../src/types/note';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, StyleSheet, Text } from 'react-native';
+import { deleteRecording } from '../src/services/recordingFiles';
 import { PressableScale } from '../src/components/PressableScale';
 import { NoteCard } from '../src/components/NoteCard';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -88,8 +89,36 @@ jest.mock('@react-navigation/native', () => {
   return {
     ...actual,
     useIsFocused: jest.fn(() => true),
+    usePreventRemove: (prevent: boolean, callback: (e: unknown) => void) =>
+      mockUsePreventRemove(prevent, callback),
   };
 });
+
+// The latest guard RecordScreen registered, so a test can attempt a leave the
+// way native-stack would: blocked into the callback, or dispatched.
+const mockUsePreventRemove = jest.fn();
+
+// For the tests that run the real useRecorder against a fake recorder.
+const mockAudioRecorder = {
+  uri: 'file://take.m4a' as string | null,
+  prepareToRecordAsync: jest.fn(() => Promise.resolve()),
+  record: jest.fn(),
+  stop: jest.fn(() => Promise.resolve()),
+  pause: jest.fn(),
+};
+let mockAudioStatus = { isRecording: false, durationMillis: 0 };
+jest.mock('expo-audio', () => ({
+  useAudioRecorder: () => mockAudioRecorder,
+  useAudioRecorderState: () => mockAudioStatus,
+  RecordingPresets: { HIGH_QUALITY: {} },
+  setAudioModeAsync: () => Promise.resolve(),
+  getRecordingPermissionsAsync: () => Promise.resolve({ status: 'granted', canAskAgain: true }),
+  requestRecordingPermissionsAsync: () => Promise.resolve({ status: 'granted', canAskAgain: true }),
+}));
+
+jest.mock('../src/services/recordingFiles', () => ({
+  deleteRecording: jest.fn(),
+}));
 
 const mockUseIsFocused = useIsFocused as jest.Mock;
 const mockUseRecorder = useRecorder as jest.Mock;
@@ -174,7 +203,7 @@ beforeEach(() => {
 describe('RecordScreen — tap-through to the finished note', () => {
   it('tapping the finished card navigates to NoteDetail with the note id', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
     mockCreate.mockResolvedValue('n42');
@@ -197,7 +226,7 @@ describe('RecordScreen — tap-through to the finished note', () => {
 
   it('does not navigate and shows no card before phase is done', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     let resolveTranscribe!: (v: string) => void;
     mockTranscribe.mockImplementation(
       () => new Promise<string>((resolve) => { resolveTranscribe = resolve; })
@@ -228,7 +257,7 @@ describe('RecordScreen — tap-through to the finished note', () => {
 describe('RecordScreen — inputs disabled while the pipeline is running', () => {
   it('disables the record button while transcribing, and does not start a new run on tap', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     let resolveTranscribe!: (v: string) => void;
     mockTranscribe.mockImplementation(
       () => new Promise<string>((resolve) => { resolveTranscribe = resolve; })
@@ -273,7 +302,7 @@ describe('RecordScreen — inputs disabled while the pipeline is running', () =>
 
   it('re-enables the record button once the pipeline finishes (done)', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
     mockCreate.mockResolvedValue('n42');
@@ -296,7 +325,7 @@ describe('RecordScreen — inputs disabled while the pipeline is running', () =>
 
   it('re-enables the record button on a pipeline error', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockRejectedValue(new Error('boom'));
 
@@ -382,7 +411,7 @@ describe('RecordScreen — microphone permission denied (#4)', () => {
 describe('RecordScreen — empty transcript (#3)', () => {
   it('shows a "nothing captured" state and does not create a note when transcription returns whitespace', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('   ');
 
     const renderer = await renderScreen();
@@ -409,7 +438,7 @@ describe('RecordScreen — empty transcript (#3)', () => {
 describe('RecordScreen — transcription failure retry (#2)', () => {
   it('preserves the recording uri and offers a retry that re-runs against the SAME file', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockRejectedValueOnce(new Error('network down'));
 
     const renderer = await renderScreen();
@@ -442,7 +471,7 @@ describe('RecordScreen — transcription failure retry (#2)', () => {
 
   it('does not show a retry affordance for a non-transcription pipeline error', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockRejectedValue(new Error('boom'));
 
@@ -627,7 +656,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('reads «Μεταγραφή…» then «Οργάνωση σημείωσης…», with a spinner and a busy, dimmed hero', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     let resolveTranscribe!: (v: string) => void;
     mockTranscribe.mockImplementation(() => new Promise<string>((r) => { resolveTranscribe = r; }));
     let resolveExtract!: (v: unknown) => void;
@@ -665,7 +694,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('shows one empty message, and no «Δεν καταγράφηκε ομιλία»', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('   ');
 
     const renderer = await renderScreen();
@@ -679,7 +708,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('shows the fixed error copy and «Δοκίμασε ξανά», never «Σφάλμα» or the raw message, and logs the raw error', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockRejectedValueOnce(new Error('network down'));
 
     const renderer = await renderScreen();
@@ -722,7 +751,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('announces each pipeline state once, through to «Η σημείωση αποθηκεύτηκε»', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     let resolveTranscribe!: (v: string) => void;
     mockTranscribe.mockImplementation(() => new Promise<string>((r) => { resolveTranscribe = r; }));
     let resolveExtract!: (v: unknown) => void;
@@ -749,7 +778,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('announces the error and the empty status text once each', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockRejectedValueOnce(new Error('network down'));
     const failing = await renderScreen();
     await stopRecording(failing);
@@ -767,7 +796,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('moves VoiceOver focus to the card\'s open-note element once after a save', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
     mockCreate.mockResolvedValue('n42');
@@ -806,7 +835,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
   it('keeps the result card un-grouped: the card is no VoiceOver element of its own, NoteCard\'s open-note element is', async () => {
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
-    mockStop.mockResolvedValue(undefined);
+    mockStop.mockResolvedValue('file://rec.m4a');
     mockTranscribe.mockResolvedValue('a transcript');
     mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
     mockCreate.mockResolvedValue('n42');
@@ -842,6 +871,366 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
 
       expect(mockWithSpring).not.toHaveBeenCalled();
       expect(mockWithTiming).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('RecordScreen — recorder safety (6a)', () => {
+  const mockResume = jest.fn();
+  const mockDiscard = jest.fn();
+  const mockDeleteRecording = deleteRecording as jest.Mock;
+  const actualUseRecorder = jest.requireActual('../src/hooks/useRecorder').useRecorder;
+  let alert: jest.SpyInstance;
+  let announce: jest.SpyInstance;
+
+  type AlertButton = { text: string; style?: string; onPress?: () => unknown };
+
+  beforeEach(() => {
+    navigation.dispatch = jest.fn();
+    mockResume.mockReset();
+    mockDiscard.mockReset().mockResolvedValue(undefined);
+    mockAudioRecorder.uri = 'file://take.m4a';
+    mockAudioRecorder.stop.mockReset().mockImplementation(() => Promise.resolve());
+    mockAudioStatus = { isRecording: false, durationMillis: 0 };
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    alert.mockRestore();
+    announce.mockRestore();
+  });
+
+  function recorder(overrides: Record<string, unknown> = {}) {
+    setRecorderState({ resume: mockResume, discard: mockDiscard, ...overrides } as never);
+  }
+
+  async function rerender(renderer: ReactTestRenderer) {
+    await act(async () => {
+      renderer.update(React.createElement(RecordScreen, { navigation, route }));
+    });
+  }
+
+  function hero(renderer: ReactTestRenderer) {
+    return renderer.root.findByProps({ testID: 'record-button' });
+  }
+
+  function statusText(renderer: ReactTestRenderer): string {
+    return renderer.root
+      .findByProps({ testID: 'record-status' })
+      .findAllByType(Text)
+      .flatMap((node) => React.Children.toArray(node.props.children))
+      .filter((child): child is string => typeof child === 'string')
+      .join('');
+  }
+
+  function guard() {
+    const calls = mockUsePreventRemove.mock.calls;
+    const [prevent, callback] = calls[calls.length - 1];
+    return { prevent: prevent as boolean, callback: callback as (e: unknown) => void };
+  }
+
+  // What native-stack does with a back tap or swipe.
+  async function attemptLeave(action: object) {
+    const { prevent, callback } = guard();
+    await act(async () => {
+      if (prevent) callback({ data: { action } });
+      else navigation.dispatch(action);
+    });
+  }
+
+  function alertButton(text: string): AlertButton {
+    const buttons = alert.mock.calls[alert.mock.calls.length - 1][2] as AlertButton[];
+    return buttons.find((b) => b.text === text)!;
+  }
+
+  async function press(button: AlertButton) {
+    await act(async () => {
+      await button.onPress?.();
+    });
+  }
+
+  it('runs one pipeline for a double-tapped stop', async () => {
+    recorder({ isRecording: true });
+    mockStop.mockResolvedValue('file://rec.m4a');
+    mockTranscribe.mockResolvedValue('a transcript');
+    mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
+    mockCreate.mockResolvedValue('n42');
+    mockGet.mockResolvedValue(mkNote({ id: 'n42' }));
+
+    const renderer = await renderScreen();
+    await act(async () => {
+      const button = stopButton(renderer);
+      button.props.onPress();
+      button.props.onPress();
+    });
+    await flushMicrotasks();
+
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+    expect(mockTranscribe).toHaveBeenCalledWith('file://rec.m4a');
+  });
+
+  it('disables the hero from the stop tap until the take reaches the pipeline', async () => {
+    recorder({ isRecording: true });
+    let finishStop!: (uri: string) => void;
+    mockStop.mockImplementation(() => new Promise<string>((r) => { finishStop = r; }));
+
+    const renderer = await renderScreen();
+    await act(async () => {
+      stopButton(renderer).props.onPress();
+    });
+    recorder({ isRecording: false });
+    await rerender(renderer);
+
+    expect(hero(renderer).props.disabled).toBe(true);
+    expect(hero(renderer).props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(statusText(renderer)).toBe('Μεταγραφή…');
+    expect(mockTranscribe).not.toHaveBeenCalled();
+
+    mockTranscribe.mockResolvedValue('   ');
+    await act(async () => {
+      finishStop('file://rec.m4a');
+    });
+    await flushMicrotasks();
+    expect(mockTranscribe).toHaveBeenCalledWith('file://rec.m4a');
+  });
+
+  it('never runs the pipeline without a file: logs, and shows the error status', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    recorder({ isRecording: true, uri: 'file://render-time.m4a' });
+    mockStop.mockResolvedValue(null);
+
+    const renderer = await renderScreen();
+    await act(async () => {
+      stopButton(renderer).props.onPress();
+    });
+    recorder({ isRecording: false, uri: 'file://render-time.m4a' });
+    await rerender(renderer);
+    await flushMicrotasks();
+
+    expect(mockTranscribe).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith('[RecordScreen:handleStop] no recording file after stop');
+    expect(statusText(renderer)).toBe('Κάτι πήγε στραβά, δοκίμασε ξανά.');
+    consoleError.mockRestore();
+  });
+
+  function texts(node: ReturnType<ReactTestRenderer['root']['findByProps']>): string {
+    return node
+      .findAllByType(Text)
+      .flatMap((n) => React.Children.toArray(n.props.children))
+      .filter((child): child is string => typeof child === 'string')
+      .join('');
+  }
+
+  it('shows a system pause as «Η ηχογράφηση διακόπηκε · 0:20» with the keep hint, no dot', async () => {
+    recorder({ paused: true, elapsed: 20 });
+    const renderer = await renderScreen();
+    const status = renderer.root.findByProps({ testID: 'record-status' });
+
+    const hint = renderer.root
+      .findAllByType(Text)
+      .find((n) => n.props.testID === 'record-paused-hint')!;
+    expect(hint.props.children).toBe('Πάτα το κουμπί για να κρατήσεις όσα είπες.');
+    expect(StyleSheet.flatten(hint.props.style)).toMatchObject({
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.inverseMuted,
+    });
+    expect(statusText(renderer)).toBe(
+      'Η ηχογράφηση διακόπηκε · 0:20' + 'Πάτα το κουμπί για να κρατήσεις όσα είπες.'
+    );
+    const timer = status
+      .findAllByType(Text)
+      .find((n) => React.Children.toArray(n.props.children).includes('0:20'))!;
+    expect(StyleSheet.flatten(timer.props.style)).toMatchObject({
+      color: colors.inverseText,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(renderer.root.findAllByProps({ testID: 'record-dot' })).toHaveLength(0);
+    expect(texts(renderer.root)).not.toContain('Σε παύση');
+    expect(renderer.root.findAllByProps({ testID: 'record-text-toggle' })).toHaveLength(0);
+  });
+
+  it('offers no «Συνέχεια»: the take can only be kept or discarded', async () => {
+    recorder({ paused: true, elapsed: 20 });
+    const renderer = await renderScreen();
+
+    expect(texts(renderer.root)).not.toContain('Συνέχεια');
+    expect(renderer.root.findAllByProps({ label: 'Συνέχεια' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: 'record-resume' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: 'record-discard' }).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the hero red while paused, labelled «Αποθήκευση ηχογράφησης»', async () => {
+    recorder({ paused: true, elapsed: 20 });
+    const renderer = await renderScreen();
+
+    expect(hero(renderer).props.accessibilityLabel).toBe('Αποθήκευση ηχογράφησης');
+    const fill = renderer.root.findByProps({ testID: 'record-button-fill' });
+    expect(StyleSheet.flatten(fill.props.style).backgroundColor).toBe(colors.inverseError);
+
+    recorder({ isRecording: true, elapsed: 20 });
+    await rerender(renderer);
+    expect(hero(renderer).props.accessibilityLabel).toBe('Διακοπή ηχογράφησης');
+  });
+
+  it('announces «Η ηχογράφηση διακόπηκε» once when entering the pause', async () => {
+    recorder({ isRecording: true, elapsed: 20 });
+    const renderer = await renderScreen();
+    recorder({ paused: true, elapsed: 20 });
+    await rerender(renderer);
+    await rerender(renderer);
+
+    expect(announce.mock.calls.map((c) => c[0])).toEqual(['Η ηχογράφηση διακόπηκε']);
+  });
+
+  it('keeps the take from a pause: the hero stops it and runs the pipeline with the file from stop()', async () => {
+    recorder({ paused: true, elapsed: 20, uri: 'file://render-time.m4a' });
+    mockStop.mockResolvedValue('file://kept.m4a');
+    mockTranscribe.mockResolvedValue('   ');
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      hero(renderer).props.onPress();
+    });
+    await flushMicrotasks();
+
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockTranscribe).toHaveBeenCalledTimes(1);
+    expect(mockTranscribe).toHaveBeenCalledWith('file://kept.m4a');
+    expect(mockResume).not.toHaveBeenCalled();
+  });
+
+  it('offers «Απόρριψη» only while a take is open, as a 44pt text button', async () => {
+    expect((await renderScreen()).root.findAllByProps({ testID: 'record-discard' })).toHaveLength(0);
+
+    for (const state of [{ isRecording: true }, { paused: true, elapsed: 3 }]) {
+      recorder(state);
+      const renderer = await renderScreen();
+      const discard = renderer.root.findByProps({ testID: 'record-discard' });
+      expect(discard.type).toBe(PressableScale);
+      expect(discard.props.accessibilityRole).toBe('button');
+      expect(discard.props.accessibilityLabel).toBe('Απόρριψη');
+      expect(StyleSheet.flatten(discard.props.style).minHeight).toBe(44);
+      const label = discard.findByType(Text);
+      expect(StyleSheet.flatten(label.props.style)).toMatchObject({
+        fontFamily: 'Inter_600SemiBold',
+        fontSize: 16,
+        color: colors.inverseMuted,
+      });
+    }
+  });
+
+  it('asks before discarding, and only «Απόρριψη» discards', async () => {
+    recorder({ isRecording: true });
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'record-discard' }).props.onPress();
+    });
+    expect(alert).toHaveBeenCalledWith(
+      'Απόρριψη ηχογράφησης;',
+      'Η ηχογράφηση θα χαθεί.',
+      expect.any(Array),
+    );
+    expect(alertButton('Άκυρο').style).toBe('cancel');
+    expect(alertButton('Απόρριψη').style).toBe('destructive');
+
+    await press(alertButton('Άκυρο'));
+    expect(mockDiscard).not.toHaveBeenCalled();
+    await press(alertButton('Απόρριψη'));
+    expect(mockDiscard).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('guards leaving only while a take is recording or paused', async () => {
+    recorder({ isRecording: false, paused: false });
+    await renderScreen();
+    expect(guard().prevent).toBe(false);
+    recorder({ isRecording: true });
+    await renderScreen();
+    expect(guard().prevent).toBe(true);
+    recorder({ paused: true, elapsed: 5 });
+    await renderScreen();
+    expect(guard().prevent).toBe(true);
+  });
+
+  it('asks on back or swipe; «Άκυρο» stays, «Απόρριψη» discards and then leaves', async () => {
+    recorder({ isRecording: true });
+    let finishDiscard!: () => void;
+    mockDiscard.mockImplementation(() => new Promise<void>((r) => { finishDiscard = r; }));
+    await renderScreen();
+    const back = { type: 'GO_BACK' };
+
+    await attemptLeave(back);
+    expect(alert).toHaveBeenCalledWith('Απόρριψη ηχογράφησης;', 'Η ηχογράφηση θα χαθεί.', expect.any(Array));
+    await press(alertButton('Άκυρο'));
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = Promise.resolve(alertButton('Απόρριψη').onPress?.());
+    });
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    await act(async () => {
+      finishDiscard();
+      await pending;
+    });
+    expect(navigation.dispatch).toHaveBeenCalledWith(back);
+  });
+
+  describe('with the real recorder', () => {
+    beforeEach(() => {
+      mockUseRecorder.mockImplementation(actualUseRecorder);
+    });
+
+    async function startRecording(renderer: ReactTestRenderer) {
+      await act(async () => {
+        await hero(renderer).props.onPress();
+      });
+      mockAudioStatus = { isRecording: true, durationMillis: 4000 };
+      await rerender(renderer);
+    }
+
+    it('leaves with no question once stop has handed the take off', async () => {
+      mockAudioRecorder.stop.mockImplementation(() => new Promise<void>(() => {}));
+      const renderer = await renderScreen();
+      await startRecording(renderer);
+      expect(guard().prevent).toBe(true);
+
+      await act(async () => {
+        hero(renderer).props.onPress();
+      });
+      const back = { type: 'GO_BACK' };
+      await attemptLeave(back);
+
+      expect(guard().prevent).toBe(false);
+      expect(alert).not.toHaveBeenCalled();
+      expect(navigation.dispatch).toHaveBeenCalledWith(back);
+      expect(renderer.root.findAllByProps({ testID: 'record-discard' })).toHaveLength(0);
+    });
+
+    it('discards on leave in order: stop, delete the file, then the blocked action', async () => {
+      const order: string[] = [];
+      mockAudioRecorder.stop.mockImplementation(async () => {
+        order.push('stop');
+      });
+      mockDeleteRecording.mockImplementation((uri: string) => {
+        order.push(`deleteRecording ${uri}`);
+      });
+      (navigation.dispatch as jest.Mock).mockImplementation(() => {
+        order.push('dispatch');
+      });
+      const renderer = await renderScreen();
+      await startRecording(renderer);
+
+      await attemptLeave({ type: 'GO_BACK' });
+      await press(alertButton('Απόρριψη'));
+
+      expect(order).toEqual(['stop', 'deleteRecording file://take.m4a', 'dispatch']);
+      expect(mockTranscribe).not.toHaveBeenCalled();
     });
   });
 });
