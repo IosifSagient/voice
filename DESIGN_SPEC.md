@@ -127,14 +127,14 @@ Non-text elements, measured against the 3:1 bar of WCAG 1.4.11:
 
 Weight is expressed through font family, per the existing theme convention. No token sets `fontWeight`.
 
-**Literata** appears only in the Home date header and the Record and Lock screen titles.
+**Literata** appears only in the Home date header and the Record, Auth and Lock screen titles.
 
 | Token | Family | Size/line | Use |
 |---|---|---|---|
 | `display` | `Literata_400Regular` | 44/48 | Home weekday, in `ink` |
-| `displaySmall` | `Literata_400Regular` | 28/34 | Record and Lock titles, in `paper` on ink |
+| `displaySmall` | `Literata_400Regular` | 28/34 | Record, Auth and Lock titles, in `paper` on ink |
 
-The brief does not give a size for the Record and Lock titles. 28/34 is a decision made for this spec: large enough to read as display type, and small enough to leave Record's central control dominant.
+The brief does not give a size for the Record, Auth and Lock titles. 28/34 is a decision made for this spec: large enough to read as display type, and small enough to leave Record's central control dominant.
 
 **Inter** is used for everything else.
 
@@ -608,6 +608,21 @@ The sign-in and sign-up screen: one screen with two modes, shown when there is n
 - **Motion:** none of its own. Field focus and press scale come from `TextField` and `PressableScale`, and are instant under reduced motion (src/ANIMATION_SPEC.md LOGIN / REGISTER).
 - **Known gap, not Auth's alone:** the field boundary on ink (`inverseHairline` over ink) is roughly 1.6:1, below the 3:1 of WCAG 1.4.11; the light field's `fill` on `paper` is lower still. Neither is changed here.
 
+### Lock
+
+The App Lock screen, shown when the lock engages (a cold launch with a session, or the app returning from the background) and until the biometric or passcode check succeeds. An inverse screen on Auth's shell, with no bold move beyond its Literata title. Lock behaviour is not part of this spec: `useAppLock` decides when it shows and when it prompts.
+
+- **Ground and shell:** a plain `inverseBg` view with a `ScrollView`, as Auth, but with no `KeyboardAvoidingView`, since there are no inputs. The content is centred while it fits and scrolls when it doesn't, inside the 24 gutter and the safe-area top and bottom insets plus 24. Lock renders above the unlocked branch's safe-area provider, so it mounts its own (`SafeAreaProviderCompat`, the navigators' provider, which falls back to empty insets where native has none, as under test).
+- **Status bar:** `<StatusBar style="light" />`, rendered by the screen.
+- **Title:** "Ask Lisa" in `displaySmall` (Literata) and `inverseText`, left-aligned, `accessibilityRole="header"`, one line, multiplier 1.2.
+- **Subtitle:** 8 below the title, 24 above the button, "Η εφαρμογή είναι κλειδωμένη." in `homeBody` and `inverseMuted`.
+- **Button:** `ActionButton` `inversePrimary`, full width, "Ξεκλείδωμα". It calls the same unlock as before. There is no other control and no icon.
+- **Prompt:** the system sheet reads «Ξεκλείδωσε το Ask Lisa» (`promptMessage`), with the fallback «Χρησιμοποίησε κωδικό» and the cancel «Άκυρο». iOS draws the sheet; the strings are ours.
+- **States:** one. A cancelled or failed check leaves the screen as it is, with no message and no announcement; the button retries.
+- **Accessibility:** the title is a header, the button carries role, label and state from `ActionButton`, and the order is title, subtitle, button. Contrast: `inverseText` on `inverseBg` 17.02, `inverseMuted` on `inverseBg` 7.81, the button label 17.02 (section 2).
+- **Motion:** none of its own. The button's press scale comes from `PressableScale` and is off under reduced motion (src/ANIMATION_SPEC.md LOCK).
+- **Not here:** the Face ID permission text (`NSFaceIDUsageDescription`, set by the `expo-local-authentication` plugin's default) and any exit from the lock screen.
+
 ### App-level messages
 
 One message host in App.tsx (`PipelineMessageHost`) reports a note run that finished while Record wasn't focused. It reuses `Snackbar` unchanged.
@@ -695,14 +710,14 @@ Keep these until the component and its test change together.
 | `accent` | 9 | Stays, change value | `#16181B` |
 | `border` **(test)** | 12 | Stays, change value | `rgba(0,0,0,0.08)` |
 | `borderLight` | 0 | Removed in Record 5b | `hairline` |
-| `accentVivid` | 14 | Remove | By role: `done` for completion, `ink` otherwise |
+| `accentVivid` | 0 | Removed in Lock 8a | By role: `done` for completion, `ink` otherwise |
 | `accentSoft` | 1 | Remove | `fill` |
 | `accentFaint` | 4 | Remove | Transparent or `fill` |
 | `destructive` | 2 | Remove | `danger` on light, `inverseError` on ink |
 | `inverseBg` | 3 | Stays, change value | `#16181B` |
 | `inverseText` | Via `type` | Stays, change value | `#FAFAF8` |
-| `inverseTextSecondary` | Via `type` | Remove | `inverseMuted` |
-| `inverseTextMuted` | 8 | Remove | `inverseMuted` |
+| `inverseTextSecondary` | 0 | Removed in Lock 8a: the legacy `type` tokens that used it now read `inverseMuted`, the same value | `inverseMuted` |
+| `inverseTextMuted` | 0 | Removed in Lock 8a, as above | `inverseMuted` |
 | `inverseGlass` | 0 | Removed in Auth 7b | `inverseFill` |
 | `glassLight` | 2 | Remove | `inverseFill` |
 | `inverseBorderGlass` | 0 | Removed in Auth 7b | `inverseHairline` |
@@ -736,7 +751,8 @@ Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayTe
 | `caption` | 0 | Remove: it is all-caps |
 | `meta`, `metaLarge` | 12, 0 | `meta` 13/18. `metaLarge` removed in Record 5b |
 | `tabLabel` | 0 | `tabLabel`, `tabLabelActive` |
-| `buttonHero`, `buttonSmall` | 1, 6 | `button` |
+| `buttonHero` | 0 | Removed in Lock 8a: `button` |
+| `buttonSmall` | 6 | `button` |
 
 Also:
 
@@ -749,10 +765,11 @@ Also:
 | Current | Refs | Action |
 |---|---|---|
 | `spacing.xs` to `spacing.xl` | 212 total | Stay, matching 4 to 24 |
-| `spacing.xxl`, `spacing.xxxl` | 9, 2 | Outside the new scale: replace with 24 per call site, then remove |
+| `spacing.xxl`, `spacing.xxxl` | 0, 0 | Removed in Lock 8a, their last user |
 | `spacing.listBottomInset` | 3 | Stays while NoteDetailScreen, TagFilterSheet and SettingsScreen use it. Lists under the bar use the scroll clearance |
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
-| `radii.sm`, `radii.lg`, `radii.cardLg` | 4, 16, 3 | Outside the new scale: resolve per call site as those screens migrate |
+| `radii.sm`, `radii.lg` | 0, 0 | Removed in Lock 8a, their last user |
+| `radii.cardLg` | 1 | Stays: TagFilterSheet's top corners |
 | `radii.cardSm` | 0 | Removed in Record 5b |
 | `radii.card` | 1 | Stays: the Record result card's radius (16) since Record 5b |
 | `radii.full` | 4 | Replace with the named circle radii where they apply |
@@ -784,7 +801,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record is fully defined in the "Record" subsection. Auth is defined in the "Auth" subsection. Lock has no layout spec yet: its earlier layout notes described the old green design and are retired, so until it is specified it gets the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record is fully defined in the "Record" subsection. Auth is defined in the "Auth" subsection. Lock is defined in the "Lock" subsection.
 
 ---
 

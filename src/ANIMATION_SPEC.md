@@ -51,6 +51,20 @@ The Auth screen (DESIGN_SPEC.md section 6, Auth). It has no animation of its own
 
 ---
 
+## LOCK
+
+The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its own.
+
+### Screen
+- No entry animation and no transition: the lock screen and the app swap instantly
+- Static title, no icon
+
+### Button Press
+- `ActionButton` `inversePrimary`: `scale` 0.97 via `PressableScale`, spring back
+- **Reduced motion**: no press scale
+
+---
+
 ## NOTES
 
 ### Note Rows — Staggered Entry

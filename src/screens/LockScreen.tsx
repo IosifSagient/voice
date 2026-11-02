@@ -1,61 +1,84 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, type, radii } from '../config/theme';
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProviderCompat } from "@react-navigation/elements";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActionButton } from "../components/ActionButton";
+import { colors, spacing, type } from "../config/theme";
 
 type Props = {
   onUnlock: () => void;
 };
 
-// Presentational: useAppLock decides when to auto-prompt, since mounting here
-// can happen while the app is backgrounded.
+const TITLE_MAX_FONT_SCALE = 1.2;
+
+// The lock branch renders above the unlocked branch's safe-area provider
+// (App.tsx), so it brings its own, as Auth does. Compat is the provider the
+// navigators use: with no native metrics (a test run) it falls back to empty
+// insets instead of rendering nothing.
 export function LockScreen({ onUnlock }: Props) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.appName}>VoiceNote</Text>
-      <Ionicons
-        name="lock-closed"
-        size={48}
-        color={colors.inverseTextMuted}
-        style={styles.icon}
-      />
-      <Pressable
-        onPress={onUnlock}
-        style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
+    <SafeAreaProviderCompat>
+      <LockContent onUnlock={onUnlock} />
+    </SafeAreaProviderCompat>
+  );
+}
+
+// DESIGN_SPEC.md section 6, Lock: an inverse screen on Auth's shell, with no
+// icon. Presentational: useAppLock decides when to auto-prompt, since
+// mounting here can happen while the app is backgrounded.
+function LockContent({ onUnlock }: Props) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + spacing.xl,
+            paddingBottom: insets.bottom + spacing.xl,
+          },
+        ]}
       >
-        <Text style={styles.btnText}>Ξεκλείδωμα</Text>
-      </Pressable>
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
+        >
+          Ask Lisa
+        </Text>
+        <Text style={styles.subtitle}>Η εφαρμογή είναι κλειδωμένη.</Text>
+        <ActionButton
+          variant="inversePrimary"
+          label="Ξεκλείδωμα"
+          onPress={onUnlock}
+        />
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
     backgroundColor: colors.inverseBg,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  // Centred while it fits, scrolls when it doesn't.
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
     paddingHorizontal: spacing.xl,
   },
-  appName: {
-    fontSize: 28,
-    fontFamily: 'Inter_600SemiBold',
-    letterSpacing: 0.5,
-    color: colors.accentVivid,
-    marginBottom: spacing.lg,
+  title: {
+    ...type.displaySmall,
+    color: colors.inverseText,
   },
-  icon: {
-    marginBottom: spacing.xxxl,
-  },
-  btn: {
-    backgroundColor: colors.accentVivid,
-    borderRadius: radii.lg,
-    paddingHorizontal: spacing.xxl,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  btnPressed: { opacity: 0.72 },
-  btnText: {
-    ...type.buttonHero,
-    color: colors.inverseBg,
+  subtitle: {
+    ...type.homeBody,
+    color: colors.inverseMuted,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
   },
 });

@@ -504,3 +504,16 @@ describe('useAppLock — auto-prompt', () => {
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 });
+
+describe('useAppLock — the prompt', () => {
+  it('asks iOS with the Ask Lisa strings, in the informal singular, and keeps the passcode fallback', async () => {
+    await coldLaunchSignedIn();
+    expect(mockAuthenticate).toHaveBeenCalledTimes(1);
+    expect(mockAuthenticate).toHaveBeenCalledWith({
+      promptMessage: 'Ξεκλείδωσε το Ask Lisa',
+      fallbackLabel: 'Χρησιμοποίησε κωδικό',
+      cancelLabel: 'Άκυρο',
+      disableDeviceFallback: false,
+    });
+  });
+});

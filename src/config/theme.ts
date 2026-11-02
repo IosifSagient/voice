@@ -2,9 +2,9 @@
 // dark-surface tokens (LockScreen/splash, RecordScreen, Auth) take an
 // `inverse*` prefix. Identical-hex tokens that shared a role across the
 // old flat/light/dark namespaces this replaced were unified into one
-// shared token (accentVivid, accentSoft, destructive, white, inverseBg,
-// inverseTextMuted); everything else keeps its own hex even where an
-// unprefixed/inverse pair happens to collide in name.
+// shared token (accentSoft, destructive, white, inverseBg); everything else
+// keeps its own hex even where an unprefixed/inverse pair happens to collide
+// in name.
 export const colors = {
   // Backgrounds
   bg:                "#FAFAF8",
@@ -16,7 +16,6 @@ export const colors = {
 
   // Accent
   accent:             "#16181B",
-  accentVivid:        "#FAFAF8",
   accentSoft:         "#EEEEEA",
   inverseAccentMuted: "#0D2926",
 
@@ -42,8 +41,6 @@ export const colors = {
   textSecondary:        "#3F444A",
   faint:                "#8A8F96",
   inverseText:          "#FAFAF8",
-  inverseTextSecondary: "#A9ACB0",
-  inverseTextMuted:     "#A9ACB0",
   inverseMuted:         "#A9ACB0",
   white:                "#FFFFFF",
 
@@ -86,8 +83,6 @@ export const spacing = {
   base: 16,
   lg:   20,
   xl:   24,
-  xxl:  32,
-  xxxl: 48,
   // clears the home indicator at list bottom
   listBottomInset: 60,
 } as const;
@@ -142,19 +137,19 @@ export const type = {
     fontSize: 11,
     letterSpacing: 1.2,
     textTransform: "uppercase" as const,
-    color: colors.inverseTextMuted,
+    color: colors.inverseMuted,
   },
   meta: {
     fontFamily: "Inter_400Regular",
     fontSize: 12,
     lineHeight: 17,
-    color: colors.inverseTextSecondary,
+    color: colors.inverseMuted,
   },
   footnote: {
     fontFamily: "Inter_400Regular",
     fontSize: 12,
     lineHeight: 16,
-    color: colors.inverseTextSecondary,
+    color: colors.inverseMuted,
   },
   caption: {
     fontFamily: "Inter_600SemiBold",
@@ -162,25 +157,19 @@ export const type = {
     lineHeight: 14,
     textTransform: "uppercase" as const,
     letterSpacing: 0.5,
-    color: colors.inverseTextMuted,
+    color: colors.inverseMuted,
   },
   tabLabel: {
     fontFamily: "Inter_500Medium",
     fontSize: 10,
     lineHeight: 12,
-    color: colors.inverseTextMuted,
+    color: colors.inverseMuted,
   },
   tabLabelActive: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 10,
     lineHeight: 12,
     color: colors.text,
-  },
-  buttonHero: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 18,
-    letterSpacing: 0.5,
-    color: colors.white,
   },
   buttonSmall: {
     fontFamily: "Inter_600SemiBold",
@@ -254,9 +243,7 @@ export const type = {
 } as const;
 
 export const radii = {
-  sm:   6,
   pill: 8,
-  lg:   12,
   card: 16,
   full: 9999,
 

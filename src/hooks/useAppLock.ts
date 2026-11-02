@@ -92,8 +92,8 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
     promptInFlight.current = true;
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Ξεκλειδώστε το VoiceNote',
-        fallbackLabel: 'Χρησιμοποιήστε κωδικό',
+        promptMessage: 'Ξεκλείδωσε το Ask Lisa',
+        fallbackLabel: 'Χρησιμοποίησε κωδικό',
         cancelLabel: 'Άκυρο',
         disableDeviceFallback: false,
       });
