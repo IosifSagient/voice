@@ -4,9 +4,12 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { useRecorder, type RecorderState } from '../src/hooks/useRecorder';
 import { ensurePermission, getPermissionStatus } from '../src/services/microphone';
 import { deleteRecording } from '../src/services/recordingFiles';
+import { useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { METER_POLL_MS } from '../src/config/recording';
 
 // One stable recorder, as useAudioRecorder gives, and a state the tests set
-// between renders the way the 500ms poll would.
+// between renders the way the state poll would.
 const mockRecorder = {
   uri: null as string | null,
   prepareToRecordAsync: jest.fn(() => Promise.resolve()),
@@ -14,12 +17,18 @@ const mockRecorder = {
   stop: jest.fn(() => Promise.resolve()),
   pause: jest.fn(),
 };
-let mockRecorderStatus = { isRecording: false, durationMillis: 0 };
+type Status = { isRecording: boolean; durationMillis: number; metering?: number };
+let mockRecorderStatus: Status = { isRecording: false, durationMillis: 0 };
 jest.mock('expo-audio', () => ({
   useAudioRecorder: jest.fn(() => mockRecorder),
   useAudioRecorderState: jest.fn(() => mockRecorderStatus),
   RecordingPresets: { HIGH_QUALITY: {} },
   setAudioModeAsync: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
 }));
 
 jest.mock('../src/services/recordingFiles', () => ({
@@ -129,7 +138,7 @@ describe('useRecorder — the current take', () => {
   const mockDeleteRecording = deleteRecording as jest.Mock;
 
   // A new poll result, as useAudioRecorderState would deliver it.
-  async function poll(status: { isRecording: boolean; durationMillis: number }) {
+  async function poll(status: Status) {
     mockRecorderStatus = status;
     await act(async () => {
       renderer.update(React.createElement(Harness));
@@ -341,5 +350,139 @@ describe('useRecorder — the current take', () => {
 
     expect(mockRecorder.stop).toHaveBeenCalledTimes(1);
     expect(mockDeleteRecording).not.toHaveBeenCalled();
+  });
+});
+
+describe('useRecorder — limits and feedback (6c)', () => {
+  const mockActivate = activateKeepAwakeAsync as jest.Mock;
+  const mockDeactivate = deactivateKeepAwake as jest.Mock;
+
+  async function poll(status: Status) {
+    mockRecorderStatus = status;
+    await act(async () => {
+      renderer.update(React.createElement(Harness));
+    });
+  }
+
+  async function startTake() {
+    await act(async () => {
+      await latest.start();
+    });
+  }
+
+  it('records speech: mono AAC at 64 kbps, with metering', () => {
+    expect(useAudioRecorder).toHaveBeenCalledWith(
+      expect.objectContaining({ numberOfChannels: 1, bitRate: 64000, isMeteringEnabled: true }),
+    );
+  });
+
+  it('reads the recorder every METER_POLL_MS', () => {
+    expect(useAudioRecorderState).toHaveBeenCalledWith(mockRecorder, METER_POLL_MS);
+  });
+
+  it('passes the recorded time through in milliseconds, and 0 without a take', async () => {
+    await poll({ isRecording: false, durationMillis: 5000 });
+    expect(latest.elapsedMs).toBe(0);
+
+    await startTake();
+    await poll({ isRecording: true, durationMillis: 150250 });
+    expect(latest.elapsedMs).toBe(150250);
+    expect(latest.elapsed).toBe(150);
+  });
+
+  it.each([
+    [0, 1],
+    [-25, 0.5],
+    [-50, 0],
+    [-160, 0],
+    [3, 1],
+    [undefined, 0],
+  ])('maps a level of %p dBFS to %p', async (metering, level) => {
+    await startTake();
+    await poll({ isRecording: true, durationMillis: 1000, metering });
+    expect(latest.level).toBeCloseTo(level);
+  });
+
+  it('reads no level while paused', async () => {
+    await startTake();
+    await poll({ isRecording: true, durationMillis: 3000, metering: -10 });
+    expect(latest.level).toBeGreaterThan(0);
+    await poll({ isRecording: false, durationMillis: 4000, metering: -10 });
+    expect(latest.paused).toBe(true);
+    expect(latest.level).toBe(0);
+  });
+
+  it('keeps the screen on while recording, under its own tag', async () => {
+    expect(mockActivate).not.toHaveBeenCalled();
+    await startTake();
+    expect(mockActivate).toHaveBeenCalledTimes(1);
+    const [tag] = mockActivate.mock.calls[0];
+    expect(typeof tag).toBe('string');
+
+    await poll({ isRecording: true, durationMillis: 1000 });
+    await poll({ isRecording: true, durationMillis: 1100 });
+    expect(mockActivate).toHaveBeenCalledTimes(1);
+    expect(mockDeactivate).not.toHaveBeenCalled();
+  });
+
+  it('releases the screen on stop', async () => {
+    await startTake();
+    await act(async () => {
+      await latest.stop();
+    });
+    expect(mockDeactivate).toHaveBeenCalledTimes(1);
+    expect(mockDeactivate).toHaveBeenCalledWith(mockActivate.mock.calls[0][0]);
+  });
+
+  it('releases the screen on discard', async () => {
+    await startTake();
+    await act(async () => {
+      await latest.discard();
+    });
+    expect(mockDeactivate).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the screen on a system pause, and keeps it on again when the system resumes', async () => {
+    await startTake();
+    await poll({ isRecording: true, durationMillis: 3000 });
+    await poll({ isRecording: false, durationMillis: 5000 });
+    expect(mockDeactivate).toHaveBeenCalledTimes(1);
+
+    await poll({ isRecording: true, durationMillis: 6000 });
+    expect(mockActivate).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the screen on unmount mid-take (leaving Record, sign-out)', async () => {
+    await startTake();
+    await act(async () => {
+      renderer.unmount();
+    });
+    expect(mockDeactivate).toHaveBeenCalledTimes(1);
+    // afterEach unmounts again; a second unmount is a no-op.
+    await act(async () => {
+      renderer = create(React.createElement(Harness));
+    });
+  });
+
+  it('never keeps the screen on when the start fails', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockRecorder.prepareToRecordAsync.mockImplementationOnce(() => Promise.reject(new Error('busy')));
+    await act(async () => {
+      await expect(latest.start()).rejects.toThrow('busy');
+    });
+    expect(mockActivate).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('logs instead of rejecting when keep-awake fails', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('no keep-awake');
+    mockActivate.mockImplementationOnce(() => Promise.reject(failure));
+    await startTake();
+    expect(consoleError).toHaveBeenCalledWith(
+      '[useRecorder:keepAwake] failed to keep the screen on',
+      failure,
+    );
+    consoleError.mockRestore();
   });
 });

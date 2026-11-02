@@ -5,7 +5,10 @@ import {
   useAudioRecorderState,
   RecordingPresets,
   setAudioModeAsync,
+  type RecordingOptions,
 } from "expo-audio";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import { METER_FLOOR_DB, METER_POLL_MS } from "../config/recording";
 import { ensurePermission, getPermissionStatus } from "../services/microphone";
 import { deleteRecording } from "../services/recordingFiles";
 
@@ -18,6 +21,10 @@ export type RecorderState = {
   // Whole seconds recorded in the current take, from the recorder itself, so
   // a pause keeps the time.
   elapsed: number;
+  // The same time in milliseconds, for the take limits.
+  elapsedMs: number;
+  // The input level, 0 (silence) to 1 (full scale); 0 unless recording.
+  level: number;
   uri: string | null;
   permissionGranted: boolean;
   // False once the OS has already determined the permission and won't
@@ -36,16 +43,34 @@ export type RecorderState = {
 // stop has begun, so the take can't be discarded, resumed or doubled.
 type Take = "none" | "active" | "handedOff";
 
+// Speech, not music: mono AAC at 64 kbps keeps a 3-minute take near 1.4 MB.
+// Metering feeds Record's level bar.
+const VOICE_PRESET: RecordingOptions = {
+  ...RecordingPresets.HIGH_QUALITY,
+  numberOfChannels: 1,
+  bitRate: 64000,
+  isMeteringEnabled: true,
+};
+
+// Only our own activation is released, never another one.
+const KEEP_AWAKE_TAG = "useRecorder:take";
+
+// dBFS (0 is full scale) to 0..1, with METER_FLOOR_DB and below as silence.
+function toLevel(db: number | undefined): number {
+  if (db === undefined) return 0;
+  return Math.min(1, Math.max(0, 1 - db / METER_FLOOR_DB));
+}
+
 // Encapsulates all expo-audio concerns: permission, audio mode, recorder lifecycle,
 // and the current take. Swap the audio library by editing only this file.
 export function useRecorder(): RecorderState {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recorderState = useAudioRecorderState(recorder);
+  const recorder = useAudioRecorder(VOICE_PRESET);
+  const recorderState = useAudioRecorderState(recorder, METER_POLL_MS);
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [take, setTakeState] = useState<Take>("none");
   const takeRef = useRef<Take>("none");
-  // Set by start and resume until the 500ms state poll reports recording, so
+  // Set by start and resume until the state poll reports recording, so
   // the gap reads as recording rather than idle or paused.
   const [expecting, setExpecting] = useState(false);
   const startInFlight = useRef(false);
@@ -155,11 +180,28 @@ export function useRecorder(): RecorderState {
   const isRecording = active && (recorderState.isRecording || expecting);
   const paused =
     active && !recorderState.isRecording && !expecting && recorderState.durationMillis > 0;
+  const elapsedMs = active ? recorderState.durationMillis : 0;
+
+  // The screen stays on while the take captures, and only then: a stop, a
+  // discard, a system pause or leaving Record releases it.
+  useEffect(() => {
+    if (!isRecording) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch((err) => {
+      console.error("[useRecorder:keepAwake] failed to keep the screen on", err);
+    });
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch((err) => {
+        console.error("[useRecorder:keepAwake] failed to release the screen", err);
+      });
+    };
+  }, [isRecording]);
 
   return {
     isRecording,
     paused,
-    elapsed: active ? Math.floor(recorderState.durationMillis / 1000) : 0,
+    elapsed: Math.floor(elapsedMs / 1000),
+    elapsedMs,
+    level: isRecording ? toLevel(recorderState.metering) : 0,
     uri: recorder.uri ?? null,
     permissionGranted,
     canAskAgain,

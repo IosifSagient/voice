@@ -503,7 +503,7 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 ### Record
 
-Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy. 6a made the take safe; 6b lets processing outlive the screen.
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy. 6a made the take safe; 6b lets processing outlive the screen; 6c adds the take limit, the level bar and keep-awake.
 
 - **Ground:** a plain `inverseBg` view. No gradient, no background glow, no rings.
 - **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
@@ -513,8 +513,9 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 | State | Status line |
 |---|---|
 | Idle | "Πάτα για ηχογράφηση" |
-| Recording | An 8pt `inverseError` dot, 8 before "Ηχογράφηση 0:07" in `inverseText`: `formatElapsed` (m:ss) of the recorder's own duration, tabular digits |
-| Paused by the system (a call, Siri, the background) | "Η ηχογράφηση διακόπηκε · 0:20" in `inverseText`, tabular digits, no dot; the time is kept. Under it, 4 apart, "Πάτα το κουμπί για να κρατήσεις όσα είπες." in `meta` and `inverseMuted` |
+| Recording | An 8pt `inverseError` dot, 8 before "Ηχογράφηση 0:07" in `inverseText`: `formatElapsed` (m:ss) of the recorder's own duration, tabular digits. Under it, 8 apart, the level bar |
+| Recording, from 2:30 | As recording, with a second line under the timer, 4 apart: "Απομένουν 0:29" in `meta`, `inverseText`, tabular digits, the whole seconds left to 3:00, counting down. Not shown while paused |
+| Paused by the system (a call, Siri, the background) | "Η ηχογράφηση διακόπηκε · 0:20" in `inverseText`, tabular digits, no dot; the time is kept. Under it, 4 apart, "Πάτα το κουμπί για να κρατήσεις όσα είπες." in `meta` and `inverseMuted`, then the level bar as its still track |
 | Stopping, then transcribing | A small `inverseText` spinner, 8 before "Μεταγραφή…", from the stop tap on |
 | Extracting | The spinner, then "Οργάνωση σημείωσης…" |
 | Empty | "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.", the only empty message |
@@ -528,7 +529,11 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 - **Hero button:** 156pt, 24 above and below. Idle: a solid `paper` (`inverseText`) circle with an `ink` mic icon. Recording or paused: `inverseError` fill with an `ink` stop icon, morphing to the rounded square; its tap finishes the take and processes it. No gradient, no shadow and no rings or arc around it. It uses the press scale (`PressableScale`), with the morph on its contents. From the stop tap until the take reaches the pipeline, while a run is in flight, and without microphone access, it is disabled at 0.4 opacity, as `ActionButton` is; a second tap does nothing. A new take starts only from idle, done, error or empty, never over one that is recording or paused.
 - **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων iPhone" and "Δοκίμασε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally on `PressableScale`, keeping its pencil icon and its VoiceOver label "Γράψε σημείωση με πληκτρολόγιο". It is hidden while recording or paused, while a run is in flight and once a note is done.
 - **Paused:** the take can be kept or discarded, not continued. The hero stays red and finishes the take as when recording; while paused its VoiceOver label is "Αποθήκευση ηχογράφησης". "Απόρριψη" and the leave question work as while recording. When iOS resumes the recorder on its own (back from the background, or an interruption that ends with "should resume"), the screen simply shows recording again with the time continuing.
-  - Queued for 6c: continuing a take after an interruption. On device, `record()` on the paused recorder doesn't restart capture after a phone call, so there is no "Συνέχεια" until 6c fixes it; `useRecorder` keeps `resume()` for that.
+  - No "Συνέχεια": on device, `record()` on the paused recorder doesn't restart capture after a phone call, and continuing a take was dropped in 6c. `useRecorder` keeps `resume()`, unwired.
+- **Level bar (6c):** `RecordLevelMeter`, under the status line's text while a take is recording or paused, 8 apart. One track 4 high, the hero's width (156), radius `full`, in `inverseHairline`, filled from the left in `inverseText` to the input level. The level is the recorder's metering (dBFS, read every `METER_POLL_MS`, 100 ms), mapped to 0..1 with `METER_FLOOR_DB` (−50) and below as empty. While paused, and under reduced motion, it is the still track with no fill. Hidden from VoiceOver.
+- **Take limit (6c):** a take lasts at most 3:00 (`MAX_TAKE_MS` in `src/config/recording.ts`), because `gpt-4o-transcribe` stops at 2,000 output tokens and cuts a longer transcript off silently, and Greek costs more tokens per word. From 2:30 (`TAKE_WARNING_MS`) the countdown line shows. At 3:00 the take is stopped and saved through the stop tap's own path, never discarded: the screen and the hand-off are a manual stop's, and a tap at the same moment changes nothing. A paused take is never stopped, since its time stands still, and nothing stops while the app isn't active (going to the background pauses the take). If 3:00 arrives while the discard question is open, the take is saved; a later "Απόρριψη" just leaves.
+- **Screen stays on (6c):** while a take is recording, through `expo-keep-awake` under `useRecorder`'s own tag. A stop (manual or at 3:00), a discard, a system pause, leaving Record and sign-out release it; it comes back if iOS resumes the take.
+- **Recording format (6c):** mono AAC, 64 kbps, 44.1 kHz, `.m4a` (about 1.4 MB for 3:00). Recording is foreground only.
 - **Discard:** while recording or paused, "Απόρριψη" sits under the hero: a text button in `button` and `inverseMuted`, at least 44 high, the press scale, multiplier 1.3, `accessibilityRole="button"`. It asks "Απόρριψη ηχογράφησης;" with the message "Η ηχογράφηση θα χαθεί.", "Άκυρο" (cancel) and "Απόρριψη" (destructive). "Απόρριψη" stops the take, deletes its file and returns to idle; no note is made. If the stop fails, it is logged and the file is still deleted; the screen returns to idle either way.
 - **Processing outlives Record (6b):** the run belongs to the app (`PipelineRunProvider`, mounted in App.tsx above the lock and sign-in screens), not to the screen. Leaving during "Μεταγραφή…" or "Οργάνωση σημείωσης…" asks nothing and the run continues; only one run exists at a time, and the hero stays disabled while it does.
   - Record focused when the run finishes: the screen shows done, empty or the error as above, and no app-level message appears.
@@ -558,9 +563,11 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 - **Accessibility:**
   - The hero is a button labelled "Έναρξη ηχογράφησης" / "Διακοπή ηχογράφησης", with `disabled` and `busy` (while transcribing or extracting) in its state.
   - Each status change is announced once, never on mount or a re-render: "Ηχογράφηση", "Η ηχογράφηση διακόπηκε", "Μεταγραφή", "Οργάνωση σημείωσης", "Η σημείωση αποθηκεύτηκε", and the empty, error and couldn't-start status texts. The ticking timer is never announced. Idle and the microphone states aren't announced.
+  - The countdown is announced once per take when it starts: "Απομένουν 30 δευτερόλεπτα". Not again on a re-render or after a pause; the ticking countdown itself never is.
+  - A take ending at 3:00 announces "Έφτασες το όριο των τριών λεπτών. Μεταγραφή" instead of "Μεταγραφή", once. Numbers are spelled out so VoiceOver reads them in the right case.
   - After a save, VoiceOver focus moves to the card's open-note element, once per note, through `AccessibilityInfo.sendAccessibilityEvent(…, "focus")`.
   - After an error, focus stays where it is; the announcement carries the message. Moving it to "Δοκίμασε ξανά" needs a ref through `ActionButton`, which it doesn't take yet.
-- **Motion:** the morph spring, icon crossfade and timer entry (src/ANIMATION_SPEC.md RECORD) are instant under reduced motion.
+- **Motion:** the morph spring, icon crossfade and timer entry (src/ANIMATION_SPEC.md RECORD) are instant under reduced motion, and the level bar is still.
 
 ### App-level messages
 

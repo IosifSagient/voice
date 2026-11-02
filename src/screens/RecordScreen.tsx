@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Alert,
+  AppState,
   StyleSheet,
   Text,
   View,
@@ -31,6 +32,7 @@ import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { NoteCard } from "../components/NoteCard";
 import { ActionButton } from "../components/ActionButton";
 import { PressableScale } from "../components/PressableScale";
+import { RecordLevelMeter } from "../components/RecordLevelMeter";
 import { colors, spacing, type, radii, recordButton } from "../config/theme";
 import {
   duration,
@@ -39,6 +41,7 @@ import {
   recordButtonRadius,
   recordTimerEntryTranslateY,
 } from "../config/motion";
+import { MAX_TAKE_MS, TAKE_WARNING_MS } from "../config/recording";
 import { formatElapsed } from "../lib/dateFormat";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 
@@ -48,6 +51,12 @@ const DISABLED_OPACITY = 0.4;
 const MIN_TARGET = 44;
 const ERROR_TEXT = "Κάτι πήγε στραβά, δοκίμασε ξανά.";
 const EMPTY_TEXT = "Δεν ακούστηκε τίποτα. Ηχογράφησε ξανά.";
+// Spoken once per take when the countdown starts, and instead of
+// "Μεταγραφή" when the take ends at the limit. Numbers are spelled out so
+// VoiceOver reads them in the right case.
+const WARNING_ANNOUNCEMENT = "Απομένουν 30 δευτερόλεπτα";
+const LIMIT_ANNOUNCEMENT = "Έφτασες το όριο των τριών λεπτών. Μεταγραφή";
+const MS_PER_SECOND = 1000;
 
 // One status line per state (DESIGN_SPEC.md section 6, Record).
 type Status =
@@ -147,6 +156,8 @@ export function RecordScreen({ navigation }: Props) {
     isRecording,
     paused,
     elapsed,
+    elapsedMs,
+    level,
     permissionGranted,
     canAskAgain,
     start,
@@ -170,6 +181,15 @@ export function RecordScreen({ navigation }: Props) {
   // does nothing, and the hero reads as busy.
   const [stopping, setStopping] = useState(false);
   const stoppingRef = useRef(false);
+  // Set when the take ended at MAX_TAKE_MS rather than by a tap, until the
+  // next take starts.
+  const autoStoppedRef = useRef(false);
+  // The last seconds of a take: whole seconds left, shown from TAKE_WARNING_MS
+  // while recording.
+  const remainingSeconds =
+    isRecording && elapsedMs >= TAKE_WARNING_MS
+      ? Math.max(0, Math.ceil((MAX_TAKE_MS - elapsedMs) / MS_PER_SECOND))
+      : null;
 
   const busy = phase === "transcribing" || phase === "extracting" || stopping;
   const startDisabled = !takeOpen && !permissionGranted;
@@ -201,9 +221,28 @@ export function RecordScreen({ navigation }: Props) {
   useEffect(() => {
     if (announcedStatus.current === status) return;
     announcedStatus.current = status;
-    const message = status === "startError" ? startError : ANNOUNCEMENTS[status];
+    const message =
+      status === "startError"
+        ? startError
+        : status === "transcribing" && autoStoppedRef.current
+          ? LIMIT_ANNOUNCEMENT
+          : ANNOUNCEMENTS[status];
     if (message) AccessibilityInfo.announceForAccessibility(message);
   }, [status, startError]);
+
+  // The countdown is announced once per take, never again after a pause or a
+  // re-render; a new take can announce it again.
+  const warnedRef = useRef(false);
+  const warning = remainingSeconds !== null;
+  useEffect(() => {
+    if (!takeOpen) {
+      warnedRef.current = false;
+      return;
+    }
+    if (!warning || warnedRef.current) return;
+    warnedRef.current = true;
+    AccessibilityInfo.announceForAccessibility(WARNING_ANNOUNCEMENT);
+  }, [takeOpen, warning]);
 
   // After a save, VoiceOver focus moves to the card's open-note element,
   // once per note and only once the card is on screen.
@@ -240,6 +279,7 @@ export function RecordScreen({ navigation }: Props) {
     setShowTextEntry(false);
     setTextEntry("");
     setStartError(null);
+    autoStoppedRef.current = false;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await start();
@@ -275,6 +315,16 @@ export function RecordScreen({ navigation }: Props) {
       setStopping(false);
     }
   };
+
+  // At MAX_TAKE_MS the take is stopped and saved through the stop tap's own
+  // path, so a tap at the same moment changes nothing. Never while paused (the
+  // time stands still) or while the app isn't active: going to the background
+  // pauses the take, and the user saves it on return.
+  useEffect(() => {
+    if (!isRecording || elapsedMs < MAX_TAKE_MS || AppState.currentState !== "active") return;
+    if (!stoppingRef.current) autoStoppedRef.current = true;
+    handleStop();
+  }, [isRecording, elapsedMs]);
 
   // Discarding loses the take, so it always asks first. `after` runs once the
   // file is gone: the blocked navigation, when leaving.
@@ -379,7 +429,17 @@ export function RecordScreen({ navigation }: Props) {
                   >
                     Πάτα το κουμπί για να κρατήσεις όσα είπες.
                   </Text>
-                ) : status === "recording" ? null : (
+                ) : status === "recording" ? (
+                  remainingSeconds !== null ? (
+                    <Text
+                      testID="record-countdown"
+                      style={[styles.statusText, styles.timerText, styles.statusHint]}
+                      maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+                    >
+                      Απομένουν {formatElapsed(remainingSeconds)}
+                    </Text>
+                  ) : null
+                ) : (
                   <View style={styles.statusRow}>
                     {busy ? (
                       <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
@@ -392,6 +452,11 @@ export function RecordScreen({ navigation }: Props) {
                     </Text>
                   </View>
                 )}
+                {takeOpen ? (
+                  <View style={styles.meter}>
+                    <RecordLevelMeter level={level} paused={paused} reducedMotion={reducedMotion} />
+                  </View>
+                ) : null}
               </View>
 
               {/* Hero record button. The hit area keeps the size; the morph
@@ -612,6 +677,9 @@ const styles = StyleSheet.create({
   },
   statusHint: {
     marginTop: spacing.xs,
+  },
+  meter: {
+    marginTop: spacing.sm,
   },
   button: {
     width: recordButton.innerSize,

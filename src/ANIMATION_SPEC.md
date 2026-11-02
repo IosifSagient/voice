@@ -186,9 +186,12 @@ No background glow, no pulse rings and no recording arc: the ground is plain `in
 ### Recording State
 - Fill turns `inverseError`
 - Timer text "Ηχογράφηση 0:07" appears in the status line: `opacity` 0→1, `translateY` -8→0 (`recordTimerEntryTranslateY`), 200ms, `easing.out`
+- Level bar (`RecordLevelMeter`): the fill's width eases to each new level over one poll, `duration.instant` (100ms, the same as `METER_POLL_MS`), `easing.out`. It appears with the take, with no entry animation of its own
+- Countdown line "Απομένουν 0:29" from 2:30: no animation; it appears and ticks in place
 
 ### Paused
 - No animation: the timer row stays in place, its dot goes and the text reads "Η ηχογράφηση διακόπηκε · 0:20" instantly, with its hint line appearing under it. The button keeps its recording shape and fill
+- The level bar empties at once to its still track, with no animation
 
 ### Stop Recording
 - Button morphs back to circle (borderRadius 40→78), 300ms spring
@@ -203,6 +206,7 @@ No background glow, no pulse rings and no recording arc: the ground is plain `in
 
 ### Reduced Motion
 - Button morph, icon crossfade and timer entry: instant, no spring or timing
+- Level bar: still, the track with no fill, whatever the level
 - `PressableScale`'s own path: no press scale
 
 ---

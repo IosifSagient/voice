@@ -56,6 +56,8 @@ what a skill says:
 - expo-dev-client — custom development client backing the DEV build variant (see
   App config & build variants below).
 - expo-audio (NOT the deprecated expo-av).
+- expo-keep-awake — keeps the screen on while a take records. A native module:
+  it shipped in Record 6c and needs a dev build that includes it.
 - expo-sqlite ~16.x — async API. All DB access goes through `src/db/`.
 - expo-calendar — device calendar reminders for action items.
 - expo-notifications — local push reminders for action items (see Notifications below).
@@ -284,6 +286,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale,
+                RecordLevelMeter (Record's level bar),
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
                 AvatarButton (Home header, the in-app Settings entry),
@@ -304,7 +307,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 useKeyboardVisible.ts, avatarInitial.ts,
                 markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
-                supabase.ts (project URL/anon key)
+                supabase.ts (project URL/anon key), recording.ts (take limit,
+                countdown start, meter poll and floor)
   normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
                      db/notesRead.js)
   /db         — expo-sqlite persistence, split by responsibility (see Persistence
@@ -381,6 +385,14 @@ Hard invariants — a violation is a BUG, not a style choice:
   16 above the safe-area inset on a pushed screen. The unlocked branch is wrapped in
   `SafeAreaProviderCompat`, which the navigators reuse — don't add a second
   safe-area provider.
+- Recorder limits (6c): a take ends at `MAX_TAKE_MS` (3:00) and is saved, never
+  discarded, through RecordScreen's own `handleStop`; never while paused or while
+  the app isn't active. Never use expo-audio's native `forDuration`: it ends the
+  take outside `useRecorder` and skips the hand-off. Limits and meter values live
+  only in `config/recording.ts`.
+- Keep-awake: `expo-keep-awake` is imported only by `useRecorder`, keyed on
+  `isRecording` under its own tag, so a stop, discard, system pause, unmount or
+  sign-out releases it. Nothing else may keep the screen on.
 - App Lock deferral: `useAppLock`'s third argument is the open-take flag from
   `usePipelineShell()`. While a take is open, backgrounding doesn't lock (the lock
   screen would unmount the recorder); the next background after it ends does. Nothing
@@ -451,7 +463,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 113 suites / 1248 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 114 suites / 1286 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

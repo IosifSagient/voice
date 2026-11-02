@@ -8,7 +8,7 @@ import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
 import { getPermissionStatus, ensurePermission, scheduleReminder, cancelReminder } from '../src/services/notifications';
 import type { Note } from '../src/types/note';
-import { AccessibilityInfo, ActivityIndicator, Alert, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, AppState, StyleSheet, Text } from 'react-native';
 import { deleteRecording } from '../src/services/recordingFiles';
 import { PressableScale } from '../src/components/PressableScale';
 import { NoteCard } from '../src/components/NoteCard';
@@ -16,6 +16,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useIsFocused } from '@react-navigation/native';
 import { colors, type } from '../src/config/theme';
+import { RecordLevelMeter } from '../src/components/RecordLevelMeter';
+import { MAX_TAKE_MS, TAKE_WARNING_MS } from '../src/config/recording';
 
 jest.mock('../src/hooks/useRecorder', () => ({
   useRecorder: jest.fn(),
@@ -137,6 +139,8 @@ function setRecorderState(overrides: Partial<ReturnType<typeof useRecorder>> = {
   mockUseRecorder.mockReturnValue({
     isRecording: false,
     elapsed: 0,
+    elapsedMs: 0,
+    level: 0,
     uri: null,
     permissionGranted: true,
     canAskAgain: true,
@@ -1412,5 +1416,301 @@ describe('RecordScreen — processing survives leaving Record (6b)', () => {
     expect(statusText(renderer)).toBe('Κάτι πήγε στραβά, δοκίμασε ξανά.');
     expect(mockTranscribe).not.toHaveBeenCalled();
     expect(hero(renderer).props.disabled).toBe(false);
+  });
+});
+
+describe('RecordScreen — recorder limits and feedback (6c)', () => {
+  const mockDiscard = jest.fn();
+  const mockDeleteRecording = deleteRecording as jest.Mock;
+  const actualUseRecorder = jest.requireActual('../src/hooks/useRecorder').useRecorder;
+  let alert: jest.SpyInstance;
+  let announce: jest.SpyInstance;
+  // React Native's AppState mock has a jest.fn() here, not the string the
+  // real module holds; auto-stop reads it.
+  const appState = AppState as unknown as { currentState: unknown };
+  const mockedCurrentState = appState.currentState;
+
+  type AlertButton = { text: string; style?: string; onPress?: () => unknown };
+
+  beforeEach(() => {
+    appState.currentState = 'active';
+    navigation.dispatch = jest.fn();
+    mockDiscard.mockReset().mockResolvedValue(undefined);
+    mockAudioRecorder.uri = 'file://take.m4a';
+    mockAudioRecorder.stop.mockReset().mockImplementation(() => Promise.resolve());
+    mockAudioStatus = { isRecording: false, durationMillis: 0 };
+    mockStop.mockResolvedValue('file://rec.m4a');
+    mockTranscribe.mockResolvedValue('a transcript');
+    mockExtractNote.mockResolvedValue({ summary: 'S', people: [], topics: [], action_items: [] });
+    mockCreate.mockResolvedValue('n1');
+    mockGet.mockResolvedValue(mkNote());
+    alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    appState.currentState = mockedCurrentState;
+    alert.mockRestore();
+    announce.mockRestore();
+  });
+
+  // A take at `ms`, recording unless paused.
+  function take(ms: number, { paused = false, level = 0 } = {}) {
+    setRecorderState({
+      isRecording: !paused,
+      paused,
+      elapsed: Math.floor(ms / 1000),
+      elapsedMs: ms,
+      level,
+      discard: mockDiscard,
+    } as never);
+  }
+
+  async function rerender(renderer: ReactTestRenderer) {
+    await act(async () => {
+      renderer.update(recordElement());
+    });
+  }
+
+  async function at(renderer: ReactTestRenderer, ms: number, options?: { paused?: boolean; level?: number }) {
+    take(ms, options);
+    await rerender(renderer);
+  }
+
+  function countdown(renderer: ReactTestRenderer) {
+    return renderer.root.findAll(
+      (node) => node.props.testID === 'record-countdown' && node.type === Text,
+    );
+  }
+
+  function countdownText(renderer: ReactTestRenderer): string {
+    return React.Children.toArray(countdown(renderer)[0].props.children).join('');
+  }
+
+  function announced(message: string) {
+    return announce.mock.calls.filter(([m]) => m === message).length;
+  }
+
+  function alertButton(text: string): AlertButton {
+    const buttons = alert.mock.calls[alert.mock.calls.length - 1][2] as AlertButton[];
+    return buttons.find((b) => b.text === text)!;
+  }
+
+  describe('countdown', () => {
+    it('starts at 2:30, not before: «Απομένουν 0:30», then counts down', async () => {
+      take(TAKE_WARNING_MS - 1);
+      const renderer = await renderScreen();
+      expect(countdown(renderer)).toHaveLength(0);
+
+      await at(renderer, TAKE_WARNING_MS);
+      expect(countdownText(renderer)).toBe('Απομένουν 0:30');
+
+      await at(renderer, TAKE_WARNING_MS + 1000);
+      expect(countdownText(renderer)).toBe('Απομένουν 0:29');
+    });
+
+    it('is a second line in inverseText with tabular digits', async () => {
+      take(TAKE_WARNING_MS + 5000);
+      const renderer = await renderScreen();
+      const style = StyleSheet.flatten(countdown(renderer)[0].props.style);
+      expect(style.color).toBe(colors.inverseText);
+      expect(style.fontVariant).toEqual(['tabular-nums']);
+      expect(renderer.root.findAllByProps({ testID: 'record-paused-hint' })).toHaveLength(0);
+    });
+
+    it('is not shown while paused: the keep hint is', async () => {
+      take(TAKE_WARNING_MS + 10000, { paused: true });
+      const renderer = await renderScreen();
+      expect(countdown(renderer)).toHaveLength(0);
+      expect(renderer.root.findAllByProps({ testID: 'record-paused-hint' }).length).toBeGreaterThan(0);
+    });
+
+    it('is announced once per take: not on a re-render, not after a pause', async () => {
+      take(TAKE_WARNING_MS - 1000);
+      const renderer = await renderScreen();
+      expect(announced('Απομένουν 30 δευτερόλεπτα')).toBe(0);
+
+      await at(renderer, TAKE_WARNING_MS);
+      await at(renderer, TAKE_WARNING_MS + 100);
+      await at(renderer, TAKE_WARNING_MS + 5000, { paused: true });
+      await at(renderer, TAKE_WARNING_MS + 5100);
+      expect(announced('Απομένουν 30 δευτερόλεπτα')).toBe(1);
+    });
+
+    it('is announced again on the next take', async () => {
+      take(TAKE_WARNING_MS);
+      const renderer = await renderScreen();
+      expect(announced('Απομένουν 30 δευτερόλεπτα')).toBe(1);
+
+      setRecorderState();
+      await rerender(renderer);
+      await at(renderer, TAKE_WARNING_MS);
+      expect(announced('Απομένουν 30 δευτερόλεπτα')).toBe(2);
+    });
+  });
+
+  describe('auto-stop at 3:00', () => {
+    it('stops at 3:00, not before, and hands the file to the pipeline once', async () => {
+      take(MAX_TAKE_MS - 1);
+      const renderer = await renderScreen();
+      expect(mockStop).not.toHaveBeenCalled();
+
+      await at(renderer, MAX_TAKE_MS);
+      await flushMicrotasks();
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockTranscribe).toHaveBeenCalledTimes(1);
+      expect(mockTranscribe).toHaveBeenCalledWith('file://rec.m4a');
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it('a stop tap in the same tick still stops once and runs one pipeline', async () => {
+      take(MAX_TAKE_MS - 50);
+      const renderer = await renderScreen();
+
+      await act(async () => {
+        take(MAX_TAKE_MS);
+        renderer.update(recordElement());
+        stopButton(renderer).props.onPress();
+      });
+      await flushMicrotasks();
+
+      expect(mockStop).toHaveBeenCalledTimes(1);
+      expect(mockTranscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('never stops a paused take, even past 3:00', async () => {
+      take(MAX_TAKE_MS + 20000, { paused: true });
+      const renderer = await renderScreen();
+      await at(renderer, MAX_TAKE_MS + 30000, { paused: true });
+      await flushMicrotasks();
+
+      expect(mockStop).not.toHaveBeenCalled();
+    });
+
+    it('never stops while the app is not active', async () => {
+      appState.currentState = 'background';
+      take(MAX_TAKE_MS - 100);
+      const renderer = await renderScreen();
+      await at(renderer, MAX_TAKE_MS);
+      await flushMicrotasks();
+
+      expect(mockStop).not.toHaveBeenCalled();
+    });
+
+    // As the real recorder does (6a): the take reads as handed off as soon as
+    // stop begins.
+    function stopHandsOff(result: Promise<string>) {
+      mockStop.mockImplementation(() => {
+        setRecorderState({ discard: mockDiscard } as never);
+        return result;
+      });
+    }
+
+    it('announces the limit once, instead of «Μεταγραφή»', async () => {
+      let finishStop!: (uri: string) => void;
+      stopHandsOff(new Promise<string>((r) => { finishStop = r; }));
+      take(MAX_TAKE_MS - 100);
+      const renderer = await renderScreen();
+      await at(renderer, MAX_TAKE_MS);
+
+      expect(announced('Έφτασες το όριο των τριών λεπτών. Μεταγραφή')).toBe(1);
+      expect(announced('Μεταγραφή')).toBe(0);
+      await act(async () => {
+        finishStop('file://rec.m4a');
+      });
+      await flushMicrotasks();
+      expect(announced('Έφτασες το όριο των τριών λεπτών. Μεταγραφή')).toBe(1);
+    });
+
+    it('a manual stop still announces «Μεταγραφή», also after an earlier auto-stopped take', async () => {
+      stopHandsOff(Promise.resolve('file://rec.m4a'));
+      take(MAX_TAKE_MS);
+      const renderer = await renderScreen();
+      await flushMicrotasks();
+      expect(announced('Έφτασες το όριο των τριών λεπτών. Μεταγραφή')).toBe(1);
+
+      await act(async () => {
+        await renderer.root.findByProps({ testID: 'record-button' }).props.onPress();
+      });
+      await at(renderer, 5000);
+      let finishStop!: (uri: string) => void;
+      stopHandsOff(new Promise<string>((r) => { finishStop = r; }));
+      await act(async () => {
+        stopButton(renderer).props.onPress();
+      });
+
+      expect(announced('Μεταγραφή')).toBe(1);
+      expect(announced('Έφτασες το όριο των τριών λεπτών. Μεταγραφή')).toBe(1);
+      await act(async () => {
+        finishStop('file://rec.m4a');
+      });
+      await flushMicrotasks();
+    });
+
+    it('a discard question open at 3:00: the save wins, and «Απόρριψη» just leaves', async () => {
+      mockUseRecorder.mockImplementation(actualUseRecorder);
+      const renderer = await renderScreen();
+      await act(async () => {
+        await renderer.root.findByProps({ testID: 'record-button' }).props.onPress();
+      });
+      mockAudioStatus = { isRecording: true, durationMillis: MAX_TAKE_MS - 1000 };
+      await rerender(renderer);
+
+      const calls = mockUsePreventRemove.mock.calls;
+      const [prevent, callback] = calls[calls.length - 1];
+      expect(prevent).toBe(true);
+      const back = { type: 'GO_BACK' };
+      await act(async () => {
+        callback({ data: { action: back } });
+      });
+      expect(alert).toHaveBeenCalledTimes(1);
+
+      mockAudioStatus = { isRecording: true, durationMillis: MAX_TAKE_MS };
+      await rerender(renderer);
+      await flushMicrotasks();
+      expect(mockAudioRecorder.stop).toHaveBeenCalledTimes(1);
+      expect(mockTranscribe).toHaveBeenCalledWith('file://take.m4a');
+
+      await act(async () => {
+        await alertButton('Απόρριψη').onPress?.();
+      });
+      await flushMicrotasks();
+
+      expect(navigation.dispatch).toHaveBeenCalledWith(back);
+      expect(mockAudioRecorder.stop).toHaveBeenCalledTimes(1);
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      // The file goes only after its save, never because of the discard.
+      expect(mockDeleteRecording).toHaveBeenCalledTimes(1);
+      expect(mockDeleteRecording.mock.invocationCallOrder[0]).toBeGreaterThan(
+        mockCreate.mock.invocationCallOrder[0],
+      );
+    });
+  });
+
+  describe('level meter', () => {
+    it('shows only while a take is open, with the recorder\'s level', async () => {
+      const renderer = await renderScreen();
+      expect(renderer.root.findAllByType(RecordLevelMeter)).toHaveLength(0);
+
+      await at(renderer, 4000, { level: 0.42 });
+      const meter = renderer.root.findByType(RecordLevelMeter);
+      expect(meter.props.level).toBe(0.42);
+      expect(meter.props.paused).toBe(false);
+    });
+
+    it('is the still track while paused', async () => {
+      take(9000, { paused: true });
+      const renderer = await renderScreen();
+      expect(renderer.root.findByType(RecordLevelMeter).props.paused).toBe(true);
+    });
+
+    it('follows the reduced-motion preference', async () => {
+      mockReducedMotion = true;
+      take(4000, { level: 0.5 });
+      const renderer = await renderScreen();
+      expect(renderer.root.findByType(RecordLevelMeter).props.reducedMotion).toBe(true);
+      mockReducedMotion = false;
+    });
   });
 });
