@@ -11,7 +11,7 @@ type Props = {
 const ICON_SIZE = 20;
 const DISABLED_OPACITY = 0.4;
 
-// DESIGN_SPEC.md section 6 Chat: a 44pt ink circle beside the composer, at the
+// DESIGN_SPEC.md section 6 Chat: a 44pt accent circle beside the composer, at the
 // field height and radius. Disabled renders at 0.4 and swaps instantly.
 export function ChatSendButton({ enabled, onPress }: Props) {
   return (
@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     width: field.height,
     height: field.height,
     borderRadius: radii.field,
-    backgroundColor: colors.text,
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },

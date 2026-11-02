@@ -65,7 +65,7 @@ export function SettingsScreen({
                 accessibilityLabel="Κλείδωμα με Face ID ή κωδικό"
                 value={lockEnabled}
                 onValueChange={onSetLockEnabled}
-                trackColor={{ false: colors.checkRing, true: colors.text }}
+                trackColor={{ false: colors.checkRing, true: colors.accent }}
                 ios_backgroundColor={colors.checkRing}
               />
             </View>

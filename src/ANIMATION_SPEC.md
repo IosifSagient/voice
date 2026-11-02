@@ -115,7 +115,7 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 - Bottom slot, same appear/dismiss as TOAST / SNACKBAR; a new message swaps in without a second snackbar
 
 ### Field Focus (edit and transcript-edit)
-- Border color: `fill` → `ink`, plus the floating shadow's opacity fading in, 200ms, as Search Bar Focus
+- Border color: `bgCard` → `accent`, plus the floating shadow's opacity fading in, 200ms, as Search Bar Focus
 - **Reduced motion**: instant
 
 ### Button Press (edit and transcript-edit)
@@ -204,7 +204,7 @@ No background glow, no pulse rings and no recording arc: the ground is plain `in
 - Icon: mic icon crossfades to stop icon (square), 200ms
 
 ### Recording State
-- Fill turns `inverseError`
+- Fill turns `inverseRecording`
 - Timer text "Ηχογράφηση 0:07" appears in the status line: `opacity` 0→1, `translateY` -8→0 (`recordTimerEntryTranslateY`), 200ms, `easing.out`
 - Level bar (`RecordLevelMeter`): the fill's width eases to each new level over one poll, `duration.instant` (100ms, the same as `METER_POLL_MS`), `easing.out`. It appears with the take, with no entry animation of its own
 - Countdown line "Απομένουν 0:29" from 2:30: no animation; it appears and ticks in place

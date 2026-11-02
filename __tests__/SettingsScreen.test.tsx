@@ -183,9 +183,9 @@ describe("SettingsScreen layout", () => {
     expect(flat(warning)).toMatchObject({ fontSize: type.homeMeta.fontSize, color: colors.textSecondary });
   });
 
-  it("tints the switch ink when on and checkRing when off", () => {
+  it("tints the switch accent when on and checkRing when off", () => {
     const sw = render().root.findByType(Switch);
-    expect(sw.props.trackColor).toEqual({ false: colors.checkRing, true: colors.text });
+    expect(sw.props.trackColor).toEqual({ false: colors.checkRing, true: colors.accent });
     expect(sw.props.ios_backgroundColor).toBe(colors.checkRing);
   });
 

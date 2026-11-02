@@ -53,10 +53,10 @@ describe("TextField", () => {
     expect(onChangeText).toHaveBeenCalledWith("y");
   });
 
-  it("single-line: fill ground, field radius, field height and no lineHeight", () => {
+  it("single-line: bgCard ground, field radius, field height and no lineHeight", () => {
     const { input, box } = render();
     expect(box()).toMatchObject({
-      backgroundColor: colors.fill,
+      backgroundColor: colors.bgCard,
       borderRadius: 22,
       borderWidth: 1,
     });
@@ -68,7 +68,7 @@ describe("TextField", () => {
 
   it("multi-line: fieldMultiline radius, the given minHeight, top-aligned", () => {
     const { input, box } = render({ multiline: true, minHeight: 220 });
-    expect(box()).toMatchObject({ backgroundColor: colors.fill, borderRadius: 16 });
+    expect(box()).toMatchObject({ backgroundColor: colors.bgCard, borderRadius: 16 });
     expect(input.props.multiline).toBe(true);
     expect(input.props.textAlignVertical).toBe("top");
     expect(StyleSheet.flatten(input.props.style).minHeight).toBe(220);
@@ -94,7 +94,7 @@ describe("TextField", () => {
     expect(input.instance.focus).toHaveBeenCalledTimes(1);
   });
 
-  it("wires the focus glow: fill rest border, ink focus border, floating shadow", () => {
+  it("wires the focus glow: bgCard rest border, accent focus border, floating shadow", () => {
     const onFocus = jest.fn();
     const onBlur = jest.fn();
     const { input, box } = render({ onFocus, onBlur });
@@ -102,8 +102,8 @@ describe("TextField", () => {
     expect(mockGlow).toHaveBeenLastCalledWith(
       false,
       {
-        restColor: colors.fill,
-        focusColor: colors.text,
+        restColor: colors.bgCard,
+        focusColor: colors.accent,
         restShadowOpacity: 0,
         focusShadowOpacity: shadows.floating.shadowOpacity,
       },
@@ -168,12 +168,12 @@ describe("TextField inverse variant", () => {
   it("the light variant, named or by default, takes no inverse colour", () => {
     for (const props of [{}, { variant: "light" as const }]) {
       const { input, box } = render({ ...props, placeholder: "x" });
-      expect(box().backgroundColor).toBe(colors.fill);
+      expect(box().backgroundColor).toBe(colors.bgCard);
       expect(input.props.placeholderTextColor).toBe(colors.textSecondary);
       expect(StyleSheet.flatten(input.props.style).color).toBe(colors.text);
       expect(mockGlow.mock.lastCall[1]).toEqual({
-        restColor: colors.fill,
-        focusColor: colors.text,
+        restColor: colors.bgCard,
+        focusColor: colors.accent,
         restShadowOpacity: 0,
         focusShadowOpacity: shadows.floating.shadowOpacity,
       });

@@ -13,7 +13,7 @@ type Props = Omit<
   "style" | "placeholderTextColor" | "multiline" | "accessibilityLabel"
 > & {
   accessibilityLabel: string;
-  // "inverse" is the field for ink screens (Auth).
+  // "inverse" is the field for plum screens (Auth).
   variant?: Variant;
   multiline?: boolean;
   // Multi-line only: the field's resting height.
@@ -30,16 +30,16 @@ const BORDER_WIDTH = 1;
 
 // DESIGN_SPEC.md section 5 TextField: the same focus look as
 // AnimatedSearchInput, through the shared useFocusGlow. The resting border
-// matches the `fill` ground, so it reads as no border until focus.
+// matches the `bgCard` ground, so it reads as no border until focus.
 const LIGHT_FOCUS_THEME = {
-  restColor: colors.fill,
-  focusColor: colors.text,
+  restColor: colors.bgCard,
+  focusColor: colors.accent,
   restShadowOpacity: 0,
   focusShadowOpacity: shadows.floating.shadowOpacity,
 };
 
-// On ink a shadow would not show, so focus is the border alone: hairline to
-// the paper text colour.
+// On plum a shadow would not show, so focus is the border alone: hairline to
+// the inverse text colour.
 const INVERSE_FOCUS_THEME = {
   restColor: colors.inverseHairline,
   focusColor: colors.inverseText,
@@ -106,7 +106,7 @@ export function TextField({
 
 const styles = StyleSheet.create({
   box: {
-    backgroundColor: colors.fill,
+    backgroundColor: colors.bgCard,
     borderWidth: BORDER_WIDTH,
     shadowColor: colors.text,
     shadowOffset: { width: 0, height: 0 },

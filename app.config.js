@@ -87,7 +87,7 @@ export default {
         {
           image: "./assets/branding/splash-icon.png",
           imageWidth: 180,
-          backgroundColor: "#14141B",
+          backgroundColor: "#2E2140",
         },
       ],
       "expo-secure-store",

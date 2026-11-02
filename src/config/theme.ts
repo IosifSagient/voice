@@ -1,27 +1,18 @@
-// Flat semantic token set. Light-surface tokens are unprefixed defaults;
-// dark-surface tokens (LockScreen/splash, RecordScreen, Auth) take an
-// `inverse*` prefix. Identical-hex tokens that shared a role across the
-// old flat/light/dark namespaces this replaced were unified into one
-// shared token (accentSoft, destructive, white, inverseBg); everything else
-// keeps its own hex even where an unprefixed/inverse pair happens to collide
-// in name.
+// Flat semantic token set: "sand and plum" (DESIGN_SPEC.md section 2).
+// Light-surface tokens are unprefixed defaults; deep-screen tokens (Record,
+// Auth, Lock) take an `inverse*` prefix.
 export const colors = {
   // Backgrounds
-  bg:                "#FAFAF8",
-  bgCard:             "#FFFFFF",
-  fill:               "#EEEEEA",
-  inverseBg:          "#16181B",
-  inverseBgCard:      "#161A22",
-  inverseBgElevated:  "#1E2330",
+  bg:                "#F3EEE6",
+  bgCard:             "#FBF8F3",
+  fill:               "#EAE3D8",
+  inverseBg:          "#2E2140",
 
-  // Accent
-  accent:             "#16181B",
-  accentSoft:         "#EEEEEA",
-  inverseAccentMuted: "#0D2926",
+  // Accent: the primary action and selection. `white` is its glyph colour.
+  accent:             "#5B3FD0",
 
-  // Recording / destructive state
-  destructive:          "#B42318",
-  inverseRecordingMuted: "#2A1010",
+  // Destructive text (ShareReceive)
+  destructive:        "#B42318",
 
   // Meaning colors (DESIGN_SPEC.md section 1): overdue, today, done
   overdue:     "#B42318",
@@ -29,50 +20,36 @@ export const colors = {
   today:       "#F2B227",
   todayText:   "#7A4A00",
   todayFill:   "#FFF4D6",
-  done:        "#2F9E5B",
+  done:        "#2B9254",
 
   // Device calendars persist after creation, so this stays pinned rather
   // than following the app palette.
   calendarColor: "#0E7A54",
 
   // Text hierarchy
-  text:                 "#16181B",
-  textMuted:            "#6A7077",
-  textSecondary:        "#3F444A",
-  faint:                "#8A8F96",
-  inverseText:          "#FAFAF8",
-  inverseMuted:         "#A9ACB0",
+  text:                 "#2A2233",
+  textMuted:            "#6E6478",
+  textSecondary:        "#4A4054",
+  faint:                "#8A8094",
+  inverseText:          "#F4EEFA",
+  inverseMuted:         "#B9AECB",
   white:                "#FFFFFF",
 
-  // Person tags — amber, warm but quiet (dark-surface only)
-  inversePersonText: "#C9922A",
-  inversePersonBg:   "#1C1608",
-
-  // Topic tags — teal-green, distinct from accent (dark-surface only)
-  inverseTopicText: "#2BB5A2",
-  inverseTopicBg:   "#071916",
-
-  // Due date chip (dark-surface only)
-  inverseDueText: "#7ED8CF",
-  inverseDueBg:   "#0D2926",
-
   // Structural / borders
-  border:             "rgba(0,0,0,0.08)",
-  checkRing:          "#8A8F96",
-  inverseBorder:      "#252A35",
-  inverseBorderFaint: "#1C2130",
-  inverseHairline:    "rgba(255,255,255,0.15)",
+  border:             "#E2D9CC",
+  checkRing:          "#8A8094",
+  inverseHairline:    "#4A3A60",
 
   // Status
   inverseError: "#FCA5A5",
+  // Record's recording fill and dot on plum. Not for text inside a field.
+  inverseRecording: "#FF6B5E",
 
   // Modal/sheet backdrop tint (e.g. TagFilterSheet).
-  scrim: "rgba(22,24,27,0.45)",
+  scrim: "rgba(42,34,51,0.45)",
 
-  // Field ground on ink screens (Record's text mode, Auth's TextField).
+  // Field ground on plum screens (Record's text mode, Auth's TextField).
   inverseFill:  "rgba(255,255,255,0.10)",
-
-  gradientHeader:     ["#FAFAF8", "#FAFAF8", "#FAFAF8"],
 } as const;
 
 // 4pt base spacing scale
@@ -169,7 +146,7 @@ export const type = {
     fontFamily: "Inter_600SemiBold",
     fontSize: 10,
     lineHeight: 12,
-    color: colors.text,
+    color: colors.accent,
   },
   buttonSmall: {
     fontFamily: "Inter_600SemiBold",
@@ -274,7 +251,7 @@ export const radii = {
 export const shadows = {
   // Shared by the tab pill and capture button (DESIGN_SPEC.md section 4).
   floating: {
-    shadowColor: "#16181B",
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.10,
     shadowRadius: 16,

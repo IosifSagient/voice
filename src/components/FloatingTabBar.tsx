@@ -42,7 +42,7 @@ export function FloatingTabBar({ tabs, activeKey, onSelect, onLongPress, bottom 
             <Ionicons
               name={tab.icon}
               size={floatingBar.tabIconSize}
-              color={selected ? colors.text : colors.textMuted}
+              color={selected ? colors.accent : colors.textMuted}
             />
             <Text
               style={selected ? styles.labelActive : styles.label}

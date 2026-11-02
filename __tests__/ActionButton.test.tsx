@@ -37,10 +37,10 @@ describe("ActionButton", () => {
     expect(button.props.accessibilityState).toEqual({ disabled: false, busy: false });
   });
 
-  it("primary: ink ground, surface label in the button style, 50 high, radius 25", () => {
+  it("primary: accent ground, white label in the button style, 50 high, radius 25", () => {
     const { content, label } = render();
     expect(content).toMatchObject({
-      backgroundColor: colors.text,
+      backgroundColor: colors.accent,
       minHeight: 50,
       borderRadius: 25,
     });
@@ -84,6 +84,12 @@ describe("ActionButton", () => {
     expect(loading.button.props.disabled).toBe(true);
     expect(loading.button.props.accessibilityLabel).toBe("Αποθήκευση");
     expect(loading.button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+  });
+
+  it("primary marks the action in accent, not the text colour", () => {
+    const { content } = render();
+    expect(content.backgroundColor).toBe(colors.accent);
+    expect(content.backgroundColor).not.toBe(colors.text);
   });
 });
 

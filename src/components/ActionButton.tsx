@@ -21,7 +21,7 @@ const CHROME_MAX_FONT_SCALE = 1.3;
 const DISABLED_OPACITY = 0.4;
 
 // DESIGN_SPEC.md section 5 Buttons: primary and secondary, plus their inverse
-// pair for ink screens. Loading keeps the label in layout but invisible, so
+// pair for plum screens. Loading keeps the label in layout but invisible, so
 // the spinner over it leaves the size alone.
 export function ActionButton({
   label,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primary: {
-    backgroundColor: colors.text,
+    backgroundColor: colors.accent,
   },
   secondary: {
     backgroundColor: colors.fill,

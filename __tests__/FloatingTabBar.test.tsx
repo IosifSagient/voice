@@ -79,12 +79,12 @@ describe("FloatingTabBar", () => {
     expect(pillColor(renderer, 2)).toBeUndefined();
   });
 
-  it("draws the active icon in ink and the others muted, at size 24", () => {
+  it("draws the active icon in accent and the others muted, at size 24", () => {
     const icons = render("b").root.findAllByType(Ionicons);
 
     expect(icons.map((icon) => [icon.props.name, icon.props.color, icon.props.size])).toEqual([
       ["checkmark-done-outline", colors.textMuted, 24],
-      ["document-text-outline", colors.text, 24],
+      ["document-text-outline", colors.accent, 24],
       ["chatbubble-outline", colors.textMuted, 24],
     ]);
   });

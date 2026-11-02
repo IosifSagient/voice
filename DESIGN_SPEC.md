@@ -1,24 +1,25 @@
-# Ask Lisa design spec: Direction B2, paper and ink
+# Ask Lisa design spec: sand and plum
 
 This file is the single source of truth for the redesign. It targets iOS in light mode. Android must not break, but it is not a design target.
 
-Precedence: `AGENTS.md`, then `src/ANIMATION_SPEC.md` for motion, then this file, then any vendored skill. `src/config/theme.ts` remains the only token source in code. The tokens below are proposed and reach code in a later increment.
+Precedence: `AGENTS.md`, then `src/ANIMATION_SPEC.md` for motion, then this file, then any vendored skill. `src/config/theme.ts` is the only token source in code, and this spec names colours by their `theme.ts` token.
 
 ---
 
 ## 1. Direction
 
-"Paper and ink": a light paper ground, near-black ink, and about 95% neutral. The app should feel calm and editorial, with tasks first.
+"Sand and plum": a warm sand ground, dark plum text, and deep plum screens for Record, Auth and Lock. The app should feel calm and editorial, with tasks first. It replaced B2, "paper and ink", in Palette 10a.
 
-Color appears only for meaning:
+Colour carries meaning; violet marks the primary action and selection. `accent` is used for the capture button, the active tab, primary buttons, the Chat send button, links, the focused field border, a switch that is on, and nothing decorative.
 
 | Color | Meaning | Where it appears |
 |---|---|---|
+| Violet | Primary action, selection | Capture button, active tab, primary button, send button, links, focus border, switch on |
 | Red | Overdue | Text, checkbox ring, chip |
 | Amber | Today | Dot, chip |
 | Green | Done | Checkbox fill only, and only from the moment of completion |
 
-Exception: on inverse (ink) screens, inverseError also marks the active recording state.
+Exception: on plum screens, `inverseRecording` marks the active recording state.
 
 Exception: Settings shows each device calendar's own colour as a small decorative dot beside its name. It is the calendar's identity, not an app colour, and the name carries the meaning.
 
@@ -28,6 +29,7 @@ Rules:
 - No gradients.
 - No emoji.
 - No all-caps labels. Sentence case everywhere.
+- No violet on plum or on the snackbar ground (section 2, forbidden pairs).
 - Native iOS 26 posture: a floating pill tab bar with a separate trailing capture button. This is a custom approximation with no blur, not real Liquid Glass.
 
 One bold move per screen. On Home it is the large Literata date header, and everything around it stays quiet.
@@ -40,85 +42,107 @@ One bold move per screen. On Home it is the large Literata date header, and ever
 
 | Token | Value | Role |
 |---|---|---|
-| `paper` | `#FAFAF8` | Screen ground |
-| `surface` | `#FFFFFF` | Tab pill, sheets |
-| `fill` | `#EEEEEA` | Chips, avatar, active tab, secondary button |
-| `ink` | `#16181B` | Primary text, capture button, primary button |
-| `ink2` | `#3F444A` | Secondary text, total chip text |
-| `muted` | `#6A7077` | Meta text, inactive tab |
-| `faint` | `#8A8F96` | Completed-task text only |
-| `hairline` | `rgba(0,0,0,0.08)` | Row dividers |
-| `checkRing` | `#8A8F96` | Open checkbox stroke |
-| `overdue` | `#B42318` | Overdue text and ring |
+| `bg` | `#F3EEE6` (sand) | Screen ground |
+| `bgCard` | `#FBF8F3` | Raised: tab pill, sheets, NoteCard, light text fields |
+| `fill` | `#EAE3D8` | Chips, avatar, active tab pill, secondary button, user message |
+| `text` | `#2A2233` | Primary text, snackbar ground |
+| `textSecondary` | `#4A4054` | Secondary text, total chip text, placeholders |
+| `textMuted` | `#6E6478` | Meta text, inactive tab |
+| `faint` | `#8A8094` | Completed-task text only |
+| `border` | `#E2D9CC` | Row dividers |
+| `checkRing` | `#8A8094` | Open checkbox stroke, switch track off |
+| `accent` | `#5B3FD0` (violet) | Primary action and selection (section 1) |
+| `white` | `#FFFFFF` | Glyphs and labels on `accent` and `done` |
+| `overdue` | `#B42318` | Overdue text and ring, destructive text |
 | `overdueFill` | `#FDECEA` | Overdue chip ground |
 | `today` | `#F2B227` | Decorative dots only, never text |
 | `todayText` | `#7A4A00` | Today chip text |
 | `todayFill` | `#FFF4D6` | Today chip ground |
-| `done` | `#2F9E5B` | Checkbox fill only |
-| `danger` | Reuses `overdue` `#B42318` | Destructive text |
+| `done` | `#2B9254` | Checkbox fill only |
+| `scrim` | `rgba(42,34,51,0.45)` | Sheet backdrop: `text` at 45% |
+| `destructive` | `#B42318` | ShareReceive's error text; same value as `overdue` |
+
+The floating shadow is tinted with `text`.
 
 ### Inverse surfaces (Record, Auth, Lock)
 
-These screens use an ink ground with paper text, replacing the current green.
-
-The first three tokens below are additions to the proposed palette, needed because those screens have secondary text, inputs and errors. The existing light tokens fail on ink: `muted` is 3.55:1 and `overdue` is 2.71:1. `faint` passes at 5.46:1, but it is reserved for completed-task text.
+These screens use a plum ground with light text.
 
 | Token | Value | Role |
 |---|---|---|
-| `inverseMuted` | `#A9ACB0` | Secondary text on ink |
-| `inverseFill` | `rgba(255,255,255,0.10)` | Input ground on ink |
-| `inverseHairline` | `rgba(255,255,255,0.15)` | Input border, secondary button border |
-| `inverseError` | `#FCA5A5` | Error text on ink (existing token, value kept) |
-| `inverseBg` | `#16181B` (`ink`) | Ground (existing token, new value) |
-| `inverseText` | `#FAFAF8` (`paper`) | Primary text (existing token, new value) |
+| `inverseBg` | `#2E2140` (plum) | Ground |
+| `inverseText` | `#F4EEFA` | Primary text, idle hero button, meter fill, inverse primary button |
+| `inverseMuted` | `#B9AECB` | Secondary text and placeholders on plum |
+| `inverseFill` | `rgba(255,255,255,0.10)` | Input ground on plum (renders as `#433753`) |
+| `inverseHairline` | `#4A3A60` | Input border, inverse secondary button border, meter track |
+| `inverseError` | `#FCA5A5` | Error text on plum, including inside a field group |
+| `inverseRecording` | `#FF6B5E` | Recording fill and dot on Record. Never text inside a field group |
 
 ### Contrast, WCAG 2.x
 
-Ratios are computed from the hex values with the WCAG relative-luminance formula. The bar is 4.5:1 for text under 24px and 3:1 for larger text.
+Ratios are computed from the hex values with the WCAG relative-luminance formula, with `inverseFill` composited over plum. The bar is 4.5:1 for text under 24px and 3:1 for larger text.
 
 | Text | Background | Ratio | Use | Result |
 |---|---|---|---|---|
-| `ink` | `paper` | 17.02 | Titles, body | Pass |
-| `ink` | `surface` | 17.79 | Text on sheets | Pass |
-| `ink` | `fill` | 15.29 | Active tab label, avatar initial | Pass |
-| `ink2` | `paper` | 9.40 | Section labels, links | Pass |
-| `ink2` | `surface` | 9.83 | Sheet secondary text | Pass |
-| `ink2` | `fill` | 8.45 | Total chip | Pass |
-| `muted` | `paper` | 4.79 | Meta line | Pass |
-| `muted` | `surface` | 5.00 | Inactive tab label | Pass |
-| `overdue` | `paper` | 6.29 | Overdue meta, section label, destructive text | Pass |
-| `overdue` | `surface` | 6.57 | Destructive text on sheets | Pass |
+| `text` | `bg` | 13.22 | Titles, body | Pass |
+| `text` | `bgCard` | 14.42 | Text on sheets and fields | Pass |
+| `text` | `fill` | 11.98 | Avatar initial, user message, secondary button | Pass |
+| `textSecondary` | `bg` | 8.45 | Section labels | Pass |
+| `textSecondary` | `bgCard` | 9.21 | Sheet secondary text, field placeholder | Pass |
+| `textSecondary` | `fill` | 7.65 | Total chip, calendar chip | Pass |
+| `textMuted` | `bg` | 4.84 | Meta line | Pass |
+| `textMuted` | `bgCard` | 5.28 | Inactive tab label | Pass |
+| `accent` | `bg` | 5.93 | Links | Pass |
+| `accent` | `bgCard` | 6.46 | Links on sheets | Pass |
+| `accent` | `fill` | 5.37 | Active tab label | Pass |
+| `white` | `accent` | 6.85 | Primary button label | Pass |
+| `overdue` | `bg` | 5.69 | Overdue meta, section label, destructive text | Pass |
+| `overdue` | `bgCard` | 6.21 | Destructive text on sheets | Pass |
 | `overdue` | `overdueFill` | 5.75 | Overdue chip | Pass |
-| `todayText` | `paper` | 7.16 | Reserved | Pass |
+| `todayText` | `bg` | 6.48 | Reserved | Pass |
 | `todayText` | `todayFill` | 6.83 | Today chip | Pass |
-| `surface` | `ink` | 17.79 | Primary button label | Pass |
-| `paper` | `ink` | 17.02 | Text on inverse screens | Pass |
-| `ink` | `paper` | 17.02 | Inverse primary button label | Pass |
-| `inverseMuted` | `ink` | 7.81 | Inverse secondary text | Pass |
-| `paper` | `inverseFill` over `ink` | 12.85 | Input text on ink | Pass |
-| `inverseMuted` | `inverseFill` over `ink` | 5.89 | Input placeholder on ink | Pass |
-| `inverseError` | `ink` | 9.37 | Error on ink | Pass |
-| `inverseError` | `inverseFill` over `ink` | 7.07 | Error inside an input group | Pass |
-| `faint` | `paper` | 3.12 | Completed-task text at 16pt | Exempt (disabled state) |
+| `inverseText` | `text` | 13.42 | Snackbar message and action | Pass |
+| `inverseText` | `inverseBg` | 13.11 | Text on plum screens | Pass |
+| `inverseBg` | `inverseText` | 13.11 | Inverse primary button label | Pass |
+| `inverseMuted` | `inverseBg` | 7.09 | Inverse secondary text | Pass |
+| `inverseText` | `inverseFill` over plum | 9.66 | Input text on plum | Pass |
+| `inverseMuted` | `inverseFill` over plum | 5.22 | Input placeholder on plum | Pass |
+| `inverseError` | `inverseBg` | 7.86 | Error on plum | Pass |
+| `inverseError` | `inverseFill` over plum | 5.79 | Error inside an input group | Pass |
+| `faint` | `bg` | 3.25 | Completed-task text at 16pt | Exempt (disabled state) |
 
-No proposed shade was adjusted, because every permitted pair passes. Three pairs fail and are therefore forbidden, rather than changing a shade:
+Disabled controls at 0.4 opacity stay exempt: the primary button's ground is 1.89:1 on `bg`, and the inverse primary's 3.33:1 on plum.
+
+Six pairs fail and are forbidden, rather than changing a shade:
 
 | Forbidden pair | Ratio | Use instead |
 |---|---|---|
-| `muted` on `fill` | 4.30 | `ink2` on `fill` |
-| `muted` on `ink` | 3.55 | `inverseMuted` on `ink` |
-| `overdue` on `ink` | 2.71 | `inverseError` on `ink` |
+| `textMuted` on `fill` | 4.39 | `textSecondary` on `fill` |
+| `textMuted` on `inverseBg` | 2.67 | `inverseMuted` on `inverseBg` |
+| `overdue` on `inverseBg` | 2.27 | `inverseError` on `inverseBg` |
+| `accent` on `inverseBg` | 2.18 | `inverseText` on `inverseBg` |
+| `accent` on the snackbar ground (`text`) | 2.23 | `inverseText` on `text` |
+| `inverseRecording` as text inside `inverseFill` | 3.94 | `inverseError` |
 
 Non-text elements, measured against the 3:1 bar of WCAG 1.4.11:
 
 | Element | Background | Ratio | Result |
 |---|---|---|---|
-| `overdue` ring | `paper` | 6.29 | Pass |
-| `done` fill | `paper` | 3.26 | Pass |
-| White check | `done` | 3.41 | Pass |
-| `checkRing` open ring | `paper` | 3.12 | Pass |
-| `checkRing` switch track, off | `paper` | 3.12 | Pass |
-| `today` dot | `paper` | 1.80 | Decorative: the word "Σήμερα" carries the meaning |
+| `accent` capture button, primary button, send button | `bg` | 5.93 | Pass |
+| `accent` focus border, switch track on | `bgCard` | 6.46 | Pass |
+| `overdue` ring | `bg` | 5.69 | Pass |
+| `done` fill | `bg` | 3.40 | Pass |
+| `done` fill | `bgCard` | 3.71 | Pass |
+| White check | `done` | 3.93 | Pass |
+| `checkRing` open ring, switch track off | `bg` | 3.25 | Pass |
+| `checkRing` open ring | `bgCard` | 3.54 | Pass |
+| `inverseText` idle hero button | `inverseBg` | 13.11 | Pass |
+| `inverseRecording` recording fill and dot | `inverseBg` | 5.34 | Pass |
+| `inverseBg` stop icon | `inverseRecording` | 5.34 | Pass |
+| `inverseText` meter fill | `inverseHairline` track | 8.94 | Pass |
+| `inverseHairline` meter track, field border | `inverseBg` | 1.47 | Decorative track; field boundary is the known gap in section 6, Auth |
+| `bgCard` light field ground | `bg` | 1.09 | No visible boundary at rest, as before; focus shows `accent` |
+| `today` dot | `bg` | 1.63 | Decorative: the word "Σήμερα" carries the meaning |
 | `today` dot | `todayFill` | 1.72 | Decorative: the chip text carries the meaning |
 
 ---
@@ -131,8 +155,8 @@ Weight is expressed through font family, per the existing theme convention. No t
 
 | Token | Family | Size/line | Use |
 |---|---|---|---|
-| `display` | `Literata_400Regular` | 44/48 | Home weekday, in `ink` |
-| `displaySmall` | `Literata_400Regular` | 28/34 | Record, Auth and Lock titles, in `paper` on ink |
+| `display` | `Literata_400Regular` | 44/48 | Home weekday, in `text` |
+| `displaySmall` | `Literata_400Regular` | 28/34 | Record, Auth and Lock titles, in `inverseText` on plum |
 
 The brief does not give a size for the Record, Auth and Lock titles. 28/34 is a decision made for this spec: large enough to read as display type, and small enough to leave Record's central control dominant.
 
@@ -175,7 +199,7 @@ Buttons sharing `activeTab` is a decision made for this spec, because the brief 
 Floating shadow, shared by the tab pill and capture button:
 
 ```
-shadowColor: ink, shadowOffset: { width: 0, height: 4 },
+shadowColor: text, shadowOffset: { width: 0, height: 4 },
 shadowOpacity: 0.10, shadowRadius: 16, elevation: 6
 ```
 
@@ -196,15 +220,15 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 - **Anatomy:** checkbox, title, one meta line, hairline divider. There is no card, ground or shadow.
 - **Sizes:** 12 vertical padding, 12 between checkbox and text, `StyleSheet.hairlineWidth` divider. The divider starts at the text edge.
 - **Checkbox:** a 22pt circle with a 1.5pt stroke, inside a 44pt touch target.
-- **Title:** `task` in `ink`, at most 2 lines.
-- **Meta line:** `meta` in `muted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
+- **Title:** `task` in `text`, at most 2 lines.
+- **Meta line:** `meta` in `textMuted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
 - **Press:** tapping the row opens `NoteDetail`. Long press keeps the existing delete confirmation.
 
 | State | Checkbox | Title | Meta |
 |---|---|---|---|
-| Open | `checkRing` stroke | `ink` | `muted` |
-| Today | `checkRing` stroke | `ink` | 6pt `today` dot before "Σήμερα" |
-| Overdue | `overdue` stroke | `ink` | Date in `overdue`, the rest `muted` |
+| Open | `checkRing` stroke | `text` | `textMuted` |
+| Today | `checkRing` stroke | `text` | 6pt `today` dot before "Σήμερα" |
+| Overdue | `overdue` stroke | `text` | Date in `overdue`, the rest `textMuted` |
 | Completed | `done` fill, white check | `faint` | `faint` |
 
 Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε". A year is added only when it differs from the current one. Time appears only on timed items, as 24-hour `14:30`.
@@ -215,7 +239,7 @@ Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε"
 |---|---|---|---|
 | Overdue | `overdueFill` | `overdue` | "2 εκπρόθεσμες" |
 | Today | `todayFill` | `todayText`, with a 6pt `today` dot | "3 σήμερα" |
-| Total | `fill` | `ink2` | "12 εργασίες" |
+| Total | `fill` | `textSecondary` | "12 εργασίες" |
 
 - 32pt high, radius 16, 12 horizontal padding, 8 between chips.
 - A chip whose count is 0 is hidden. The row is removed when all are hidden.
@@ -225,7 +249,7 @@ Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε"
 
 ### Section label
 
-`section` in `ink2`, sentence case, 24 above and 4 below, `accessibilityRole="header"`. "Εκπρόθεσμες" uses `overdue`. Other labels stay neutral.
+`section` in `textSecondary`, sentence case, 24 above and 4 below, `accessibilityRole="header"`. "Εκπρόθεσμες" uses `overdue`. Other labels stay neutral.
 
 ### FloatingTabBar
 
@@ -239,10 +263,10 @@ Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε"
  ← 16                       12 gap    16 →
 ```
 
-- **Anatomy:** a `surface` pill 62 high, radius 31, with the floating shadow, 16 from the left edge. It stretches to leave a 12 gap before the capture button.
+- **Anatomy:** a `bgCard` pill 62 high, radius 31, with the floating shadow, 16 from the left edge. It stretches to leave a 12 gap before the capture button.
 - **Vertical position:** `barBottom = Math.max(insets.bottom, 16)`, which sits the bar directly above the home indicator area and keeps a 16 margin on devices with no inset.
 - **Tabs, in this order:** Εργασίες, Σημειώσεις, Chat. Icon over label, equal widths, using the existing Ionicons (`checkmark-done-outline`, `document-text-outline`, `chatbubble-outline`).
-- **States:** the active tab has a `fill` inner pill 50 high, radius 25, inset 6, with `ink` icon and `tabLabelActive`. An inactive tab has a `muted` icon and `tabLabel`.
+- **States:** the active tab has a `fill` inner pill 50 high, radius 25, inset 6, with `accent` icon and `tabLabelActive` (`accent`). An inactive tab has a `textMuted` icon and `tabLabel`.
 - **Touch target:** at least 50pt high across each tab's full width.
 - **Accessibility:** `accessibilityRole="tab"` with `accessibilityState={{ selected }}`.
 - **Build:** React Navigation's custom `tabBar` prop, absolutely positioned by the component itself. No new packages and no blur.
@@ -250,7 +274,7 @@ Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε"
 
 ### CaptureButton
 
-- A 62pt `ink` circle, radius 31, with a white Ionicons `mic` at 26pt and the floating shadow.
+- A 62pt `accent` circle, radius 31, with a white Ionicons `mic` at 26pt and the floating shadow.
 - It sits 16 from the right edge, trailing the tab pill by 12, with the same `barBottom`.
 - It is visible on every tab and never hides on scroll. The only exception is the keyboard rule above.
 - `accessibilityLabel="Ηχογράφηση"`, `accessibilityRole="button"`. No idle pulse.
@@ -262,28 +286,28 @@ Every scrollable under the bar uses `paddingBottom = barBottom + 62 + 16`, so th
 
 ### Avatar button
 
-A 44pt `fill` circle, radius 22, with the user's initial in `title` and `ink`. The initial is the first letter of the account email, uppercased, because the app stores no display name. With no email it shows Ionicons `person-outline`. It sits at the trailing end of the Home header and opens Settings. `accessibilityLabel="Ρυθμίσεις"`.
+A 44pt `fill` circle, radius 22, with the user's initial in `title` and `text`. The initial is the first letter of the account email, uppercased, because the app stores no display name. With no email it shows Ionicons `person-outline`. It sits at the trailing end of the Home header and opens Settings. `accessibilityLabel="Ρυθμίσεις"`.
 
 ### Snackbar (undo)
 
-- `ink` ground, radius 16, at least 48 high, 16 horizontal padding, 8 above the floating bar for undo on Home. Other uses keep their position.
-- Message in `meta` with `inverseText` (`paper`) text. Action in `button` with `inverseText` (`paper`) text and a 44pt target.
+- `text` ground, radius 16, at least 48 high, 16 horizontal padding, 8 above the floating bar for undo on Home. Other uses keep their position.
+- Message in `meta` with `inverseText` text. Action in `button` with `inverseText` text and a 44pt target. Never `accent` on this ground.
 - Copy: "Η εργασία ολοκληρώθηκε", action "Αναίρεση".
 - Keeps the existing 4000ms default and the existing behavior where a new completion restarts the timer.
 
 ### Empty state
 
-Text only: no emoji and no illustration. Title in `body` and `ink2`, hint in `meta` and `muted`, centered, with 8 between them. An empty screen says what fills it.
+Text only: no emoji and no illustration. Title in `body` and `textSecondary`, hint in `meta` and `textMuted`, centered, with 8 between them. An empty screen says what fills it.
 
 ### Buttons
 
 | Variant | Ground | Label | Height / radius |
 |---|---|---|---|
-| Primary | `ink` | `button`, `surface` | 50 / 25 |
-| Secondary | `fill` | `button`, `ink` | 50 / 25 |
+| Primary | `accent` | `button`, `white` | 50 / 25 |
+| Secondary | `fill` | `button`, `text` | 50 / 25 |
 | Destructive text | None | `button`, `overdue` | 44 minimum |
-| Inverse primary | `paper` | `button`, `ink` | 50 / 25 |
-| Inverse secondary | None, `inverseHairline` border | `button`, `paper` | 50 / 25 |
+| Inverse primary | `inverseText` | `button`, `inverseBg` | 50 / 25 |
+| Inverse secondary | None, `inverseHairline` border | `button`, `inverseText` | 50 / 25 |
 
 Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loading replaces the label with a small `ActivityIndicator` and keeps the button's width.
 
@@ -291,11 +315,11 @@ Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loa
 
 ### TextField
 
-- `fill` ground with a 1pt border in `fill`, so there is no visible border at rest. On focus the border crossfades to `ink` and the floating shadow's opacity fades in, through the shared `useFocusGlow`.
-- Text in `body`'s family and size in `ink`, placeholder in `ink2`. A single-line field has no line height, which would push iOS text off centre.
+- `bgCard` ground with a 1pt border in `bgCard`, so there is no visible border at rest. On focus the border crossfades to `accent` and the floating shadow's opacity fades in, through the shared `useFocusGlow`.
+- Text in `body`'s family and size in `text`, placeholder in `textSecondary`. A single-line field has no line height, which would push iOS text off centre.
 - Single-line: `field.height` 44, radius `field`. Multi-line: radius `fieldMultiline`, top-aligned, `body` line height, with its minimum height set by the caller.
 - `accessibilityLabel` is required. Other `TextInput` props pass through.
-- `variant="inverse"` is the field for ink screens (Auth): `inverseFill` ground, a 1pt `inverseHairline` border at rest, text in `inverseText` and placeholder in `inverseMuted`. On focus the border crossfades to `inverseText`, with no shadow, since a shadow would not show on ink. Size, radii and the 200ms timing are the light field's. The light variant is the default and is unchanged.
+- `variant="inverse"` is the field for plum screens (Auth): `inverseFill` ground, a 1pt `inverseHairline` border at rest, text in `inverseText` and placeholder in `inverseMuted`. On focus the border crossfades to `inverseText`, with no shadow, since a shadow would not show on plum. Size, radii and the 200ms timing are the light field's. The light variant is the default and is unchanged.
 - `AnimatedSearchInput` draws the same look on its own until it moves onto this.
 
 ---
@@ -340,11 +364,11 @@ Sections appear in this order, and an empty section is not rendered.
 
 ### Completed tasks
 
-"Ολοκληρωμένες" is a full-width disclosure row at the bottom of the list, inside the gutter: at least 52 high, 24 above, with a `hairline` along its top. The label is in `body` and `ink`, followed by its count in `body` and `muted`, with a 20pt `muted` Ionicons chevron at the trailing end, `chevron-down` when collapsed and `chevron-up` when expanded, swapped instantly. It expands the completed rows in place with no new route, sorted by `createdAt` descending, because `TaskWithContext` has no completion timestamp. It is hidden when the count is 0. Tapping a completed checkbox reopens the task.
+"Ολοκληρωμένες" is a full-width disclosure row at the bottom of the list, inside the gutter: at least 52 high, 24 above, with a `border` along its top. The label is in `body` and `text`, followed by its count in `body` and `textMuted`, with a 20pt `textMuted` Ionicons chevron at the trailing end, `chevron-down` when collapsed and `chevron-up` when expanded, swapped instantly. It expands the completed rows in place with no new route, sorted by `createdAt` descending, because `TaskWithContext` has no completion timestamp. It is hidden when the count is 0. Tapping a completed checkbox reopens the task.
 
 ### Layout
 
-The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. The header has a date line above the weekday, 4 between them: the date in `body` and `muted`, multiplier 1.3, never shrinking; the weekday in `display` and `ink`, one line, multiplier 1.2, shrinking to fit no lower than 0.8. The avatar sits at the trailing end, centered on the weekday line. VoiceOver reads one header, weekday first: "Κυριακή, 1 Νοεμβρίου". Side gutter 24, chips 16 below the weekday, pull-to-refresh via `RefreshControl`. A paper strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
+The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. The header has a date line above the weekday, 4 between them: the date in `body` and `textMuted`, multiplier 1.3, never shrinking; the weekday in `display` and `text`, one line, multiplier 1.2, shrinking to fit no lower than 0.8. The avatar sits at the trailing end, centered on the weekday line. VoiceOver reads one header, weekday first: "Κυριακή, 1 Νοεμβρίου". Side gutter 24, chips 16 below the weekday, pull-to-refresh via `RefreshControl`. A `bg` strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
 
 ### Greek copy
 
@@ -371,7 +395,7 @@ While data loads, the date header renders at once and the list stays empty, with
 
 The Σημειώσεις tab. It has no bold move of its own and stays quiet.
 
-- **Header:** the native header, titled "Σημειώσεις" in `title` and `ink` on a plain `paper` ground, with no shadow. No avatar.
+- **Header:** the native header, titled "Σημειώσεις" in `title` and `text` on a plain `bg` ground, with no shadow. No avatar.
 - **Search band:** fixed under the header, inside the 24 gutter. The search field and filter button keep their current look until their own increment.
 - **List:** a flat virtualized list inside the 24 gutter, with the scroll clearance from section 5 and pull-to-refresh.
 - **Sections:** Σήμερα, Αυτή την εβδομάδα (from Monday), Παλαιότερα, newest first. An empty section is not rendered. Labels use the section label from section 5, all neutral.
@@ -385,8 +409,8 @@ The Σημειώσεις tab. It has no bold move of its own and stays quiet.
 
 - **Row anatomy:** summary and one meta line, hairline divider. There is no card, ground, shadow, date rail or arrow.
 - **Sizes:** 12 vertical padding, `StyleSheet.hairlineWidth` divider starting at the text edge.
-- **Summary:** `task` in `ink`, at most 2 lines, "—" when empty.
-- **Meta line:** `meta` in `muted`, 1 line, in the order date · time · count. Missing parts are omitted along with their separator, and the line is dropped if nothing remains.
+- **Summary:** `task` in `text`, at most 2 lines, "—" when empty.
+- **Meta line:** `meta` in `textMuted`, 1 line, in the order date · time · count. Missing parts are omitted along with their separator, and the line is dropped if nothing remains.
   - Date: the note's creation date as a short date such as "1 Νοε", with the year only when it differs from the current one. Omitted in the Σήμερα section.
   - Time: the creation time, 24-hour `14:30`.
   - Count: open tasks only, "1 εργασία" or "N εργασίες". Omitted at 0.
@@ -404,21 +428,21 @@ These use the empty state from section 5. While data loads the list stays empty,
 
 The screen a note opens into. View mode comes first; edit and transcript-edit modes follow the state table.
 
-- **Header:** the native header with the back chevron. The title is the note's creation date and time in `title` and `ink` on `paper`: "Σήμερα, 14:30" for today, otherwise a short date such as "1 Νοε, 14:30", with the year only when it differs from the current one. No header buttons.
+- **Header:** the native header with the back chevron. The title is the note's creation date and time in `title` and `text` on `bg`: "Σήμερα, 14:30" for today, otherwise a short date such as "1 Νοε, 14:30", with the year only when it differs from the current one. No header buttons.
 - **Layout:** one scrolling column inside the 24 gutter, with no card, ground or shadow. In order:
-  1. **Summary** in `body` and `ink`. Nothing renders when it is empty.
+  1. **Summary** in `body` and `text`. Nothing renders when it is empty.
   2. **Εργασίες:** a section label, then the note's open tasks as TaskRow rows (section 5). The meta line is date · time with no person, since every row shares the note. Hidden when there are no open tasks.
      - **Not pressable:** the row body has nowhere to open, so it has no button role and no press scale. The checkbox, long-press delete and the accessibility actions work as on Home.
      - **Completion:** the same sequence, undo and reduced-motion behaviour as Home (section 7). The row stays until its collapse ends; Αναίρεση brings it back in place.
-     - **Calendar:** a task with a due date has a chip under its meta line, at the text edge with 4 above: `fill` ground, radius `chip`, 32 high with its target stretched to 44, an Ionicons icon at 14pt and `chip` text, both in `ink2`. It reads "Προσθήκη στο ημερολόγιο" with `calendar-outline`, or "Στο ημερολόγιο" with `calendar` once added, and VoiceOver hears it as selected. Its text uses the 1.3 multiplier and may wrap to the full width, never truncating. The row also has an accessibility action, "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο". Home's rows have no calendar chip.
-  3. **Άτομα** and **Θέματα:** a section label each, then a wrapping row of chips with 8 between them. Chips are `fill` with `chip` text in `ink2`, 32 high, radius `chip`, and look the same for people and topics: the labels carry the difference. Each section is hidden when empty.
-  4. **Απομαγνητοφώνηση:** a disclosure row like "Ολοκληρωμένες" in section 6, without a count. It expands the transcript in place, in `body` and `ink2`. Hidden when there is no transcript.
-  5. **Actions:** full-width rows at least 44 high, each with a `hairline` below it and one above the first: Αντιγραφή, Κοινοποίηση, Αποστολή σε…, Επεξεργασία, Επεξεργασία κειμένου in `body` and `ink`, then Διαγραφή in `button` and `overdue`, which keeps the existing confirmation. While a task is mid-completion, Επεξεργασία and Επεξεργασία κειμένου do nothing and read as disabled, so an edit can't save a just-completed task back as open.
+     - **Calendar:** a task with a due date has a chip under its meta line, at the text edge with 4 above: `fill` ground, radius `chip`, 32 high with its target stretched to 44, an Ionicons icon at 14pt and `chip` text, both in `textSecondary`. It reads "Προσθήκη στο ημερολόγιο" with `calendar-outline`, or "Στο ημερολόγιο" with `calendar` once added, and VoiceOver hears it as selected. Its text uses the 1.3 multiplier and may wrap to the full width, never truncating. The row also has an accessibility action, "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο". Home's rows have no calendar chip.
+  3. **Άτομα** and **Θέματα:** a section label each, then a wrapping row of chips with 8 between them. Chips are `fill` with `chip` text in `textSecondary`, 32 high, radius `chip`, and look the same for people and topics: the labels carry the difference. Each section is hidden when empty.
+  4. **Απομαγνητοφώνηση:** a disclosure row like "Ολοκληρωμένες" in section 6, without a count. It expands the transcript in place, in `body` and `textSecondary`. Hidden when there is no transcript.
+  5. **Actions:** full-width rows at least 44 high, each with a `border` below it and one above the first: Αντιγραφή, Κοινοποίηση, Αποστολή σε…, Επεξεργασία, Επεξεργασία κειμένου in `body` and `text`, then Διαγραφή in `button` and `overdue`, which keeps the existing confirmation. While a task is mid-completion, Επεξεργασία and Επεξεργασία κειμένου do nothing and read as disabled, so an edit can't save a just-completed task back as open.
 - **Snackbar:** one snackbar at the bottom, 16 above the safe-area inset with the 16 side margins, since there is no floating bar here. It carries both the completion undo (section 5 copy and timing) and "Αντιγράφηκε" (1800ms), and a new message replaces the one showing.
 
 | State | Title | Hint or action |
 |---|---|---|
-| Loading | No message | Empty paper, no spinner |
+| Loading | No message | Empty `bg`, no spinner |
 | Note no longer exists | "Η σημείωση δεν βρέθηκε" | "Μπορεί να έχει διαγραφεί." |
 | Load failure | "Δεν φορτώθηκε η σημείωση" | Secondary button "Δοκίμασε ξανά". The raw error is logged, never shown |
 
@@ -427,8 +451,8 @@ The screen a note opens into. View mode comes first; edit and transcript-edit mo
 Opened by Επεξεργασία. One column in the 24 gutter with no card, ground, border or shadow. Every field is a TextField (section 5). In order:
 
 1. **Περίληψη:** a section label, then a multi-line field, 72 minimum.
-2. **Εργασίες:** a section label, then one row per task: a multi-line field for the text and a single-line field for the due date under it, 8 apart, still free text "YYYY-MM-DD". At the trailing end, a 44pt Ionicons `close-circle` in `ink2`, "Διαγραφή εργασίας", which asks "Διαγραφή εργασίας;". Under the rows, "Νέα εργασία" with an Ionicons `add`, in `body` and `ink2`, at least 44 high, adds an empty row.
-3. **Άτομα** and **Θέματα:** a section label each, then the chips in the Tag look with a trailing 14pt `close` icon. The whole chip is the remove target, stretched to 44, "Αφαίρεση <name>", and keeps the existing confirmation. Under them, a single-line field and a 44pt `fill` circle with Ionicons `add` in `ink2`, "Προσθήκη ατόμου" or "Προσθήκη θέματος".
+2. **Εργασίες:** a section label, then one row per task: a multi-line field for the text and a single-line field for the due date under it, 8 apart, still free text "YYYY-MM-DD". At the trailing end, a 44pt Ionicons `close-circle` in `textSecondary`, "Διαγραφή εργασίας", which asks "Διαγραφή εργασίας;". Under the rows, "Νέα εργασία" with an Ionicons `add`, in `body` and `textSecondary`, at least 44 high, adds an empty row.
+3. **Άτομα** and **Θέματα:** a section label each, then the chips in the Tag look with a trailing 14pt `close` icon. The whole chip is the remove target, stretched to 44, "Αφαίρεση <name>", and keeps the existing confirmation. Under them, a single-line field and a 44pt `fill` circle with Ionicons `add` in `textSecondary`, "Προσθήκη ατόμου" or "Προσθήκη θέματος".
 4. **Buttons:** primary "Αποθήκευση" over secondary "Άκυρο", full width, 8 apart, 24 above. They stack because "Ενημέρωση περίληψης" doesn't fit half the width at the 1.3 multiplier, and both modes share the layout.
 
 Αποθήκευση saves and returns to the note view; Άκυρο discards the draft. The scroll view keeps the focused field above the keyboard.
@@ -438,28 +462,28 @@ Opened by Επεξεργασία. One column in the 24 gutter with no card, grou
 Opened by Επεξεργασία κειμένου.
 
 - A section label "Επεξεργασία απομαγνητοφώνησης", then a multi-line field, 220 minimum, "Απομαγνητοφώνηση".
-- A note in `meta` and `muted`, 12 below: "Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι."
+- A note in `meta` and `textMuted`, 12 below: "Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι."
 - Primary "Ενημέρωση περίληψης" over secondary "Άκυρο", as in edit mode. The primary keeps the existing confirmation. While the summary regenerates it shows its loading state, and Άκυρο is disabled, since it can't stop the save already running.
 
 ### Chat
 
 The Chat tab: questions about the user's own notes and tasks, answered by the agent. It has no bold move of its own and stays quiet.
 
-- **Header:** the native header, titled "Chat" in `title` and `ink` on `paper`, with no shadow. The title matches the tab label.
-  - While the conversation has messages, the trailing end carries a text button "Νέα συνομιλία" in `button` and `ink`, multiplier 1.3, at least 44 high, 24 from the trailing edge, with the press scale and `accessibilityRole="button"`. It is hidden while the conversation is empty.
+- **Header:** the native header, titled "Chat" in `title` and `text` on `bg`, with no shadow. The title matches the tab label.
+  - While the conversation has messages, the trailing end carries a text button "Νέα συνομιλία" in `button` and `text`, multiplier 1.3, at least 44 high, 24 from the trailing edge, with the press scale and `accessibilityRole="button"`. It is hidden while the conversation is empty.
   - It asks "Νέα συνομιλία;" with "Άκυρο" (cancel) and "Νέα συνομιλία", which clears the conversation. The conversation isn't stored, so the clear can't be undone.
 - **Layout:** one virtualized list inside the 24 gutter, newest at the bottom, 16 between messages. The composer docks under it, so the list needs no scroll clearance of its own.
-- **User message:** right-aligned, at most 80% of the width. `fill` ground, radius `fieldMultiline` (16), 8 vertical and 16 horizontal padding, no tail, no shadow. Text in `body` and `ink` (15.29:1), shown as typed with no Markdown. Nothing in `muted` goes inside it, since `muted` on `fill` is forbidden.
-- **Assistant reply:** no ground and no padding box, full gutter width, left-aligned. Markdown in `body` and `ink` on `paper` (17.02:1).
-- **Markdown:** paragraphs and list items 4 apart. Bold in `Inter_600SemiBold` with no `fontWeight`; italic in `Inter_400Regular` italic. `-` lists keep the library bullet, in `ink`. Links in `ink`, underlined. Headings and code, which the agent prompt doesn't ask for, render as plain body text.
+- **User message:** right-aligned, at most 80% of the width. `fill` ground, radius `fieldMultiline` (16), 8 vertical and 16 horizontal padding, no tail, no shadow. Text in `body` and `text` (11.98:1), shown as typed with no Markdown. Nothing in `textMuted` goes inside it, since `textMuted` on `fill` is forbidden.
+- **Assistant reply:** no ground and no padding box, full gutter width, left-aligned. Markdown in `body` and `text` on `bg` (13.22:1).
+- **Markdown:** paragraphs and list items 4 apart. Bold in `Inter_600SemiBold` with no `fontWeight`; italic in `Inter_400Regular` italic. `-` lists keep the library bullet, in `text`. Links in `accent`, underlined. Headings and code, which the agent prompt doesn't ask for, render as plain body text.
 - **No names, avatars or timestamps** on messages. Ground and alignment tell the two speakers apart, with no decorative colour.
-- **Composer:** a multi-line TextField (section 5), radius `fieldMultiline`, `accessibilityLabel="Ερώτηση"`, placeholder "Ρώτησε κάτι…" in `ink2`. It grows with its text up to 120, then scrolls. It is not editable while the agent is thinking.
-- **Send button:** a 44pt `ink` circle, radius `field`, beside the composer, 8 apart and bottom-aligned. A white Ionicons `arrow-up` at 20pt. `accessibilityRole="button"`, `accessibilityLabel="Αποστολή"`. Disabled while the composer is empty or the agent is thinking: 0.4 opacity, and VoiceOver hears it as disabled. No gradient, no shadow.
-- **Dock:** `paper`, with no band and no hairline. The composer row sits inside the 24 gutter with 8 above and below it. While the keyboard is closed it docks at `barBottom + 62 + 8` (section 5, Scroll clearance); while it is open it sits on the keyboard and the bar hides. On Android the dock margin currently stays above the keyboard: a known, queued issue.
-- **Thinking:** the list's footer, where the reply will appear, 16 below the last message: three 6pt dots in `muted` (decorative), 8 before "Σκέφτεται…" in `meta` and `muted` (4.79:1).
+- **Composer:** a multi-line TextField (section 5), radius `fieldMultiline`, `accessibilityLabel="Ερώτηση"`, placeholder "Ρώτησε κάτι…" in `textSecondary`. It grows with its text up to 120, then scrolls. It is not editable while the agent is thinking.
+- **Send button:** a 44pt `accent` circle, radius `field`, beside the composer, 8 apart and bottom-aligned. A white Ionicons `arrow-up` at 20pt. `accessibilityRole="button"`, `accessibilityLabel="Αποστολή"`. Disabled while the composer is empty or the agent is thinking: 0.4 opacity, and VoiceOver hears it as disabled. No gradient, no shadow.
+- **Dock:** `bg`, with no band and no hairline. The composer row sits inside the 24 gutter with 8 above and below it. While the keyboard is closed it docks at `barBottom + 62 + 8` (section 5, Scroll clearance); while it is open it sits on the keyboard and the bar hides. On Android the dock margin currently stays above the keyboard: a known, queued issue.
+- **Thinking:** the list's footer, where the reply will appear, 16 below the last message: three 6pt dots in `textMuted` (decorative), 8 before "Σκέφτεται…" in `meta` and `textMuted` (4.84:1).
 - **Error:** a failed answer appears as an ordinary assistant reply, "Κάτι πήγε στραβά, δοκίμασε ξανά." There is no retry button and the raw error is never shown.
 - **Snackbar:** long-press copies a message and shows "Αντιγράφηκε" for 1800ms, floated at the top with 16 side margins, as on Notes.
-- **Clarification:** under the assistant's question, inside the 24 gutter. Candidates are rows with no card, ground or border, divided by a `hairline` under each, 12 vertical padding, and the press scale. The snippet in `body` and `ink` with the match in `Inter_600SemiBold` and no colour, then 4 below a meta line "1 Νοε · summary" in `meta` and `muted`: the short date, with the year only outside the current year, as on Home. All candidates have equal emphasis; they keep the ranked order. Tapping one sends the follow-up message and doesn't open the note. "Κανένα από αυτά" and "Δοκίμασε αλλιώς" follow as `fill` chips, 8 apart and wrapping: `chip` text in `ink2`, multiplier 1.3, 32 high with the target stretched to 44, the press scale. They are local to Chat; `Tag` stays display-only. "Κανένα από αυτά" sends a follow-up, "Δοκίμασε αλλιώς" focuses the composer.
+- **Clarification:** under the assistant's question, inside the 24 gutter. Candidates are rows with no card, ground or border, divided by a `border` under each, 12 vertical padding, and the press scale. The snippet in `body` and `text` with the match in `Inter_600SemiBold` and no colour, then 4 below a meta line "1 Νοε · summary" in `meta` and `textMuted`: the short date, with the year only outside the current year, as on Home. All candidates have equal emphasis; they keep the ranked order. Tapping one sends the follow-up message and doesn't open the note. "Κανένα από αυτά" and "Δοκίμασε αλλιώς" follow as `fill` chips, 8 apart and wrapping: `chip` text in `textSecondary`, multiplier 1.3, 32 high with the target stretched to 44, the press scale. They are local to Chat; `Tag` stays display-only. "Κανένα από αυτά" sends a follow-up, "Δοκίμασε αλλιώς" focuses the composer.
 - **Accessibility:** the header button, composer and send button carry the roles and labels above. Each message is one element that reads "Εσύ: …" or "Απάντηση: …", the reply as plain text with its Markdown stripped, so links inside a reply aren't separate elements. Each has a "Αντιγραφή" accessibility action that copies like long-press, with the haptic and the snackbar. A new assistant turn, the error turn included, is announced once as plain text: never on mount, on a re-render or for the user's own message. Clarification rows are buttons labelled "snippet, 1 Νοε · summary"; the chips are buttons labelled with their text.
 - **Dynamic Type:** message and composer text scale without a cap. The header button uses 1.3; the send icon doesn't scale.
 
@@ -475,17 +499,17 @@ Not built: suggested prompts, a retry button, and task or note rows inside repli
 
 Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
-- **Header:** the native header with the back chevron, titled "Ρυθμίσεις" in `title` and `ink` on `paper`, with no shadow.
-- **Layout:** one scrolling column inside the 24 gutter on `paper`, with no card, ground or shadow, and `spacing.listBottomInset` below the last row. Nothing truncates, so at the largest text size the screen scrolls and sign-out stays reachable.
+- **Header:** the native header with the back chevron, titled "Ρυθμίσεις" in `title` and `text` on `bg`, with no shadow.
+- **Layout:** one scrolling column inside the 24 gutter on `bg`, with no card, ground or shadow, and `spacing.listBottomInset` below the last row. Nothing truncates, so at the largest text size the screen scrolls and sign-out stays reachable.
 - **Sections:** in order Ασφάλεια (only when the device has Face ID or a passcode), Ημερολόγιο, Ειδοποιήσεις. Each starts with the section label from section 5, all neutral, then its rows.
-- **Rows:** full-width, at least 44 high, 12 vertical padding, each with a `hairline` below it and one above the first in its group, as NoteDetail's actions. Labels in `body` and `ink`. A row's hint follows the group in `meta` and `muted`, 8 below.
-- **Ασφάλεια:** "Face ID / Κωδικός" with the native `Switch` at the trailing end: track `ink` when on, `checkRing` when off (3.12:1 on `paper`, section 2). No extra haptic.
+- **Rows:** full-width, at least 44 high, 12 vertical padding, each with a `border` below it and one above the first in its group, as NoteDetail's actions. Labels in `body` and `text`. A row's hint follows the group in `meta` and `textMuted`, 8 below.
+- **Ασφάλεια:** "Face ID / Κωδικός" with the native `Switch` at the trailing end: track `accent` when on, `checkRing` when off (3.25:1 on `bg`, section 2). No extra haptic.
 - **Ημερολόγιο:**
   - Without permission: one row, "Παραχώρηση πρόσβασης" while iOS can still ask, otherwise "Άνοιγμα Ρυθμίσεων iPhone", which opens the OS settings. Each has its hint.
-  - With permission: one row per writable calendar. The calendar's own colour as a 10pt dot (decorative, hidden from VoiceOver), then its title in `body` and `ink` over its account in `meta` and `muted`. The selected calendar has an Ionicons `checkmark` at 20pt in `ink` at the trailing end, shown and hidden instantly, with no row tint. With no writable calendar, one `meta` line in `muted`: "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής."
-  - When the saved calendar has gone, a `meta` line in `ink2` above the rows asks for a new one. It is guidance, not an error, so it is not red.
-  - iOS only: the Google Calendar help text in `meta` and `muted` closes the section: "Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί." It is plain text and opens nothing, since iOS gives no link to that page.
-- **Ειδοποιήσεις:** without permission, the same two rows as Ημερολόγιο with their hints. With permission, one row "Ενεργές" in `body` and `ink2`, with no dot or glow.
+  - With permission: one row per writable calendar. The calendar's own colour as a 10pt dot (decorative, hidden from VoiceOver), then its title in `body` and `text` over its account in `meta` and `textMuted`. The selected calendar has an Ionicons `checkmark` at 20pt in `text` at the trailing end, shown and hidden instantly, with no row tint. With no writable calendar, one `meta` line in `textMuted`: "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής."
+  - When the saved calendar has gone, a `meta` line in `textSecondary` above the rows asks for a new one. It is guidance, not an error, so it is not red.
+  - iOS only: the Google Calendar help text in `meta` and `textMuted` closes the section: "Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί." It is plain text and opens nothing, since iOS gives no link to that page.
+- **Ειδοποιήσεις:** without permission, the same two rows as Ημερολόγιο with their hints. With permission, one row "Ενεργές" in `body` and `textSecondary`, with no dot or glow.
 - **Αποσύνδεση:** the last row, 24 below the sections, in `button` and `overdue` and left-aligned, like NoteDetail's Διαγραφή. It keeps the existing confirmation "Αποσύνδεση;" with "Άκυρο" and "Αποσύνδεση".
 - **Press feedback:** every pressable row (permission, open-settings, calendar and sign-out) uses the press scale from section 7, through `PressableScale`. The hairline and minimum height stay on the unscaled hit area; only the contents scale.
 - **Accessibility:**
@@ -504,10 +528,10 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 
 ### Record
 
-Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy. 6a made the take safe; 6b lets processing outlive the screen; 6c adds the take limit, the level bar and keep-awake.
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain plum ground. Built in three increments: 5a the static screen, 5b the result card, 5c press feedback, accessibility, motion and copy. 6a made the take safe; 6b lets processing outlive the screen; 6c adds the take limit, the level bar and keep-awake.
 
 - **Ground:** a plain `inverseBg` view. No gradient, no background glow, no rings.
-- **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
+- **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `inverseText`, with the root stack's minimal back display, so it carries no "Back" label.
 - **Title:** "Νέα σημείωση" in the body, not the header: `displaySmall` in `inverseText`, `accessibilityRole="header"`, left-aligned inside the 24 gutter. It is static and never changes with the recording state.
 - **Status line:** one line above the hero button, in the same place in every state, in `meta` (13/18, the `homeMeta` token) and `inverseMuted`, centred, multiplier 1.3. It has no fixed height, so it grows with the text size. It is not a live region: each change is announced once instead (Accessibility below).
 
@@ -527,7 +551,7 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 | Microphone, can ask | "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις." |
 | Microphone, denied | "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone." |
 
-- **Hero button:** 156pt, 24 above and below. Idle: a solid `paper` (`inverseText`) circle with an `ink` mic icon. Recording or paused: `inverseError` fill with an `ink` stop icon, morphing to the rounded square; its tap finishes the take and processes it. No gradient, no shadow and no rings or arc around it. It uses the press scale (`PressableScale`), with the morph on its contents. From the stop tap until the take reaches the pipeline, while a run is in flight, and without microphone access, it is disabled at 0.4 opacity, as `ActionButton` is; a second tap does nothing. A new take starts only from idle, done, error or empty, never over one that is recording or paused.
+- **Hero button:** 156pt, 24 above and below. Idle: a solid `inverseText` circle with an `inverseBg` mic icon. Recording or paused: `inverseRecording` fill with an `inverseBg` stop icon, morphing to the rounded square; its tap finishes the take and processes it. No gradient, no shadow and no rings or arc around it. It uses the press scale (`PressableScale`), with the morph on its contents. From the stop tap until the take reaches the pipeline, while a run is in flight, and without microphone access, it is disabled at 0.4 opacity, as `ActionButton` is; a second tap does nothing. A new take starts only from idle, done, error or empty, never over one that is recording or paused.
 - **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων iPhone" and "Δοκίμασε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally on `PressableScale`, keeping its pencil icon and its VoiceOver label "Γράψε σημείωση με πληκτρολόγιο". It is hidden while recording or paused, while a run is in flight and once a note is done.
 - **Paused:** the take can be kept or discarded, not continued. The hero stays red and finishes the take as when recording; while paused its VoiceOver label is "Αποθήκευση ηχογράφησης". "Απόρριψη" and the leave question work as while recording. When iOS resumes the recorder on its own (back from the background, or an interruption that ends with "should resume"), the screen simply shows recording again with the time continuing.
   - No "Συνέχεια": on device, `record()` on the paused recorder doesn't restart capture after a phone call, and continuing a take was dropped in 6c. `useRecorder` keeps `resume()`, unwired.
@@ -546,17 +570,17 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
   - Notification permission is asked only while Record is focused. A run finishing elsewhere schedules reminders only when permission is already granted; granting it later in Settings fills them in.
 - **App Lock and an open take:** while a take is recording or paused, backgrounding doesn't lock, because the lock screen would unmount the recorder and lose the take; the app returns to Record with the take intact. The next background after the take ends (stop or discard) locks as normal. Trade-off: for as long as a take is open, the app reopens without Face ID. A run still processing does lock, and its message waits until after unlock.
 - **Leaving with an unsaved take:** while a take is recording or paused, the back button and the swipe back ask the same question (`usePreventRemove` in the screen). "Απόρριψη" discards and deletes, then leaves; "Άκυρο" stays and the take continues. Once stop is tapped the take belongs to the pipeline: leaving no longer asks, and "Απόρριψη" is gone. The header's long-press back menu is off.
-- **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `paper` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`, `accessibilityLabel="Κείμενο σημείωσης"`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over "Οργάνωση σημείωσης…" replaces both.
+- **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `inverseText` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`, `accessibilityLabel="Κείμενο σημείωσης"`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over "Οργάνωση σημείωσης…" replaces both.
 - **Copy:** "ηχογράφηση" throughout, never "εγγραφή"; the informal singular ("Πάτα", "Δοκίμασε"); "Ρυθμίσεις iPhone" for the OS settings.
 - **Spacing:** the 24 gutter; spacing from the 4–24 scale only, with `spacing.listBottomInset` below the voice-mode content to clear the home indicator.
 - **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered only while Record is focused, so a screen pushed over it (NoteDetail) keeps its own dark status bar.
-- **Result card:** `NoteCard`, a light panel on the ink ground, full gutter width, 24 below the controls. `bgCard` ground, radius `radii.card` (16), no shadow, 20 inner padding.
-  - Summary in `body` (16/24, the `homeBody` token) and `ink`. No title line.
-  - "Εργασίες" through `HomeSectionLabel`: `section` in `ink2`, sentence case, 24 above and 4 below.
-  - One `FollowUpRow` per task, with a `border` hairline between rows. A row has TaskRow's text and meta look and no checkbox: the text in `task` and `ink`, 12 vertical padding; then the meta line in `meta` (13/18, `homeMeta`) and `muted`, TaskRow's meta colour, built by TaskRow's own helper (`formatTaskMetaParts` over `noteTasks`), so the date reads "Σήμερα", "Αύριο" or "4 Νοε" (the year only outside the current one), then the time for a timed task. As in TaskRow, an overdue date is in `overdue` and a task due today has the 6pt `today` dot. Never the raw ISO date.
-  - The calendar chip under the meta line, as NoteDetail draws it: a 32-high `fill` chip, radius `chip`, Ionicons `calendar-outline` / `calendar` at 14pt and `chip` text in `ink2`, reading "Προσθήκη στο ημερολόγιο" or "Στο ημερολόγιο". No "✓". Shown for a task with a due date, as before; it calls the same calendar toggle.
+- **Result card:** `NoteCard`, a light panel on the plum ground, full gutter width, 24 below the controls. `bgCard` ground, radius `radii.card` (16), no shadow, 20 inner padding.
+  - Summary in `body` (16/24, the `homeBody` token) and `text`. No title line.
+  - "Εργασίες" through `HomeSectionLabel`: `section` in `textSecondary`, sentence case, 24 above and 4 below.
+  - One `FollowUpRow` per task, with a `border` hairline between rows. A row has TaskRow's text and meta look and no checkbox: the text in `task` and `text`, 12 vertical padding; then the meta line in `meta` (13/18, `homeMeta`) and `textMuted`, TaskRow's meta colour, built by TaskRow's own helper (`formatTaskMetaParts` over `noteTasks`), so the date reads "Σήμερα", "Αύριο" or "4 Νοε" (the year only outside the current one), then the time for a timed task. As in TaskRow, an overdue date is in `overdue` and a task due today has the 6pt `today` dot. Never the raw ISO date.
+  - The calendar chip under the meta line, as NoteDetail draws it: a 32-high `fill` chip, radius `chip`, Ionicons `calendar-outline` / `calendar` at 14pt and `chip` text in `textSecondary`, reading "Προσθήκη στο ημερολόγιο" or "Στο ημερολόγιο". No "✓". Shown for a task with a due date, as before; it calls the same calendar toggle.
   - Tags as `Tag` draws them, 20 below the tasks.
-  - A `border` hairline, then the transcript toggle "Εμφάνιση απομαγνητοφώνησης" / "Απόκρυψη απομαγνητοφώνησης" in `button` and `ink2`, with no glyphs. The open transcript in `body` and `ink2`.
+  - A `border` hairline, then the transcript toggle "Εμφάνιση απομαγνητοφώνησης" / "Απόκρυψη απομαγνητοφώνησης" in `button` and `textSecondary`, with no glyphs. The open transcript in `body` and `textSecondary`.
   - A tap anywhere on the card that isn't a control opens NoteDetail, with the press scale on the whole card. For VoiceOver the card is not one element: the summary area is the open-note button, labelled "Άνοιγμα σημείωσης, <summary>", and the chips and the transcript toggle are their own elements.
   - The calendar chip is a button on `PressableScale`, its 32 height stretched to a 44pt target, labelled with its text then the task ("Προσθήκη στο ημερολόγιο, Να πάρω τον Νίκο τηλέφωνο"), `selected` while the task is in the calendar.
   - The transcript toggle is a button on `PressableScale`, at least 44 high, with `expanded` as its state.
@@ -574,7 +598,7 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 
 The sign-in and sign-up screen: one screen with two modes, shown when there is no session. An inverse screen with no bold move beyond its Literata title. 7a built the layout, fields, buttons and title; 7b the error text, the announcement and the cleanup of the tokens it left unused.
 
-- **Ground:** a plain `inverseBg` view. No gradient and no form card: the fields sit directly on ink.
+- **Ground:** a plain `inverseBg` view. No gradient and no form card: the fields sit directly on plum.
 - **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered by the screen, so it lasts only while Auth shows.
 - **Layout:** a `ScrollView` with `keyboardShouldPersistTaps="handled"` inside a `KeyboardAvoidingView` (`padding` on iOS, none on Android). The content is centred while it fits and scrolls when it doesn't, so on a small phone or at the largest text size, with the keyboard up, every control stays reachable. The 24 gutter on the sides; the safe-area top and bottom insets plus 24 above and below. Auth sits above the unlocked branch's safe-area provider, so it mounts its own `SafeAreaProvider`.
 - **Title:** "Ask Lisa" in `displaySmall` (Literata) and `inverseText`, left-aligned in the gutter, `accessibilityRole="header"`, one line, multiplier 1.2. It is static: no logo and no float.
@@ -587,7 +611,7 @@ The sign-in and sign-up screen: one screen with two modes, shown when there is n
 | Password | "Κωδικός" | `secureTextEntry`, `autoCapitalize` none, `autoCorrect` off; sign in: `current-password` and `password`; sign up: `new-password` and `newPassword`; Return key `go`: submits |
 
   Both fields are not editable while a request is in flight. There is no show/hide control.
-- **Error:** one line under the fields, 12 above the buttons, in `homeMeta` and `inverseError` (9.37:1 on ink), left-aligned. It shows Greek copy, never the service's message: `authErrorMessage` (`src/lib/authErrorMessage.ts`) maps the error's `code`, and falls back to «Κάτι πήγε στραβά, δοκίμασε ξανά.» for any other. The raw error goes to `console.error("[AuthScreen:handleSubmit]", error)`, once per failed submit, and the text is announced once per failed submit (`AccessibilityInfo.announceForAccessibility`), never on mount, on a re-render or when the mode switches. Two failed submits with the same error announce twice.
+- **Error:** one line under the fields, 12 above the buttons, in `homeMeta` and `inverseError` (7.86:1 on plum), left-aligned. It shows Greek copy, never the service's message: `authErrorMessage` (`src/lib/authErrorMessage.ts`) maps the error's `code`, and falls back to «Κάτι πήγε στραβά, δοκίμασε ξανά.» for any other. The raw error goes to `console.error("[AuthScreen:handleSubmit]", error)`, once per failed submit, and the text is announced once per failed submit (`AccessibilityInfo.announceForAccessibility`), never on mount, on a re-render or when the mode switches. Two failed submits with the same error announce twice.
 
 | Error | Text |
 |---|---|
@@ -606,7 +630,7 @@ The sign-in and sign-up screen: one screen with two modes, shown when there is n
 - **Behaviour is unchanged:** an empty trimmed email or an empty password submits nothing; the email is trimmed and the password is sent as typed; on success the screen does nothing and the session listener replaces it.
 - **Accessibility:** the title is a header; the fields carry their labels; the buttons carry role, label and `disabled` / `busy` from `ActionButton`; the focus order is title, subtitle, email, password, error, submit, switch. Chrome text uses the 1.3 multiplier through `ActionButton`; the subtitle, fields and error scale without a cap.
 - **Motion:** none of its own. Field focus and press scale come from `TextField` and `PressableScale`, and are instant under reduced motion (src/ANIMATION_SPEC.md LOGIN / REGISTER).
-- **Known gap, not Auth's alone:** the field boundary on ink (`inverseHairline` over ink) is roughly 1.6:1, below the 3:1 of WCAG 1.4.11; the light field's `fill` on `paper` is lower still. Neither is changed here.
+- **Known gap, not Auth's alone:** the field boundary on plum (`inverseHairline` on `inverseBg`) is 1.47:1, below the 3:1 of WCAG 1.4.11; the light field's `bgCard` on `bg` is lower still, at 1.09:1. Neither is changed here.
 
 ### Lock
 
@@ -619,7 +643,7 @@ The App Lock screen, shown when the lock engages (a cold launch with a session, 
 - **Button:** `ActionButton` `inversePrimary`, full width, "Ξεκλείδωμα". It calls the same unlock as before. There is no other control and no icon.
 - **Prompt:** the system sheet reads «Ξεκλείδωσε το Ask Lisa» (`promptMessage`), with the fallback «Χρησιμοποίησε κωδικό» and the cancel «Άκυρο». iOS draws the sheet; the strings are ours.
 - **States:** one. A cancelled or failed check leaves the screen as it is, with no message and no announcement; the button retries.
-- **Accessibility:** the title is a header, the button carries role, label and state from `ActionButton`, and the order is title, subtitle, button. Contrast: `inverseText` on `inverseBg` 17.02, `inverseMuted` on `inverseBg` 7.81, the button label 17.02 (section 2).
+- **Accessibility:** the title is a header, the button carries role, label and state from `ActionButton`, and the order is title, subtitle, button. Contrast: `inverseText` on `inverseBg` 13.11, `inverseMuted` on `inverseBg` 7.09, the button label 13.11 (section 2).
 - **Motion:** none of its own. The button's press scale comes from `PressableScale` and is off under reduced motion (src/ANIMATION_SPEC.md LOCK).
 - **Not here:** the Face ID permission text (`NSFaceIDUsageDescription`, set by the `expo-local-authentication` plugin's default) and any exit from the lock screen.
 
@@ -695,46 +719,41 @@ Keep these until the component and its test change together.
 | Dependency | Test | Rule |
 |---|---|---|
 | `Inter_600SemiBold` for assistant bold text, with no `fontWeight` | `__tests__/ChatBubble.test.tsx:106` | Family stays loaded and in use |
-| `colors.border` | `__tests__/ClarificationChips.test.tsx:113` | Name stays, value `hairline`: the clarification row divider |
+| `colors.border` | `__tests__/ClarificationChips.test.tsx:113` | Name stays: the clarification row divider |
 
 ### Colors
 
-| Current | Refs | Action | New |
-|---|---|---|---|
-| `bg` | 9 | Rename, change value | `paper` |
-| `bgCard` | 4 | Rename, change value | `surface` |
-| `text` | 41 | Rename, change value | `ink` |
-| `textSecondary` | 23 | Rename, change value | `ink2` |
-| `textMuted` | 18 | Rename, change value | `muted` |
-| `white` | 29 | Stays | Glyphs on `ink` and `done` |
-| `accent` | 9 | Stays, change value | `#16181B` |
-| `border` **(test)** | 12 | Stays, change value | `rgba(0,0,0,0.08)` |
-| `borderLight` | 0 | Removed in Record 5b | `hairline` |
-| `accentVivid` | 0 | Removed in Lock 8a | By role: `done` for completion, `ink` otherwise |
-| `accentSoft` | 1 | Remove | `fill` |
-| `accentFaint` | 4 | Remove | Transparent or `fill` |
-| `destructive` | 2 | Remove | `danger` on light, `inverseError` on ink |
-| `inverseBg` | 3 | Stays, change value | `#16181B` |
-| `inverseText` | Via `type` | Stays, change value | `#FAFAF8` |
-| `inverseTextSecondary` | 0 | Removed in Lock 8a: the legacy `type` tokens that used it now read `inverseMuted`, the same value | `inverseMuted` |
-| `inverseTextMuted` | 0 | Removed in Lock 8a, as above | `inverseMuted` |
-| `inverseGlass` | 0 | Removed in Auth 7b | `inverseFill` |
-| `glassLight` | 2 | Remove | `inverseFill` |
-| `inverseBorderGlass` | 0 | Removed in Auth 7b | `inverseHairline` |
-| `borderGlass` | 3 | Remove | `inverseHairline` |
-| `inverseError` | 0 | Stays | Now used |
-| `scrim` | 1 | Stays, change value | `rgba(22,24,27,0.45)` |
-| `filterPillBg`, `filterPillBgActive` | 1 each | Remove | Removed with `TaskFilterBar` |
-| `gradientHeader` | 3 | Remove | `paper` |
-| `gradientButton` | 0 | Removed in Chat 3b | `ink` |
-| `gradientUserBubble` | 0 | Removed in Chat 3b | `ink` |
-| `gradients.recordScreen` | 0 | Removed in Record 5a | `inverseBg` |
-| `gradients.recordButton` | 0 | Removed in Record 5a | `paper` |
-| `gradients.auth` | 0 | Removed in Auth 7b, with the `gradients` export | `inverseBg` |
-| `gradients.authButton` | 0 | Removed in Auth 7b | `paper` |
-| `inverseBgCard`, `inverseBgElevated`, `inverseAccentMuted`, `inverseRecordingMuted`, `inversePersonText`, `inversePersonBg`, `inverseTopicText`, `inverseTopicBg`, `inverseDueText`, `inverseDueBg`, `inverseBorder`, `inverseBorderFaint` | 0 | Remove | None |
+Palette 10a, "sand and plum", recounted on 2026-11-02. Token names were kept; only values and roles changed. The B2 "paper and ink" design names map onto them as `paper` → `bg`, `surface` → `bgCard`, `ink` → `text`, `ink2` → `textSecondary`, `muted` → `textMuted`, `hairline` → `border`, `danger` → `overdue`.
 
-Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayText`, `todayFill`, `done`, `inverseMuted`.
+| Token | Refs | 10a value | Change |
+|---|---|---|---|
+| `bg` | 9 | `#F3EEE6` | Value |
+| `bgCard` | 8 | `#FBF8F3` | Value; now also the light TextField and search ground |
+| `fill` | 15 | `#EAE3D8` | Value; no longer a field ground |
+| `text` | 34, plus 11 in `type` | `#2A2233` | Value. Primary button, active tab, Switch on, focus border, send button and links moved to `accent`. The floating shadow is tinted with it |
+| `textSecondary` | 25 | `#4A4054` | Value |
+| `textMuted` | 16 | `#6E6478` | Value |
+| `faint` | 2 | `#8A8094` | Value |
+| `checkRing` | 4 | `#8A8094` | Value; `FollowUpRow`'s ring moved here from `accent` |
+| `border` **(test)** | 12 | `#E2D9CC` | Value |
+| `accent` | 13, plus 1 in `type` | `#5B3FD0` | Value and role: violet, the primary action and selection |
+| `white` | 8 | `#FFFFFF` | Stays: glyphs and labels on `accent` and `done` |
+| `done` | 1 | `#2B9254` | Value: `#2F9E5B` fell to 2.95:1 on sand |
+| `overdue`, `overdueFill`, `today`, `todayText`, `todayFill`, `destructive`, `calendarColor` | 7, 1, 3, 1, 1, 2, 1 | Unchanged | None |
+| `scrim` | 1 | `rgba(42,34,51,0.45)` | Value: `text` at 45% |
+| `inverseBg` | 9 | `#2E2140` | Value |
+| `inverseText` | 20, plus 6 in `type` | `#F4EEFA` | Value |
+| `inverseMuted` | 6, plus 5 in `type` | `#B9AECB` | Value |
+| `inverseHairline` | 5 | `#4A3A60` | Value |
+| `inverseFill` | 2 | `rgba(255,255,255,0.10)` | None |
+| `inverseError` | 2 | `#FCA5A5` | Now error text only |
+| `inverseRecording` | 2 | `#FF6B5E` | Added in 10a: Record's recording fill and dot |
+| `accentSoft` | 0 | None | Removed in 10a: ShareReceive uses `fill` |
+| `gradientHeader`, `inverseBgCard`, `inverseBgElevated`, `inverseAccentMuted`, `inverseRecordingMuted`, `inversePersonText`, `inversePersonBg`, `inverseTopicText`, `inverseTopicBg`, `inverseDueText`, `inverseDueBg`, `inverseBorder`, `inverseBorderFaint` | 0 | None | Removed in 10a |
+
+Removed before 10a: `borderLight` (Record 5b), `accentVivid`, `inverseTextSecondary`, `inverseTextMuted` (Lock 8a), `inverseGlass`, `inverseBorderGlass`, `gradients` (Auth 7b), `gradientButton`, `gradientUserBubble` (Chat 3b). `glassLight`, `borderGlass`, `filterPillBg` and `filterPillBgActive` are gone from `theme.ts` too.
+
+Native: the splash background in `app.config.js` is `#2E2140`, so launch matches the plum Lock screen. It shows only after the next native build.
 
 ### Typography
 
@@ -756,7 +775,7 @@ Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayTe
 
 Also:
 
-- Every current `type` token defaults to an inverse text color. New tokens default to `ink`, so Record, Auth and Lock must set their colors explicitly.
+- Every current `type` token defaults to an inverse text color. New tokens default to `text`, so Record, Auth and Lock must set their colors explicitly.
 - `NoteListRow.tsx:135` hardcodes `Literata_500Medium`. It moves to Inter.
 - `Literata_500Medium` and `Literata_600SemiBold` can stop loading in `App.tsx` after that.
 

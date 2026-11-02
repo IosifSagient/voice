@@ -27,7 +27,7 @@ what a skill says:
 - Stack is fixed: Expo SDK 54, React Navigation (no Expo Router), plain StyleSheet
   with `theme.ts` tokens (no NativeWind or other styling library), Literata + Inter
   fonts, Reanimated 4.
-- The redesign targets iOS, light mode only. Android must not break, but is not a
+- The redesign targets iOS, light mode only, in the "sand and plum" palette (`DESIGN_SPEC.md`). Android must not break, but is not a
   design target. Dark mode is deferred.
 - Follow this repo's layout (`src/screens`, `src/components`, …), not a skill's `app/`
   or web conventions.
@@ -290,7 +290,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
                 AvatarButton (Home header, the in-app Settings entry),
-                TextField (light-surface input, `variant="inverse"` for ink
+                TextField (light-surface input, `variant="inverse"` for plum
                 screens; optional `ref` and multi-line `maxHeight`), ActionButton
                 (primary/secondary and their inverse pair),
                 ChatSendButton (Chat composer's send)
@@ -472,8 +472,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 117 suites / 1346 tests passing, 0 failures — ground truth as of
-  2026-11-02 (after Lock 8a); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 118 suites / 1350 tests passing, 0 failures — ground truth as of
+  2026-11-02 (after Palette 10a); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no

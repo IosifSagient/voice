@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: radii.full,
     borderWidth: 2,
-    borderColor: colors.accent,
+    borderColor: colors.checkRing,
     backgroundColor: "transparent",
     marginRight: spacing.md,
     marginTop: 1,

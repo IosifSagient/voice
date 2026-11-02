@@ -18,7 +18,7 @@ import { markdownToPlainText } from "../lib/markdownToPlainText";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 import type { VisibleMessage } from "../types/agent";
 
-// DESIGN_SPEC.md section 6 Chat: replies are body text in ink. Headings and
+// DESIGN_SPEC.md section 6 Chat: replies are body text in `text`. Headings and
 // code, which the agent prompt doesn't ask for, fall back to this too.
 const BODY_TEXT = {
   fontFamily: type.homeBody.fontFamily,
@@ -59,7 +59,7 @@ const markdownStyles = {
     fontStyle: "italic" as const,
   },
   link: {
-    color: colors.text,
+    color: colors.accent,
     textDecorationLine: "underline" as const,
   },
   bullet_list: {

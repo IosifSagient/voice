@@ -556,13 +556,13 @@ describe('RecordScreen — B2 static screen (5a)', () => {
     expect(renderer.root.findAllByType(StatusBar)).toHaveLength(0);
   });
 
-  it('fills the hero button paper when idle and inverseError while recording', async () => {
+  it('fills the hero button paper when idle and inverseRecording while recording', async () => {
     const idle = await renderScreen();
     expect(fillColor(idle)).toBe(colors.inverseText);
 
     setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
     const recording = await renderScreen();
-    expect(fillColor(recording)).toBe(colors.inverseError);
+    expect(fillColor(recording)).toBe(colors.inverseRecording);
   });
 
   it('renders no background glow behind the button', async () => {
@@ -660,7 +660,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
     expect(statusText(await renderScreen())).toBe('Πάτα για ηχογράφηση');
   });
 
-  it('reads «Ηχογράφηση 0:07» while recording, in tabular digits beside an inverseError dot', async () => {
+  it('reads «Ηχογράφηση 0:07» while recording, in tabular digits beside an inverseRecording dot', async () => {
     setRecorderState({ isRecording: true, elapsed: 7, uri: 'file://rec.m4a' });
     const renderer = await renderScreen();
 
@@ -675,7 +675,7 @@ describe('RecordScreen — interaction, accessibility, motion and copy (5c)', ()
     expect(timer.props.maxFontSizeMultiplier).toBe(1.3);
     const dot = renderer.root
       .findByProps({ testID: 'record-status' })
-      .findAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor === colors.inverseError);
+      .findAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor === colors.inverseRecording);
     expect(dot.length).toBeGreaterThan(0);
   });
 
@@ -1093,7 +1093,7 @@ describe('RecordScreen — recorder safety (6a)', () => {
 
     expect(hero(renderer).props.accessibilityLabel).toBe('Αποθήκευση ηχογράφησης');
     const fill = renderer.root.findByProps({ testID: 'record-button-fill' });
-    expect(StyleSheet.flatten(fill.props.style).backgroundColor).toBe(colors.inverseError);
+    expect(StyleSheet.flatten(fill.props.style).backgroundColor).toBe(colors.inverseRecording);
 
     recorder({ isRecording: true, elapsed: 20 });
     await rerender(renderer);

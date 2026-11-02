@@ -38,13 +38,13 @@ describe("ChatSendButton", () => {
     expect(button.props.accessibilityState).toEqual({ disabled: false });
   });
 
-  it("is a 44pt ink circle with a white arrow-up icon and no dimming", () => {
+  it("is a 44pt accent circle with a white arrow-up icon and no dimming", () => {
     const { root, content } = render(true);
     expect(content).toMatchObject({
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: colors.text,
+      backgroundColor: colors.accent,
     });
     expect(content.opacity).toBeUndefined();
     const icon = root.findByType(Ionicons);

@@ -658,7 +658,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: radii.full,
-    backgroundColor: colors.inverseError,
+    backgroundColor: colors.inverseRecording,
     marginRight: spacing.sm,
   },
   spinner: { marginRight: spacing.sm },
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inverseText,
   },
   buttonFillRecording: {
-    backgroundColor: colors.inverseError,
+    backgroundColor: colors.inverseRecording,
   },
   iconStack: {
     width: 56,

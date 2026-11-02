@@ -192,4 +192,15 @@ describe("FollowUpRow — accessibility and press feedback (Record 5c)", () => {
     )[0];
     expect(row.props.accessible).toBe(false);
   });
+
+  it("draws the open ring in checkRing, matching TaskCheckbox", () => {
+    const item = mkItem();
+    const onComplete = jest.fn();
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(FollowUpRow, { item, task: taskFor(item), now: NOW, onComplete }));
+    });
+    const [ring] = renderer.root.findAll((node) => node.props.onPress === onComplete && node.props.style);
+    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(colors.checkRing);
+  });
 });
