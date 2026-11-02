@@ -3,9 +3,11 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { PressableScale } from "./PressableScale";
 import { colors, radii, spacing, type } from "../config/theme";
 
+type Variant = "primary" | "secondary" | "inversePrimary" | "inverseSecondary";
+
 type Props = {
   label: string;
-  variant: "primary" | "secondary";
+  variant: Variant;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -18,8 +20,9 @@ const BUTTON_HEIGHT = 50;
 const CHROME_MAX_FONT_SCALE = 1.3;
 const DISABLED_OPACITY = 0.4;
 
-// DESIGN_SPEC.md section 5 Buttons: primary and secondary. Loading keeps the
-// label in layout but invisible, so the spinner over it leaves the size alone.
+// DESIGN_SPEC.md section 5 Buttons: primary and secondary, plus their inverse
+// pair for ink screens. Loading keeps the label in layout but invisible, so
+// the spinner over it leaves the size alone.
 export function ActionButton({
   label,
   variant,
@@ -29,7 +32,7 @@ export function ActionButton({
   testID,
   style,
 }: Props) {
-  const primary = variant === "primary";
+  const look = variants[variant];
   const blocked = disabled || loading;
 
   return (
@@ -43,22 +46,19 @@ export function ActionButton({
       style={style}
       contentStyle={[
         styles.button,
-        primary ? styles.primary : styles.secondary,
+        look.ground,
         disabled && styles.disabled,
       ]}
     >
       <Text
-        style={[styles.label, primary ? styles.labelPrimary : styles.labelSecondary, loading && styles.hidden]}
+        style={[styles.label, look.label, loading && styles.hidden]}
         maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
       >
         {label}
       </Text>
       {loading ? (
         <View style={styles.spinner}>
-          <ActivityIndicator
-            size="small"
-            color={primary ? colors.white : colors.text}
-          />
+          <ActivityIndicator size="small" color={look.spinner} />
         </View>
       ) : null}
     </PressableScale>
@@ -79,6 +79,13 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: colors.fill,
   },
+  inversePrimary: {
+    backgroundColor: colors.inverseText,
+  },
+  inverseSecondary: {
+    borderWidth: 1,
+    borderColor: colors.inverseHairline,
+  },
   disabled: {
     opacity: DISABLED_OPACITY,
   },
@@ -92,6 +99,12 @@ const styles = StyleSheet.create({
   labelSecondary: {
     color: colors.text,
   },
+  labelInversePrimary: {
+    color: colors.inverseBg,
+  },
+  labelInverseSecondary: {
+    color: colors.inverseText,
+  },
   hidden: {
     opacity: 0,
   },
@@ -101,3 +114,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+const variants = {
+  primary: { ground: styles.primary, label: styles.labelPrimary, spinner: colors.white },
+  secondary: { ground: styles.secondary, label: styles.labelSecondary, spinner: colors.text },
+  inversePrimary: {
+    ground: styles.inversePrimary,
+    label: styles.labelInversePrimary,
+    spinner: colors.inverseBg,
+  },
+  inverseSecondary: {
+    ground: styles.inverseSecondary,
+    label: styles.labelInverseSecondary,
+    spinner: colors.inverseText,
+  },
+} as const;

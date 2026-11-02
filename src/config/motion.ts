@@ -6,13 +6,11 @@ import { recordButton, shadows } from "./theme";
 export const duration = {
   instant: 100, // press-in dips (checkbox pre-bounce, send button press)
   fast: 150, // small state flips (press tint, action-link fade)
-  base: 200, // most crossfades/entries (icon swap, border color, glow intensify start)
+  base: 200, // most crossfades/entries (icon swap, border color)
   medium: 250, // clarification row entry
   slow: 300, // message appear, record button morph
-  glowIntensify: 500, // record background glow 0.12 -> 0.25 while recording
   rotatingRing: 2000, // record: solid ring 360deg loop
   ringPulse: 3000, // record: pulse ring scale/opacity loop
-  glowBreathe: 4000, // record: idle background glow breathing loop
   logoFloat: 4000, // login logo float loop
 
   // ANIMATION_SPEC.md LOGIN/REGISTER > Input Focus: same 200ms value as
@@ -129,26 +127,6 @@ export const pulseRing: {
   opacityFrom: 0.5,
   opacityTo: 0,
   count: 3,
-};
-
-// ANIMATION_SPEC.md RECORD > Background Glow (idle breathing) and
-// Recording State (glow intensify). Two distinct ranges, not one. Not
-// `as const` for the same reason as `pulseRing` above.
-export const recordGlow: {
-  idleOpacityFrom: number;
-  idleOpacityTo: number;
-  recordingOpacityFrom: number;
-  recordingOpacityTo: number;
-  size: number;
-} = {
-  idleOpacityFrom: 0.08,
-  idleOpacityTo: 0.15,
-  recordingOpacityFrom: 0.12,
-  recordingOpacityTo: 0.25,
-  // Soft radial behind the button, not a screen-filling blob — derived from
-  // recordButton.outerSize (176) x 1.5, not the spec's literal value (the
-  // spec doesn't size this explicitly).
-  size: recordButton.outerSize * 1.5,
 };
 
 // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "Shadow intensity

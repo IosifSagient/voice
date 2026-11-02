@@ -176,7 +176,10 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ## RECORD
 
+No background glow: the ground is plain `inverseBg` (DESIGN_SPEC.md section 6, Record).
+
 ### Pulse Rings (3 concentric)
+- Colour: `inverseText`
 - Ring 1: `scale` 1.0→1.6, `opacity` 0.5→0, duration 3000ms, loop infinite
 - Ring 2: same, but starts 500ms delayed
 - Ring 3: same, but starts 1000ms delayed
@@ -196,9 +199,13 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 - Rings resume pulsing
 - Icon: stop → mic crossfade, 200ms
 
-### Write Input Expand
-- On focus: input `height` expands 44→120, 250ms spring
-- Keyboard-aware: entire bottom section slides up with keyboard
+### Text Mode
+- A separate text mode (no expand): "Γράψε σημείωση" swaps the voice controls for a full-height input, with no animation of its own
+- Keyboard-aware: the mode sits above the keyboard
+
+### Reduced Motion
+- Pulse rings: one static ring. Recording ring: no rotation
+- Button morph, icon crossfade and timer entry: (5c)
 
 ---
 

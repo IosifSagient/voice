@@ -287,7 +287,7 @@ Text only: no emoji and no illustration. Title in `body` and `ink2`, hint in `me
 
 Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loading replaces the label with a small `ActivityIndicator` and keeps the button's width.
 
-`ActionButton` draws the primary and secondary rows: `PressableScale`, `accessibilityRole="button"`, label at the 1.3 multiplier, at least 50 high so a wrapped label can grow. While loading, the label stays in layout but invisible under the spinner, so the size never changes, the press is blocked and VoiceOver hears it as busy. `HomeEmptyState` still draws its own secondary button until it moves onto this.
+`ActionButton` draws the primary, secondary, inverse primary and inverse secondary rows: `PressableScale`, `accessibilityRole="button"`, label at the 1.3 multiplier, at least 50 high so a wrapped label can grow. While loading, the label stays in layout but invisible under the spinner, so the size never changes, the press is blocked and VoiceOver hears it as busy. `HomeEmptyState` still draws its own secondary button until it moves onto this.
 
 ### TextField
 
@@ -501,6 +501,24 @@ Pushed from the Home avatar. It has no bold move of its own and stays quiet.
 | Loading | No message | The section label alone, no rows and no spinner |
 | Permission granted, no writable calendar | "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής." | None |
 
+### Record
+
+Pushed from the capture button and the widget. An inverse screen: its one bold move is the central record control on a plain ink ground. Built in three increments: 5a the static screen, (5b) the result card, (5c) press feedback, accessibility, motion paths and copy.
+
+- **Ground:** a plain `inverseBg` view. No gradient and no background glow.
+- **Header:** the native header in `inverseBg`, with no shadow and an empty title. The back chevron stays, in `paper` (`inverseText`), with the root stack's minimal back display, so it carries no "Back" label.
+- **Title:** "Νέα σημείωση" in the body, not the header: `displaySmall` in `inverseText`, `accessibilityRole="header"`, left-aligned inside the 24 gutter. It is static and never changes with the recording state.
+- **Status line:** its own line above the hero button, in `meta` (13/18, the `homeMeta` token) and `inverseMuted`. It keeps a fixed-height box so the button doesn't move between states (revisited in 5c). While recording it becomes the timer row: an 8pt `inverseError` dot, 8 before the timer text in `inverseText`. While a run is in flight a small spinner in `inverseText` sits 8 before it.
+- **Hero button:** 156pt, inside the 176pt ring stage. Idle: a solid `paper` (`inverseText`) circle with an `ink` mic icon. Recording: `inverseError` fill with an `ink` stop icon, morphing to the rounded square. No gradient and no shadow, coloured or neutral. The morph spring, icon crossfade, timer entry and 0.72 press opacity are unchanged for now (5c).
+- **Rings:** the three pulse rings in `inverseText`, looping as before. The recording ring keeps its `inverseError` arc.
+- **Buttons:** `ActionButton`'s inverse variants (section 5, Buttons), 50 high, radius 25. "Δόμηση" is `inversePrimary`; "Άκυρο", "Παραχώρηση πρόσβασης" / "Άνοιγμα Ρυθμίσεων" and "Δοκιμάστε ξανά" are `inverseSecondary`, since none is the only action on screen. The "Γράψε σημείωση" toggle is drawn as `inverseSecondary` locally, keeping its pencil icon and its longer VoiceOver label.
+- **Text mode:** a separate mode, not an expanding input. The input fills the space above its buttons: `paper` text in `body` (16/24, the `homeBody` token) on `inverseFill`, a 1pt `inverseHairline` border, radius `fieldMultiline`, placeholder in `inverseMuted`. "Δόμηση" over "Άκυρο", 8 apart. While it builds, a spinner in `inverseText` over the status text replaces both.
+- **Messages:** the permission hint and the empty message in `meta` and `inverseMuted`; errors in `meta` and `inverseError`. All centred, 24 from the gutter edges.
+- **Spacing:** the 24 gutter; spacing from the 4–24 scale only, with `spacing.listBottomInset` below the voice-mode content to clear the home indicator.
+- **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered only while Record is focused, so a screen pushed over it (NoteDetail) keeps its own dark status bar.
+- **Result card:** (5b).
+- **Press feedback, VoiceOver announcements, reduced-motion paths for the morph, icon and timer, timer format and copy fixes:** (5c).
+
 ---
 
 ## 7. Motion
@@ -591,8 +609,10 @@ Keep these until the component and its test change together.
 | `gradientHeader` | 3 | Remove | `paper` |
 | `gradientButton` | 0 | Removed in Chat 3b | `ink` |
 | `gradientUserBubble` | 0 | Removed in Chat 3b | `ink` |
-| `gradients.recordScreen`, `gradients.auth` | 1 each | Remove | `inverseBg` |
-| `gradients.recordButton`, `gradients.authButton` | 1 each | Remove | `paper` |
+| `gradients.recordScreen` | 0 | Removed in Record 5a | `inverseBg` |
+| `gradients.recordButton` | 0 | Removed in Record 5a | `paper` |
+| `gradients.auth` | 1 | Remove | `inverseBg` |
+| `gradients.authButton` | 1 | Remove | `paper` |
 | `inverseBgCard`, `inverseBgElevated`, `inverseAccentMuted`, `inverseRecordingMuted`, `inversePersonText`, `inversePersonBg`, `inverseTopicText`, `inverseTopicBg`, `inverseDueText`, `inverseDueBg`, `inverseBorder`, `inverseBorderFaint` | 0 | Remove | None |
 
 Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayText`, `todayFill`, `done`, `inverseMuted`.
@@ -602,7 +622,7 @@ Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayTe
 | Current | Refs | New |
 |---|---|---|
 | `displaySerif` | 2, in the `App.tsx` header | `title`: this header moves to Inter |
-| `titleSerif` | 0 | `displaySmall` |
+| `titleSerif` | 0 | Renamed in Record 5a: `displaySmall` |
 | `bodyReading` | 0 | Remove: note bodies use `body` |
 | `headline` | 3 | `title` |
 | `bodyLarge` | 3 | `body` |
@@ -634,7 +654,7 @@ Also:
 | `shadows.light.card` | 1 | Remove: list rows have no shadow |
 | `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
 | `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
-| `shadows.dark.fab` | 3 | Stays while RecordScreen's button uses it. `fabShadow` was removed with RecordFab |
+| `shadows.dark.fab` | 0 | Removed in Record 5a, with the button's red recording shadow. `fabShadow` was removed with RecordFab |
 | `recordButton` | 19 | Stays. Colors become `paper` and `ink` |
 
 ### Behavior that must change
@@ -658,7 +678,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record's static screen is defined in the "Record" subsection, with its result card (5b) and interaction pass (5c) still to come. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

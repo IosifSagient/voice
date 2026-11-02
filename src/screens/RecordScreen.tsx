@@ -11,7 +11,7 @@ import {
   Platform,
   Linking,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -22,15 +22,16 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
 import { useRecorder } from "../hooks/useRecorder";
 import { usePipelineRun } from "../hooks/usePipelineRun";
 import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { NoteCard } from "../components/NoteCard";
+import { ActionButton } from "../components/ActionButton";
 import { PulseRings, RotatingRing } from "../components/PulseRings";
-import { RecordBackgroundGlow } from "../components/RecordBackgroundGlow";
-import { colors, spacing, type, radii, recordButton, gradients, shadows } from "../config/theme";
+import { colors, spacing, type, radii, recordButton } from "../config/theme";
 import { duration, spring, recordButtonRadius } from "../config/motion";
 
 // Icon crossfade (ANIMATION_SPEC.md RECORD > Record Button Press / Stop
@@ -79,7 +80,7 @@ function RecordingTimerText({ elapsed }: { elapsed: number }) {
   return (
     <Animated.View style={[styles.recordingRow, style]}>
       <View style={styles.recordingDot} />
-      <Text style={styles.statusText}>Εγγραφή… {elapsed}s</Text>
+      <Text style={styles.timerText}>Εγγραφή… {elapsed}s</Text>
     </Animated.View>
   );
 }
@@ -103,13 +104,14 @@ export function RecordScreen({ navigation }: Props) {
   const [textEntry, setTextEntry] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
   const headerHeight = useHeaderHeight();
+  const isFocused = useIsFocused();
   const handleToggleCalendar = useCalendarToggle(note, setNote);
 
   // Button morph (ANIMATION_SPEC.md RECORD > Record Button Press / Stop
   // Recording): borderRadius spring between idle (full circle) and
   // recording (rounded square). Stays inline — tightly coupled to
-  // isRecording, shared by both the button's shadow-casting wrapper and its
-  // fill-clip mask below so the two never animate out of sync.
+  // isRecording, shared by both the button's wrapper and its fill-clip mask
+  // below so the two never animate out of sync.
   const morphRadius = useSharedValue(
     isRecording ? recordButtonRadius.recording : recordButtonRadius.idle
   );
@@ -159,17 +161,19 @@ export function RecordScreen({ navigation }: Props) {
   const startDisabled = !isRecording && !permissionGranted;
 
   return (
-    <LinearGradient
-      colors={gradients.recordScreen.colors}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.root}
-    >
+    <View testID="record-ground" style={styles.root}>
+      {/* Only while focused: a screen pushed on top (NoteDetail) keeps its
+          own status bar, since unmounting this restores the default. */}
+      {isFocused && <StatusBar style="light" />}
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={headerHeight}
       >
+        <Text style={styles.title} accessibilityRole="header">
+          Νέα σημείωση
+        </Text>
+
         {/* ── VOICE MODE ──────────────────────────────────────────── */}
         {!showTextEntry && (
           <ScrollView
@@ -182,8 +186,8 @@ export function RecordScreen({ navigation }: Props) {
                 that centering real (see bottomRegion below for the other half
                 of the split). alignItems/justifyContent live on this wrapper,
                 never on buttonStage — buttonStage's fixed 176x176 is
-                load-bearing for RecordBackgroundGlow/ringLayer's absolute
-                top:50%/left:50% anchoring inside it. */}
+                load-bearing for the rings' absolute top:50%/left:50%
+                anchoring inside it. */}
             <View style={styles.centerRegion}>
               {/* Status line */}
               <View style={styles.statusBox}>
@@ -191,7 +195,7 @@ export function RecordScreen({ navigation }: Props) {
                   <RecordingTimerText elapsed={elapsed} />
                 ) : busy ? (
                   <>
-                    <ActivityIndicator size="small" color={colors.accentVivid} style={styles.spinner} />
+                    <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
                     <Text style={styles.statusText}>
                       {phase === "transcribing" ? "Απομαγνητοφώνηση…" : "Δόμηση σημείωσης…"}
                     </Text>
@@ -213,21 +217,14 @@ export function RecordScreen({ navigation }: Props) {
 
               {/* Hero record button */}
               <View style={styles.buttonStage}>
-                {/* Render order is the stacking order: glow (furthest back),
-                    then the ring layer, then the button — all three share
-                    buttonStage as their positioning parent so top:50%/left:50%
-                    anchors to the button's actual center, not the screen's. */}
-                <RecordBackgroundGlow isRecording={isRecording} />
+                {/* Render order is the stacking order: the ring layer, then
+                    the button — both share buttonStage as their positioning
+                    parent so top:50%/left:50% anchors to the button's actual
+                    center, not the screen's. */}
                 <View style={styles.ringLayer} pointerEvents="none">
                   {isRecording ? <RotatingRing /> : <PulseRings />}
                 </View>
-                <Animated.View
-                  style={[
-                    styles.buttonMorph,
-                    isRecording && styles.buttonMorphRecording,
-                    morphStyle,
-                  ]}
-                >
+                <Animated.View style={[styles.buttonMorph, morphStyle]}>
                   <Pressable
                     onPress={isRecording ? handleStop : handleStart}
                     disabled={busy || startDisabled}
@@ -240,16 +237,10 @@ export function RecordScreen({ navigation }: Props) {
                     ]}
                   >
                     <Animated.View style={[styles.buttonFillClip, morphStyle]}>
-                      {isRecording ? (
-                        <View style={styles.buttonFillRecording} />
-                      ) : (
-                        <LinearGradient
-                          colors={gradients.recordButton.colors}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={styles.buttonFillGradient}
-                        />
-                      )}
+                      <View
+                        testID="record-button-fill"
+                        style={[styles.buttonFill, isRecording && styles.buttonFillRecording]}
+                      />
                     </Animated.View>
                     <RecordIcon isRecording={isRecording} />
                   </Pressable>
@@ -260,10 +251,12 @@ export function RecordScreen({ navigation }: Props) {
             {/* Bottom-anchored region — sibling after centerRegion, not
                 inside it: centerRegion's flex:1 leaves this pinned to the
                 bottom of voiceContainer's flexGrow:1 space. voiceContainer's
-                existing paddingBottom:60 is the bottom gap — do not add
-                another one here, it would stack. */}
+                paddingBottom is the bottom gap — do not add another one here,
+                it would stack. */}
             <View style={styles.bottomRegion}>
-              {/* Text entry toggle — only when idle */}
+              {/* Text entry toggle — only when idle. Drawn locally in the
+                  inverseSecondary look: ActionButton has no icon and reads
+                  its visible label, and this one's VoiceOver label is longer. */}
               {!isRecording && !busy && phase !== "done" && (
                 <Pressable
                   onPress={() => setShowTextEntry(true)}
@@ -272,7 +265,7 @@ export function RecordScreen({ navigation }: Props) {
                   hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
                   style={({ pressed }) => [styles.textToggle, pressed && styles.buttonPressed]}
                 >
-                  <Ionicons name="pencil-outline" size={16} color={colors.white} />
+                  <Ionicons name="pencil-outline" size={16} color={colors.inverseText} />
                   <Text style={styles.textToggleText}>Γράψε σημείωση</Text>
                 </Pressable>
               )}
@@ -284,17 +277,12 @@ export function RecordScreen({ navigation }: Props) {
                       ? "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις."
                       : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις."}
                   </Text>
-                  <Pressable
+                  <ActionButton
                     testID="record-permission-action"
+                    variant="inverseSecondary"
+                    label={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων"}
                     onPress={canAskAgain ? requestPermission : () => Linking.openSettings()}
-                    accessibilityRole="button"
-                    accessibilityLabel={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων"}
-                    style={({ pressed }) => [styles.permissionBtn, pressed && styles.buttonPressed]}
-                  >
-                    <Text style={styles.permissionBtnText}>
-                      {canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων"}
-                    </Text>
-                  </Pressable>
+                  />
                 </View>
               )}
 
@@ -308,15 +296,13 @@ export function RecordScreen({ navigation }: Props) {
                 <>
                   <Text style={styles.errorText}>{error}</Text>
                   {canRetry && (
-                    <Pressable
+                    <ActionButton
                       testID="record-retry"
+                      variant="inverseSecondary"
+                      label="Δοκιμάστε ξανά"
                       onPress={retry}
-                      accessibilityRole="button"
-                      accessibilityLabel="Δοκιμάστε ξανά"
-                      style={({ pressed }) => [styles.retryBtn, pressed && styles.buttonPressed]}
-                    >
-                      <Text style={styles.retryBtnText}>Δοκιμάστε ξανά</Text>
-                    </Pressable>
+                      style={styles.retryBtn}
+                    />
                   )}
                 </>
               )}
@@ -339,7 +325,7 @@ export function RecordScreen({ navigation }: Props) {
           <View style={styles.textModeContainer}>
             {busy ? (
               <View style={styles.textModeBusy}>
-                <ActivityIndicator size="small" color={colors.accentVivid} />
+                <ActivityIndicator size="small" color={colors.inverseText} />
                 <Text style={styles.statusText}>Δόμηση σημείωσης…</Text>
               </View>
             ) : (
@@ -353,48 +339,48 @@ export function RecordScreen({ navigation }: Props) {
                   autoFocus
                   textAlignVertical="top"
                   placeholder="Γράψε τη σημείωσή σου εδώ…"
-                  placeholderTextColor={colors.inverseTextMuted}
+                  placeholderTextColor={colors.inverseMuted}
                 />
                 <View style={styles.textModeActions}>
-                  <Pressable
+                  <ActionButton
+                    variant="inversePrimary"
+                    label="Δόμηση"
                     onPress={handleTextBuild}
                     disabled={!textEntry.trim()}
-                    style={({ pressed }) => [
-                      styles.buildBtn,
-                      !textEntry.trim() && styles.buildBtnDisabled,
-                      pressed && styles.buttonPressed,
-                    ]}
-                  >
-                    <Text style={styles.buildBtnText}>Δόμηση</Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <ActionButton
+                    variant="inverseSecondary"
+                    label="Άκυρο"
                     onPress={() => { setShowTextEntry(false); setTextEntry(""); }}
-                    style={({ pressed }) => [styles.cancelLink, pressed && styles.buttonPressed]}
-                  >
-                    <Text style={styles.cancelLinkText}>Άκυρο</Text>
-                  </Pressable>
+                  />
                 </View>
               </>
             )}
           </View>
         )}
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: colors.inverseBg },
   kav: { flex: 1 },
+  title: {
+    ...type.displaySmall,
+    color: colors.inverseText,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+  },
 
   // ── Voice mode ──────────────────────────────────────────────────
   screen: { flex: 1 },
   voiceContainer: {
     flexGrow: 1,
     alignItems: "center",
-    paddingTop: spacing.xxxl,
-    paddingHorizontal: spacing.base,
-    paddingBottom: 60,
+    paddingTop: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.listBottomInset,
   },
   centerRegion: {
     flex: 1,
@@ -403,6 +389,7 @@ const styles = StyleSheet.create({
   },
   bottomRegion: {
     alignItems: "center",
+    alignSelf: "stretch",
   },
   statusBox: {
     flexDirection: "row",
@@ -419,8 +406,12 @@ const styles = StyleSheet.create({
   },
   spinner: { marginRight: spacing.sm },
   statusText: {
-    ...type.metaLarge,
-    color: colors.inverseTextMuted,
+    ...type.homeMeta,
+    color: colors.inverseMuted,
+  },
+  timerText: {
+    ...type.homeMeta,
+    color: colors.inverseText,
   },
   buttonStage: {
     width: recordButton.outerSize,
@@ -434,17 +425,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // Shadow-casting wrapper — borderRadius is animated (morphStyle), so it
-  // carries no static radius of its own. Kept separate from buttonInner
-  // (the Pressable) so overflow:hidden on buttonFillClip below never clips
-  // this view's shadow.
+  // borderRadius is animated (morphStyle), so the wrapper carries no static
+  // radius of its own.
   buttonMorph: {
     width: recordButton.innerSize,
     height: recordButton.innerSize,
-    ...shadows.dark.fab,
-  },
-  buttonMorphRecording: {
-    shadowColor: colors.inverseError,
   },
   buttonInner: {
     flex: 1,
@@ -457,11 +442,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     overflow: "hidden",
   },
-  buttonFillGradient: {
+  buttonFill: {
     ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.inverseText,
   },
   buttonFillRecording: {
-    ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.inverseError,
   },
   iconStack: {
@@ -477,80 +462,60 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  // ActionButton's inverseSecondary look (DESIGN_SPEC.md section 5 Buttons).
   textToggle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.inverseGlass,
+    justifyContent: "center",
+    gap: spacing.sm,
+    minHeight: 50,
+    paddingHorizontal: spacing.xl,
     borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
-    borderRadius: radii.pill,
+    borderColor: colors.inverseHairline,
+    borderRadius: radii.activeTab,
   },
   textToggleText: {
-    ...type.meta,
-    color: colors.white,
+    ...type.button,
+    color: colors.inverseText,
   },
   errorText: {
-    ...type.meta,
+    ...type.homeMeta,
     color: colors.inverseError,
     marginTop: spacing.xl,
     textAlign: "center",
     paddingHorizontal: spacing.xl,
   },
   emptyText: {
-    ...type.meta,
-    color: colors.inverseTextMuted,
+    ...type.homeMeta,
+    color: colors.inverseMuted,
     marginTop: spacing.xl,
     textAlign: "center",
     paddingHorizontal: spacing.xl,
   },
   retryBtn: {
     marginTop: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.inverseGlass,
-    borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
-    borderRadius: radii.pill,
-  },
-  retryBtnText: {
-    ...type.meta,
-    color: colors.white,
   },
   permissionBox: {
     alignItems: "center",
     gap: spacing.sm,
+    marginTop: spacing.md,
   },
   permissionHint: {
-    ...type.meta,
-    color: colors.inverseTextMuted,
+    ...type.homeMeta,
+    color: colors.inverseMuted,
     textAlign: "center",
     paddingHorizontal: spacing.xl,
   },
-  permissionBtn: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.inverseGlass,
-    borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
-    borderRadius: radii.pill,
-  },
-  permissionBtnText: {
-    ...type.meta,
-    color: colors.white,
-  },
   cardWrapper: {
     width: "100%",
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
   },
 
   // ── Text mode ───────────────────────────────────────────────────
   textModeContainer: {
     flex: 1,
-    padding: spacing.base,
-    paddingBottom: spacing.base,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.base,
   },
   textModeBusy: {
     flex: 1,
@@ -559,41 +524,17 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   textInput: {
-    ...type.body,
+    ...type.homeBody,
     flex: 1,
-    color: colors.white,
-    backgroundColor: colors.inverseGlass,
-    borderRadius: radii.lg,
+    color: colors.inverseText,
+    backgroundColor: colors.inverseFill,
+    borderRadius: radii.fieldMultiline,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
+    borderColor: colors.inverseHairline,
   },
   textModeActions: {
     paddingTop: spacing.sm,
     gap: spacing.sm,
-  },
-  buildBtn: {
-    backgroundColor: colors.accentVivid,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-  },
-  buildBtnDisabled: { opacity: 0.4 },
-  buildBtnText: {
-    ...type.buttonSmall,
-    color: colors.inverseBg,
-  },
-  cancelLink: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.md,
-    backgroundColor: colors.inverseGlass,
-    borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
-    borderRadius: radii.pill,
-  },
-  cancelLinkText: {
-    ...type.meta,
-    color: colors.white,
   },
 });

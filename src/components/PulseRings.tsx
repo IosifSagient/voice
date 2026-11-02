@@ -90,8 +90,7 @@ export function RotatingRing() {
 // Explicit top:50%/left:50% + negative half-dimension margin, not bare
 // `position:"absolute"` with no insets — the latter depends on Yoga's
 // alignment-based placement for absolute children with no top/left/right/
-// bottom, a fragile pattern to build on. This matches the technique
-// RecordBackgroundGlow already uses.
+// bottom, a fragile pattern to build on.
 const styles = StyleSheet.create({
   ring: {
     position: "absolute",
@@ -103,7 +102,7 @@ const styles = StyleSheet.create({
     marginTop: -recordButton.outerSize / 2,
     borderRadius: recordButton.outerRadius,
     borderWidth: 1.5,
-    borderColor: colors.accentVivid,
+    borderColor: colors.inverseText,
   },
   reducedMotionRing: {
     opacity: pulseRing.opacityFrom,

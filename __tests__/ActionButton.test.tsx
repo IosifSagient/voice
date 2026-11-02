@@ -86,3 +86,62 @@ describe("ActionButton", () => {
     expect(loading.button.props.accessibilityState).toEqual({ disabled: true, busy: true });
   });
 });
+
+describe("ActionButton — inverse variants", () => {
+  it("inversePrimary: paper ground, ink label in the button style, 50 high, radius 25", () => {
+    const { content, label } = render({ variant: "inversePrimary" });
+    expect(content).toMatchObject({
+      backgroundColor: colors.inverseText,
+      minHeight: 50,
+      borderRadius: 25,
+    });
+    expect(content.borderWidth).toBeUndefined();
+    expect(label).toMatchObject({
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 16,
+      color: colors.inverseBg,
+    });
+  });
+
+  it("inverseSecondary: no fill, inverseHairline border, paper label, 50 high, radius 25", () => {
+    const { content, label } = render({ variant: "inverseSecondary" });
+    expect(content.backgroundColor).toBeUndefined();
+    expect(content).toMatchObject({
+      borderWidth: 1,
+      borderColor: colors.inverseHairline,
+      minHeight: 50,
+      borderRadius: 25,
+    });
+    expect(label).toMatchObject({
+      fontFamily: "Inter_600SemiBold",
+      fontSize: 16,
+      color: colors.inverseText,
+    });
+  });
+
+  it.each(["inversePrimary", "inverseSecondary"] as const)(
+    "%s: disabled blocks the press and dims to 0.4",
+    (variant) => {
+      const { button, content } = render({ variant, disabled: true });
+      expect(button.props.disabled).toBe(true);
+      expect(button.props.accessibilityState).toEqual({ disabled: true, busy: false });
+      expect(content.opacity).toBe(0.4);
+    },
+  );
+
+  it.each([
+    ["inversePrimary", colors.inverseBg],
+    ["inverseSecondary", colors.inverseText],
+  ] as const)("%s: loading shows a spinner over the kept label and blocks the press", (variant, spinner) => {
+    const idle = render({ variant });
+    const loading = render({ variant, loading: true });
+
+    const indicators = loading.root.findAllByType(ActivityIndicator);
+    expect(indicators).toHaveLength(1);
+    expect(indicators[0].props.color).toBe(spinner);
+    expect(loading.label.opacity).toBe(0);
+    expect(loading.content).toEqual(idle.content);
+    expect(loading.button.props.disabled).toBe(true);
+    expect(loading.button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+  });
+});

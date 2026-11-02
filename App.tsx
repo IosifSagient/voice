@@ -96,13 +96,12 @@ const rootStackOptions = {
 };
 
 // Record is an inverse (ink) screen, so its header matches the ground below it.
+// Its title lives in the screen body, so the header's is empty.
 const recordHeaderOptions = {
+  title: "",
   headerBackground: () => <View style={styles.recordHeaderBackground} />,
   headerTintColor: colors.inverseText,
-  headerTitleStyle: {
-    fontFamily: "Inter_600SemiBold",
-    color: colors.inverseText,
-  },
+  headerShadowVisible: false,
 };
 
 const linking: LinkingOptions<RootStackParamList> = {
@@ -300,7 +299,7 @@ export default function App() {
         <Stack.Screen
           name="Record"
           component={RecordScreen}
-          options={{ title: "Νέα σημείωση", ...recordHeaderOptions }}
+          options={recordHeaderOptions}
         />
         <Stack.Screen
           name="NoteDetail"

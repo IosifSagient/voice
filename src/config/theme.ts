@@ -82,15 +82,8 @@ export const colors = {
 } as const;
 
 // Cross-screen gradient stops (spec DESIGN_SPEC.md) not tied to a single
-// light/dark namespace. Record-only for now.
+// light/dark namespace. Auth-only for now.
 export const gradients = {
-  recordScreen: {
-    colors: ["#16181B", "#16181B"] as [string, string],
-  },
-  recordButton: {
-    colors: ["#FAFAF8", "#FAFAF8", "#FAFAF8"] as [string, string, string],
-  },
-
   // Auth screen (spec DESIGN_SPEC.md LOGIN/REGISTER) — dark gradient bg and
   // submit-button gradient.
   auth: {
@@ -121,12 +114,6 @@ export const spacing = {
 // font files, a numeric fontWeight on top causes RN to synthesize a
 // (wrong) weight on Android instead of picking the loaded file.
 export const type = {
-  titleSerif: {
-    fontFamily: "Literata_500Medium",
-    fontSize: 22,
-    lineHeight: 28,
-    color: colors.inverseText,
-  },
   // Note bodies in NoteDetail.
   bodyReading: {
     fontFamily: "Literata_400Regular",
@@ -231,6 +218,13 @@ export const type = {
     lineHeight: 48,
     color: colors.text,
   },
+  // Record and Lock titles: set `inverseText` at the call site.
+  displaySmall: {
+    fontFamily: "Literata_400Regular",
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.text,
+  },
   title: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 17,
@@ -331,17 +325,6 @@ export const shadows = {
       shadowOpacity: 0.12,
       shadowRadius: 12,
       elevation: 4,
-    },
-  },
-
-  // RecordScreen's button.
-  dark: {
-    fab: {
-      shadowColor: "#16181B",
-      shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.4,
-      shadowRadius: 20,
-      elevation: 8,
     },
   },
 

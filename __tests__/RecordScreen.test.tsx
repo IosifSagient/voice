@@ -7,6 +7,11 @@ import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
 import { getPermissionStatus, ensurePermission, scheduleReminder, cancelReminder } from '../src/services/notifications';
 import type { Note } from '../src/types/note';
+import { StyleSheet, Text } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { useIsFocused } from '@react-navigation/native';
+import { colors, type } from '../src/config/theme';
 
 jest.mock('../src/hooks/useRecorder', () => ({
   useRecorder: jest.fn(),
@@ -49,6 +54,16 @@ jest.mock('@react-navigation/elements', () => {
   };
 });
 
+// RecordScreen renders outside a navigator here; focus is set per test.
+jest.mock('@react-navigation/native', () => {
+  const actual = jest.requireActual('@react-navigation/native');
+  return {
+    ...actual,
+    useIsFocused: jest.fn(() => true),
+  };
+});
+
+const mockUseIsFocused = useIsFocused as jest.Mock;
 const mockUseRecorder = useRecorder as jest.Mock;
 const mockTranscribe = transcribe as jest.Mock;
 const mockExtractNote = extractNote as jest.Mock;
@@ -123,6 +138,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockUseIsFocused.mockReturnValue(true);
   mockGetPermissionStatus.mockResolvedValue({ granted: true });
   setRecorderState();
 });
@@ -410,5 +426,71 @@ describe('RecordScreen — transcription failure retry (#2)', () => {
     await flushMicrotasks();
 
     expect(renderer.root.findAllByProps({ testID: 'record-retry' })).toHaveLength(0);
+  });
+});
+
+describe('RecordScreen — B2 static screen (5a)', () => {
+  function fillColor(renderer: ReactTestRenderer) {
+    const fill = renderer.root.findByProps({ testID: 'record-button-fill' });
+    return StyleSheet.flatten(fill.props.style).backgroundColor;
+  }
+
+  it('renders a plain inverseBg ground with no gradient', async () => {
+    const renderer = await renderScreen();
+
+    expect(renderer.root.findAllByType(LinearGradient)).toHaveLength(0);
+    const ground = renderer.root.findByProps({ testID: 'record-ground' });
+    expect(StyleSheet.flatten(ground.props.style).backgroundColor).toBe(colors.inverseBg);
+  });
+
+  it('titles the body «Νέα σημείωση» as a header in displaySmall on ink', async () => {
+    const renderer = await renderScreen();
+
+    const title = renderer.root
+      .findAllByType(Text)
+      .find((node) => node.props.children === 'Νέα σημείωση');
+    expect(title).toBeDefined();
+    expect(title!.props.accessibilityRole).toBe('header');
+    expect(StyleSheet.flatten(title!.props.style)).toMatchObject({
+      fontFamily: type.displaySmall.fontFamily,
+      fontSize: 28,
+      lineHeight: 34,
+      color: colors.inverseText,
+    });
+  });
+
+  it('renders a light status bar while focused', async () => {
+    const renderer = await renderScreen();
+
+    const bars = renderer.root.findAllByType(StatusBar);
+    expect(bars).toHaveLength(1);
+    expect(bars[0].props.style).toBe('light');
+  });
+
+  it('renders no status bar of its own while a screen is pushed on top', async () => {
+    mockUseIsFocused.mockReturnValue(false);
+    const renderer = await renderScreen();
+
+    expect(renderer.root.findAllByType(StatusBar)).toHaveLength(0);
+  });
+
+  it('fills the hero button paper when idle and inverseError while recording', async () => {
+    const idle = await renderScreen();
+    expect(fillColor(idle)).toBe(colors.inverseText);
+
+    setRecorderState({ isRecording: true, uri: 'file://rec.m4a' });
+    const recording = await renderScreen();
+    expect(fillColor(recording)).toBe(colors.inverseError);
+  });
+
+  it('renders no background glow behind the button', async () => {
+    const renderer = await renderScreen();
+
+    const glows = renderer.root.findAll(
+      (node) =>
+        typeof node.type === 'function' &&
+        (node.type as { name?: string }).name === 'RecordBackgroundGlow'
+    );
+    expect(glows).toHaveLength(0);
   });
 });
