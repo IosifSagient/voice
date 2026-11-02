@@ -60,8 +60,7 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       {/* No header/nav chrome renders inside this Modal — it's a full-screen
           overlay above the entire app, not content nested under a screen
-          header — so no keyboardVerticalOffset is needed (same reasoning as
-          AuthScreen's KeyboardAvoidingView, which also has none; ChatScreen/
+          header — so no keyboardVerticalOffset is needed (ChatScreen/
           RecordScreen only need one because they sit BELOW a real header
           within their own screen). The backdrop stays a plain absolute-fill
           sibling — ignoring the padding this adds is fine, it's just a

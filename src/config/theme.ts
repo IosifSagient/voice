@@ -64,7 +64,6 @@ export const colors = {
   checkRing:          "#8A8F96",
   inverseBorder:      "#252A35",
   inverseBorderFaint: "#1C2130",
-  inverseBorderGlass: "rgba(255,255,255,0.15)",
   inverseHairline:    "rgba(255,255,255,0.15)",
 
   // Status
@@ -73,24 +72,10 @@ export const colors = {
   // Modal/sheet backdrop tint (e.g. TagFilterSheet).
   scrim: "rgba(22,24,27,0.45)",
 
-  // RecordScreen and Auth glass fill (dark-surface only).
-  inverseGlass: "rgba(255,255,255,0.10)",
+  // Field ground on ink screens (Record's text mode, Auth's TextField).
   inverseFill:  "rgba(255,255,255,0.10)",
 
   gradientHeader:     ["#FAFAF8", "#FAFAF8", "#FAFAF8"],
-} as const;
-
-// Cross-screen gradient stops (spec DESIGN_SPEC.md) not tied to a single
-// light/dark namespace. Auth-only for now.
-export const gradients = {
-  // Auth screen (spec DESIGN_SPEC.md LOGIN/REGISTER) — dark gradient bg and
-  // submit-button gradient.
-  auth: {
-    colors: ["#16181B", "#16181B", "#16181B"] as [string, string, string],
-  },
-  authButton: {
-    colors: ["#FAFAF8", "#FAFAF8"] as [string, string],
-  },
 } as const;
 
 // 4pt base spacing scale
@@ -275,8 +260,8 @@ export const radii = {
   card: 16,
   full: 9999,
 
-  // Auth screen glass form card (spec DESIGN_SPEC.md) — distinct from
-  // radii.card (16); do not conflate the two.
+  // TagFilterSheet's top corners — distinct from radii.card (16); do not
+  // conflate the two.
   cardLg: 20,
 
   // Floating tab bar and capture button (DESIGN_SPEC.md section 4).
@@ -300,16 +285,6 @@ export const radii = {
 
 // Neutral, subtle shadows (no colored glow).
 export const shadows = {
-  light: {
-    button: {
-      shadowColor: "#16181B",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 12,
-      elevation: 4,
-    },
-  },
-
   // Shared by the tab pill and capture button (DESIGN_SPEC.md section 4).
   floating: {
     shadowColor: "#16181B",

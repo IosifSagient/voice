@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +18,7 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { ActionButton } from "../components/ActionButton";
 import { TextField } from "../components/TextField";
+import { authErrorMessage } from "../lib/authErrorMessage";
 import { colors, spacing, type } from "../config/theme";
 
 const TITLE_MAX_FONT_SCALE = 1.2;
@@ -54,7 +56,15 @@ function AuthForm() {
         ? await signIn(email.trim(), password)
         : await signUp(email.trim(), password);
     setSubmitting(false);
-    if (authError) setError(authError.message);
+    if (authError) {
+      // The screen shows Greek copy, never the service's message; the raw
+      // error goes to the log. Announced here, once per failed submit, so a
+      // re-render or a mode switch never repeats it.
+      console.error("[AuthScreen:handleSubmit]", authError);
+      const message = authErrorMessage(authError);
+      setError(message);
+      AccessibilityInfo.announceForAccessibility(message);
+    }
   };
 
   const toggleMode = () => {

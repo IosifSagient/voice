@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   ScrollView,
@@ -99,7 +100,19 @@ async function flush() {
   await act(async () => {});
 }
 
+let errorLog: jest.SpyInstance;
+let announce: jest.SpyInstance;
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
+  errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
+  announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  // React Native's Jest setup already mocks this, so a spy keeps old calls.
+  errorLog.mockClear();
+  announce.mockClear();
   mockSignIn.mockReset();
   mockSignUp.mockReset();
   mockSignIn.mockResolvedValue({ error: null });
@@ -205,7 +218,7 @@ describe("AuthScreen: error", () => {
     screen.type("Κωδικός", "wrong");
     screen.submit("Σύνδεση");
     await flush();
-    expect(screen.showsText("Invalid login credentials")).toBe(true);
+    expect(screen.showsText("Κάτι πήγε στραβά, δοκίμασε ξανά.")).toBe(true);
   });
 
   it("clears the previous error when submitting again", async () => {
@@ -215,11 +228,11 @@ describe("AuthScreen: error", () => {
     screen.type("Κωδικός", "wrong");
     screen.submit("Σύνδεση");
     await flush();
-    expect(screen.showsText("Invalid login credentials")).toBe(true);
+    expect(screen.showsText("Κάτι πήγε στραβά, δοκίμασε ξανά.")).toBe(true);
 
     screen.submit("Σύνδεση");
     await flush();
-    expect(screen.showsText("Invalid login credentials")).toBe(false);
+    expect(screen.showsText("Κάτι πήγε στραβά, δοκίμασε ξανά.")).toBe(false);
   });
 });
 
@@ -244,10 +257,10 @@ describe("AuthScreen: switching mode", () => {
     screen.type("Κωδικός", "wrong");
     screen.submit("Σύνδεση");
     await flush();
-    expect(screen.showsText("Invalid login credentials")).toBe(true);
+    expect(screen.showsText("Κάτι πήγε στραβά, δοκίμασε ξανά.")).toBe(true);
 
     screen.toggle();
-    expect(screen.showsText("Invalid login credentials")).toBe(false);
+    expect(screen.showsText("Κάτι πήγε στραβά, δοκίμασε ξανά.")).toBe(false);
     expect(screen.email().props.value).toBe("a@b.gr");
     expect(screen.password().props.value).toBe("wrong");
   });
@@ -404,7 +417,7 @@ describe("AuthScreen: B2 look", () => {
     screen.type("Κωδικός", "wrong");
     screen.submit("Σύνδεση");
     await flush();
-    expect(style(textWith(screen, "Invalid login credentials"))).toMatchObject({
+    expect(style(textWith(screen, "Κάτι πήγε στραβά, δοκίμασε ξανά."))).toMatchObject({
       fontFamily: "Inter_400Regular",
       fontSize: 13,
       color: colors.inverseError,
@@ -417,5 +430,108 @@ describe("AuthScreen: B2 look", () => {
     expect(all()).not.toMatch(/έχετε/i);
     screen.toggle();
     expect(all()).not.toMatch(/έχετε/i);
+  });
+});
+
+// 7b: Greek error text, the log and the announcement.
+describe("AuthScreen: error text", () => {
+  const apiError = (code: string, message = "Some English message") => ({
+    error: { code, message, name: "AuthApiError", status: 400 },
+  });
+
+  async function failSignIn(screen: ReturnType<typeof render>) {
+    screen.submit("Σύνδεση");
+    await flush();
+  }
+
+  function filled() {
+    const screen = render();
+    screen.type("Email", "a@b.gr");
+    screen.type("Κωδικός", "wrong");
+    return screen;
+  }
+
+  it("shows the mapped Greek text and never the raw message", async () => {
+    mockSignIn.mockResolvedValue(apiError("invalid_credentials", "Invalid login credentials"));
+    const screen = filled();
+    await failSignIn(screen);
+    expect(screen.showsText("Λάθος email ή κωδικός.")).toBe(true);
+    expect(screen.showsText("Invalid login credentials")).toBe(false);
+  });
+
+  it("maps a sign-up error by its code", async () => {
+    mockSignUp.mockResolvedValue(apiError("weak_password"));
+    const screen = filled();
+    screen.toggle();
+    screen.submit("Εγγραφή");
+    await flush();
+    expect(screen.showsText("Ο κωδικός πρέπει να έχει τουλάχιστον 6 χαρακτήρες.")).toBe(true);
+  });
+
+  it("shows the offline text for a failed fetch", async () => {
+    mockSignIn.mockResolvedValue({
+      error: { name: "AuthRetryableFetchError", status: 0, message: "Network request failed" },
+    });
+    const screen = filled();
+    await failSignIn(screen);
+    expect(screen.showsText("Δεν υπάρχει σύνδεση στο ίντερνετ. Δοκίμασε ξανά.")).toBe(true);
+  });
+
+  it("logs the raw error once per failed submit", async () => {
+    const result = apiError("invalid_credentials", "Invalid login credentials");
+    mockSignIn.mockResolvedValue(result);
+    const screen = filled();
+    expect(errorLog).not.toHaveBeenCalled();
+    await failSignIn(screen);
+    expect(errorLog).toHaveBeenCalledTimes(1);
+    expect(errorLog).toHaveBeenCalledWith("[AuthScreen:handleSubmit]", result.error);
+  });
+
+  it("logs and announces nothing after a successful submit", async () => {
+    const screen = filled();
+    await failSignIn(screen);
+    expect(errorLog).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it("announces the mapped text once per failed submit", async () => {
+    mockSignIn.mockResolvedValue(apiError("invalid_credentials"));
+    const screen = filled();
+    await failSignIn(screen);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith("Λάθος email ή κωδικός.");
+  });
+
+  it("announces the same error again on a second failed submit", async () => {
+    mockSignIn.mockResolvedValue(apiError("invalid_credentials"));
+    const screen = filled();
+    await failSignIn(screen);
+    await failSignIn(screen);
+    expect(announce).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not announce on mount, on typing or on switching mode", async () => {
+    mockSignIn.mockResolvedValue(apiError("invalid_credentials"));
+    const screen = render();
+    expect(announce).not.toHaveBeenCalled();
+    screen.type("Email", "a@b.gr");
+    screen.type("Κωδικός", "wrong");
+    await failSignIn(screen);
+    expect(announce).toHaveBeenCalledTimes(1);
+
+    screen.type("Κωδικός", "wrong2");
+    screen.toggle();
+    screen.toggle();
+    await flush();
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the shown error on switching mode, as before", async () => {
+    mockSignIn.mockResolvedValue(apiError("invalid_credentials"));
+    const screen = filled();
+    await failSignIn(screen);
+    expect(screen.showsText("Λάθος email ή κωδικός.")).toBe(true);
+    screen.toggle();
+    expect(screen.showsText("Λάθος email ή κωδικός.")).toBe(false);
   });
 });

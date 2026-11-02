@@ -306,7 +306,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
                 useKeyboardVisible.ts, avatarInitial.ts,
-                markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads)
+                markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads),
+                authErrorMessage.ts (Auth's Greek error text, mapped from the error's code)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
@@ -367,6 +368,10 @@ Hard invariants — a violation is a BUG, not a style choice:
   included) once, through `markdownToPlainText`, by comparing the message count with
   the last one it saw: never on mount, on a re-render or for a user message. ChatBubble
   labels use the same helper.
+- Auth errors: AuthScreen shows `authErrorMessage`'s Greek text and never `error.message`.
+  It logs the raw error once per failed submit (`[AuthScreen:handleSubmit]`) and announces the
+  shown text once per failed submit, from the submit handler, never on mount, a re-render or a
+  mode switch.
 - `Snackbar` never positions itself: the caller floats it. Notes, NoteDetail and Chat
   keep it at the top; Home places it at `undoBottom` (`barBottom + 62 + 8`) from
   `useFloatingBarLayout`, above the bar and capture button.
@@ -464,8 +469,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 115 suites / 1314 tests passing, 0 failures — ground truth as of
-  2026-11-02 (after Auth 7a); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 116 suites / 1337 tests passing, 0 failures — ground truth as of
+  2026-11-02 (after Auth 7b); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no

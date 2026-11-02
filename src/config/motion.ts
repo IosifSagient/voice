@@ -1,5 +1,5 @@
 import { Easing } from "react-native-reanimated";
-import { recordButton, shadows } from "./theme";
+import { recordButton } from "./theme";
 
 // Named duration tokens (ms), one per distinct timing in ANIMATION_SPEC.md.
 // Component code should reference these, never inline a raw ms number.
@@ -9,11 +9,10 @@ export const duration = {
   base: 200, // most crossfades/entries (icon swap, border color)
   medium: 250, // clarification row entry
   slow: 300, // message appear, record button morph
-  logoFloat: 4000, // login logo float loop
 
-  // ANIMATION_SPEC.md LOGIN/REGISTER > Input Focus: same 200ms value as
-  // searchFocus below, but kept as its own entry (not aliased) since it's a
-  // different screen/feature — matches the checkbox/task tokens' convention
+  // ANIMATION_SPEC.md LOGIN/REGISTER > Field Focus (TextField): same 200ms
+  // value as searchFocus below, but kept as its own entry (not aliased) since
+  // it's a different feature — matches the checkbox/task tokens' convention
   // of not blurring intent across features just because the ms coincides.
   inputFocus: 200,
 
@@ -86,11 +85,6 @@ export const spring = {
   // given, chosen for a snappy settle with minimal overshoot appropriate for a
   // small press-scale bounce.
   pressScale: { damping: 15, stiffness: 250 },
-  // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "spring back on
-  // release" — same tuning as pressScale (identical press-scale-bounce shape,
-  // 1.0 -> 0.96), given its own semantic name rather than aliasing pressScale
-  // since this is a different feature (login submit, not shared chrome).
-  authButtonPress: { damping: 15, stiffness: 250 },
   // ANIMATION_SPEC.md TASKS > Checkbox Toggle: spring scale 0->1. No numbers
   // given, chosen for a visible pop that settles inside the 400ms hold.
   checkPop: { damping: 12, stiffness: 300 },
@@ -110,13 +104,3 @@ export const recordButtonRadius = {
   idle: recordButton.innerRadius,
   recording: 40,
 } as const;
-
-// ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "Shadow intensity
-// decreases on press". `restOpacity` mirrors shadows.light.button's resting
-// shadowOpacity (so the button starts/ends its press cycle at the same
-// shadow it has everywhere else this shadow token is used) rather than
-// duplicating the 0.3 literal here.
-export const authButtonShadow: { restOpacity: number; pressOpacity: number } = {
-  restOpacity: shadows.light.button.shadowOpacity,
-  pressOpacity: 0.12,
-};

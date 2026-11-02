@@ -572,7 +572,7 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
 
 ### Auth
 
-The sign-in and sign-up screen: one screen with two modes, shown when there is no session. An inverse screen with no bold move beyond its Literata title. 7a built the layout, fields, buttons and title; 7b the error text, announcement and motion cleanup.
+The sign-in and sign-up screen: one screen with two modes, shown when there is no session. An inverse screen with no bold move beyond its Literata title. 7a built the layout, fields, buttons and title; 7b the error text, the announcement and the cleanup of the tokens it left unused.
 
 - **Ground:** a plain `inverseBg` view. No gradient and no form card: the fields sit directly on ink.
 - **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered by the screen, so it lasts only while Auth shows.
@@ -587,7 +587,19 @@ The sign-in and sign-up screen: one screen with two modes, shown when there is n
 | Password | "Κωδικός" | `secureTextEntry`, `autoCapitalize` none, `autoCorrect` off; sign in: `current-password` and `password`; sign up: `new-password` and `newPassword`; Return key `go`: submits |
 
   Both fields are not editable while a request is in flight. There is no show/hide control.
-- **Error:** one line under the fields, 12 above the buttons, in `homeMeta` and `inverseError` (9.37:1 on ink), left-aligned. In 7a it shows the service's message as it comes; 7b replaces it with Greek copy, logging and an announcement.
+- **Error:** one line under the fields, 12 above the buttons, in `homeMeta` and `inverseError` (9.37:1 on ink), left-aligned. It shows Greek copy, never the service's message: `authErrorMessage` (`src/lib/authErrorMessage.ts`) maps the error's `code`, and falls back to «Κάτι πήγε στραβά, δοκίμασε ξανά.» for any other. The raw error goes to `console.error("[AuthScreen:handleSubmit]", error)`, once per failed submit, and the text is announced once per failed submit (`AccessibilityInfo.announceForAccessibility`), never on mount, on a re-render or when the mode switches. Two failed submits with the same error announce twice.
+
+| Error | Text |
+|---|---|
+| `invalid_credentials` | «Λάθος email ή κωδικός.» |
+| `user_already_exists`, `email_exists` | «Υπάρχει ήδη λογαριασμός με αυτό το email.» |
+| `weak_password` | «Ο κωδικός πρέπει να έχει τουλάχιστον 6 χαρακτήρες.» |
+| `email_address_invalid`, `validation_failed` when its message is about the email | «Το email δεν είναι έγκυρο.» |
+| `over_request_rate_limit`, `over_email_send_rate_limit` | «Πολλές προσπάθειες. Δοκίμασε ξανά σε λίγο.» |
+| A failed fetch (`AuthRetryableFetchError`, status 0) | «Δεν υπάρχει σύνδεση στο ίντερνετ. Δοκίμασε ξανά.» |
+| Anything else, including a server 5xx | «Κάτι πήγε στραβά, δοκίμασε ξανά.» |
+
+  The password rule is the 6 characters the Supabase project is set to; if that changes, so does the text.
 - **Buttons:** `ActionButton`, full width, 8 apart.
   - Submit, `inversePrimary`: "Σύνδεση" in sign in, "Εγγραφή" in sign up. It shows its loading state while a request is in flight and is disabled (0.4) while the trimmed email or the password is empty.
   - Switch mode, `inverseSecondary`: "Δημιούργησε λογαριασμό" in sign in, "Έχω ήδη λογαριασμό" in sign up. It is never disabled and clears the error without touching what was typed. There is no prompt line above it: its label already says what the prompt would, and VoiceOver would read the same thing twice.
@@ -691,9 +703,9 @@ Keep these until the component and its test change together.
 | `inverseText` | Via `type` | Stays, change value | `#FAFAF8` |
 | `inverseTextSecondary` | Via `type` | Remove | `inverseMuted` |
 | `inverseTextMuted` | 8 | Remove | `inverseMuted` |
-| `inverseGlass` | 7 | Rename, change value | `inverseFill` |
+| `inverseGlass` | 0 | Removed in Auth 7b | `inverseFill` |
 | `glassLight` | 2 | Remove | `inverseFill` |
-| `inverseBorderGlass` | 7 | Rename | `inverseHairline` |
+| `inverseBorderGlass` | 0 | Removed in Auth 7b | `inverseHairline` |
 | `borderGlass` | 3 | Remove | `inverseHairline` |
 | `inverseError` | 0 | Stays | Now used |
 | `scrim` | 1 | Stays, change value | `rgba(22,24,27,0.45)` |
@@ -703,8 +715,8 @@ Keep these until the component and its test change together.
 | `gradientUserBubble` | 0 | Removed in Chat 3b | `ink` |
 | `gradients.recordScreen` | 0 | Removed in Record 5a | `inverseBg` |
 | `gradients.recordButton` | 0 | Removed in Record 5a | `paper` |
-| `gradients.auth` | 1 | Remove | `inverseBg` |
-| `gradients.authButton` | 1 | Remove | `paper` |
+| `gradients.auth` | 0 | Removed in Auth 7b, with the `gradients` export | `inverseBg` |
+| `gradients.authButton` | 0 | Removed in Auth 7b | `paper` |
 | `inverseBgCard`, `inverseBgElevated`, `inverseAccentMuted`, `inverseRecordingMuted`, `inversePersonText`, `inversePersonBg`, `inverseTopicText`, `inverseTopicBg`, `inverseDueText`, `inverseDueBg`, `inverseBorder`, `inverseBorderFaint` | 0 | Remove | None |
 
 Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayText`, `todayFill`, `done`, `inverseMuted`.
@@ -746,7 +758,7 @@ Also:
 | `radii.full` | 4 | Replace with the named circle radii where they apply |
 | `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
 | `shadows.light.card` | 0 | Removed in Record 5b: list rows have no shadow |
-| `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
+| `shadows.light.button` | 0 | Removed in Auth 7b, with `shadows.light` and `motion.ts`'s `authButtonShadow` |
 | `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
 | `shadows.dark.fab` | 0 | Removed in Record 5a, with the button's red recording shadow. `fabShadow` was removed with RecordFab |
 | `recordButton` | 2 | `innerSize` and `innerRadius` stay. `outerSize` and `outerRadius` were removed with the rings in Record 5c |
@@ -764,7 +776,7 @@ Also:
 | `TodaySection.tsx:19` | Snackbar copy with an em dash | "Η εργασία ολοκληρώθηκε" |
 | `TodaySection.tsx:104` | "Τίποτα για σήμερα" with emoji | The section 6 copy |
 | `TasksEmptyState.tsx` | Formal "σας", "ενέργειες" | The section 6 copy |
-| Five files in `src/` import `LinearGradient`, plus `App.tsx` | Gradients | Solid tokens. `expo-linear-gradient` stays installed until a task asks to remove it |
+| No file in `src/` or `App.tsx` imports `LinearGradient` since Auth 7a | Gradients | Solid tokens. `expo-linear-gradient` stays installed until a task asks to remove it (`RecordScreen.test.tsx` still imports it) |
 
 `__tests__/TodaySection.test.tsx` covers moved code and copy, so it needs updating in that increment.
 

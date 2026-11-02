@@ -14,7 +14,7 @@ export type FocusGlowTheme = {
   focusShadowOpacity: number;
 };
 
-// Shared focus animation extracted from AnimatedSearchInput: border color
+// Shared focus animation (AnimatedSearchInput and TextField): border color
 // crossfade + shadow-opacity fade, driven by a plain `focused` boolean so
 // callers don't touch shared values directly. Kept under lib/ (not hooks/)
 // so presentational components can call it directly — components may

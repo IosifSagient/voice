@@ -15,7 +15,7 @@ const BORDER_WIDTH = 1;
 
 // ANIMATION_SPEC.md NOTES > Search bar focus: ink border + soft shadow, 200ms.
 // The animation itself lives in useFocusGlow (src/lib), shared with
-// AnimatedAuthInput — this component only supplies the values. The resting
+// TextField — this component only supplies the values. The resting
 // border matches the `fill` ground, so it reads as no border until focus.
 const FOCUS_THEME = {
   restColor: colors.fill,
