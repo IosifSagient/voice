@@ -45,20 +45,27 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ---
 
-## NOTES (HOME)
+## NOTES
 
-### Note Cards — Staggered Entry
-- On first load / pull-to-refresh, cards animate in sequentially
-- Each card: `opacity` 0→1, `translateY` 12→0
-- Duration: 300ms per card, stagger: 60ms delay between each
+### Note Rows — Staggered Entry
+- On first load / pull-to-refresh, rows animate in sequentially
+- Each row: `opacity` 0→1, `translateY` 12→0
+- Duration: 300ms per row, stagger: 60ms delay between each
 - Easing: ease-out
+- **Reduced motion**: instant, no fade
 
 ### Note Row Press
-- `scale`: 1.0 → 0.97 on press-in, spring back
-- Background: slight darken (opacity overlay)
+- `scale`: 1.0 → 0.97 on press-in via `PressableScale`, spring back
+- No darken
 
-### FAB (Record Button)
-- **Press**: `scale` 0.97, spring back
+### Long Press
+- Light haptic, then the action menu
+
+### Filter Button Press
+- `scale`: 0.97 via `PressableScale`, spring back
+
+### Filter Sheet Open
+- Native `Modal` slide, no custom animation
 
 ### Search Bar Focus
 - Container: `borderColor` transition to accent, 200ms

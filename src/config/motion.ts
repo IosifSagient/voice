@@ -35,10 +35,9 @@ export const duration = {
   taskDelete: 300, // task card exit: height/opacity/scale collapse
   taskEnter: 200, // task card entrance: plain FadeIn when a filter re-admits a row
 
-  // ANIMATION_SPEC.md NOTES (HOME) — staggered card entry, press, search focus.
-  cardEntry: 300, // note card entry: opacity 0->1, translateY 12->0
-  cardEntryStagger: 60, // per-card delay offset on initial mount / pull-to-refresh
-  cardPress: 150, // note card press-in: scale 1.0 -> 0.98
+  // ANIMATION_SPEC.md NOTES — staggered row entry, search focus.
+  cardEntry: 300, // note row entry: opacity 0->1, translateY 12->0
+  cardEntryStagger: 60, // per-row delay offset on initial mount / pull-to-refresh
   searchFocus: 200, // search input border/glow transition on focus
 
   // ANIMATION_SPEC.md TASKS > Row Exit on Completion.
@@ -54,7 +53,7 @@ export const taskDeleteScale = 0.95;
 // Complete): translateX 0 -> 2 -> 0, px.
 export const taskTextNudge = 2;
 
-// ANIMATION_SPEC.md NOTES (HOME) > Note card entry: translateY starting
+// ANIMATION_SPEC.md NOTES > Note row entry: translateY starting
 // offset, px. Named for the note-card entrance specifically (not shared with
 // taskTextNudge above, which is an unrelated toggle-feedback nudge).
 export const noteCardEntryTranslateY = 12;
@@ -84,10 +83,6 @@ export const spring = {
   // given, chosen for a snappy settle with minimal overshoot appropriate for a
   // small press-scale bounce.
   pressScale: { damping: 15, stiffness: 250 },
-  // ANIMATION_SPEC.md NOTES (HOME) > Note card press: "spring back on
-  // release" — same snappy-minimal-overshoot intent as pressScale, tuned
-  // slightly softer since the scale delta here (1.0 -> 0.98) is smaller.
-  cardPress: { damping: 16, stiffness: 260 },
   // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: "spring back on
   // release" — same tuning as pressScale (identical press-scale-bounce shape,
   // 1.0 -> 0.96), given its own semantic name rather than aliasing pressScale

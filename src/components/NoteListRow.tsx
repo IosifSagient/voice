@@ -1,18 +1,18 @@
 import { useEffect } from "react";
-import { Text, Pressable, StyleSheet } from "react-native";
+import { Text, StyleSheet } from "react-native";
+import type { AccessibilityActionEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
 } from "react-native-reanimated";
+import { PressableScale } from "./PressableScale";
 import type { Note } from "../types/note";
 import { colors, spacing, type } from "../config/theme";
 import { formatNoteMeta } from "../lib/noteMeta";
-import { duration, noteCardEntryTranslateY } from "../config/motion";
+import { duration, easing, noteCardEntryTranslateY } from "../config/motion";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
-
-const PRESS_DIM_OPACITY = 0.55;
 
 type Props = {
   note: Note;
@@ -23,11 +23,22 @@ type Props = {
   now: Date;
   onPress: () => void;
   onLongPress: () => void;
+  // VoiceOver actions: the same handlers the long-press menu runs.
+  onCopy: () => void;
+  onShare: () => void;
+  onDelete: () => void;
 };
 
-// Presentational only: entrance (opacity/translateY) and press (opacity dim)
-// animations live here. DESIGN_SPEC.md Notes list row: summary over one meta
-// line, hairline divider, no card surface.
+const ACCESSIBILITY_ACTIONS = [
+  { name: "copy", label: "Αντιγραφή" },
+  { name: "share", label: "Κοινοποίηση" },
+  { name: "delete", label: "Διαγραφή" },
+];
+
+// Presentational only. DESIGN_SPEC.md Notes list row: summary over one meta
+// line, hairline divider, no card surface. The entrance (opacity/translateY)
+// runs on the outer view and the press scale on PressableScale's own inner
+// view, so the two transforms never share a style.
 export function NoteListRow({
   note,
   entryDelay,
@@ -35,81 +46,87 @@ export function NoteListRow({
   now,
   onPress,
   onLongPress,
+  onCopy,
+  onShare,
+  onDelete,
 }: Props) {
   const reducedMotion = useReducedMotionPreference();
   const opacity = useSharedValue(entryDelay == null ? 1 : 0);
   const translateY = useSharedValue(
     entryDelay == null ? 0 : noteCardEntryTranslateY,
   );
-  const pressDim = useSharedValue(1);
 
   useEffect(() => {
     if (entryDelay == null) return;
     if (reducedMotion) {
-      opacity.value = withTiming(1, { duration: duration.base });
+      opacity.value = 1;
       translateY.value = 0;
       return;
     }
-    opacity.value = withDelay(
-      entryDelay,
-      withTiming(1, { duration: duration.cardEntry }),
-    );
-    translateY.value = withDelay(
-      entryDelay,
-      withTiming(0, { duration: duration.cardEntry }),
-    );
+    const timing = { duration: duration.cardEntry, easing: easing.out };
+    opacity.value = withDelay(entryDelay, withTiming(1, timing));
+    translateY.value = withDelay(entryDelay, withTiming(0, timing));
     // entryToken (not entryDelay) is the intentional replay trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entryToken]);
 
-  const handlePressIn = () => {
-    pressDim.value = withTiming(PRESS_DIM_OPACITY, {
-      duration: duration.cardPress,
-    });
-  };
-  const handlePressOut = () => {
-    pressDim.value = withTiming(1, { duration: duration.cardPress });
-  };
-
-  // Entrance opacity and press-dim multiply cleanly: entrance runs 0→1 with
-  // dim at 1; press holds opacity at 1 and drives dim 1→0.55.
-  const rowStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value * pressDim.value,
+  const entryStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
     transform: [{ translateY: translateY.value }],
   }));
 
+  const summary = note.summary || "—";
   const meta = formatNoteMeta(note, now);
 
+  const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
+    switch (event.nativeEvent.actionName) {
+      case "copy":
+        onCopy();
+        break;
+      case "share":
+        onShare();
+        break;
+      case "delete":
+        onDelete();
+        break;
+    }
+  };
+
   return (
-    <Animated.View style={rowStyle}>
-      <Pressable
+    <Animated.View style={entryStyle}>
+      <PressableScale
         testID="notes-list-row"
-        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={meta ? `${summary}, ${meta}` : summary}
+        accessibilityActions={ACCESSIBILITY_ACTIONS}
+        onAccessibilityAction={handleAccessibilityAction}
         onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
         onLongPress={onLongPress}
+        style={styles.row}
+        contentStyle={styles.content}
       >
         <Text style={styles.summary} numberOfLines={2}>
-          {note.summary || "—"}
+          {summary}
         </Text>
         {meta ? (
           <Text style={styles.meta} numberOfLines={1}>
             {meta}
           </Text>
         ) : null}
-      </Pressable>
+      </PressableScale>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   // No leading element, so the text edge is the row edge and the divider
-  // spans the gutter-to-gutter width.
+  // spans the gutter-to-gutter width. It sits on the unscaled hit area.
   row: {
-    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+  },
+  content: {
+    paddingVertical: spacing.md,
   },
   summary: {
     ...type.task,

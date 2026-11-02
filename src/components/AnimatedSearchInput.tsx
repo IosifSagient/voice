@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TextInput, StyleSheet } from "react-native";
 import Animated from "react-native-reanimated";
 import type { TextInputProps } from "react-native";
-import { colors, radii, spacing } from "../config/theme";
+import { colors, field, radii, shadows, spacing, type } from "../config/theme";
 import { duration } from "../config/motion";
 import { useFocusGlow } from "../lib/useFocusGlow";
 
@@ -11,17 +11,17 @@ type Props = Pick<
   "value" | "onChangeText" | "placeholder" | "returnKeyType"
 >;
 
-// ANIMATION_SPEC.md NOTES (HOME) > Search bar focus: borderColor transition
-// to accent + inner glow via shadow, 200ms. The animation itself lives in
-// useFocusGlow (src/lib), shared with AnimatedAuthInput — this component
-// just supplies the light-theme colors and the Notes-specific duration
-// token, so its own external behavior (props, rendered output) is unchanged
-// from before the extraction.
+const BORDER_WIDTH = 1;
+
+// ANIMATION_SPEC.md NOTES > Search bar focus: ink border + soft shadow, 200ms.
+// The animation itself lives in useFocusGlow (src/lib), shared with
+// AnimatedAuthInput — this component only supplies the values. The resting
+// border matches the `fill` ground, so it reads as no border until focus.
 const FOCUS_THEME = {
-  restColor: colors.border,
-  focusColor: colors.accent,
+  restColor: colors.fill,
+  focusColor: colors.text,
   restShadowOpacity: 0,
-  focusShadowOpacity: 0.35,
+  focusShadowOpacity: shadows.floating.shadowOpacity,
 };
 
 export function AnimatedSearchInput({ value, onChangeText, placeholder, returnKeyType }: Props) {
@@ -32,8 +32,9 @@ export function AnimatedSearchInput({ value, onChangeText, placeholder, returnKe
     <Animated.View style={[styles.wrapper, wrapperStyle]}>
       <TextInput
         style={styles.input}
+        accessibilityLabel="Αναζήτηση σημειώσεων"
         placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={colors.textSecondary}
         value={value}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
@@ -47,17 +48,19 @@ export function AnimatedSearchInput({ value, onChangeText, placeholder, returnKe
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    shadowColor: colors.accent,
+    backgroundColor: colors.fill,
+    borderRadius: radii.field,
+    borderWidth: BORDER_WIDTH,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 0 },
   },
+  // No lineHeight: on a single-line iOS TextInput it pushes the text off centre.
   input: {
-    backgroundColor: colors.bgCard,
+    fontFamily: type.homeBody.fontFamily,
+    fontSize: type.homeBody.fontSize,
     color: colors.text,
-    borderRadius: radii.lg,
+    minHeight: field.height - 2 * BORDER_WIDTH,
+    paddingVertical: 0,
     paddingHorizontal: spacing.base,
-    paddingVertical: 11,
-    fontSize: 15,
   },
 });

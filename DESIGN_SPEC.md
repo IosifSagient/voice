@@ -164,6 +164,7 @@ Spacing is a 4pt scale: 4, 8, 12, 16, 20, 24. The screen gutter is 24.
 | `tabPill` | 31 | Tab pill at 62pt high |
 | `capture` | 31 | Capture button, a circle at 62pt |
 | `avatar` | 22 | Avatar, a circle at 44pt |
+| `field` | 22 | Text fields and the controls beside them, at the `field.height` token of 44pt: radius = half the control height |
 
 Buttons sharing `activeTab` is a decision made for this spec, because the brief lists no button radius.
 

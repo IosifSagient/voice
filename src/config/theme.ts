@@ -325,6 +325,9 @@ export const radii = {
 
   // Snackbar (DESIGN_SPEC.md section 5).
   snackbar: 16,
+
+  // Text fields and the controls beside them: half `field.height`.
+  field: 22,
 } as const;
 
 // Neutral, subtle shadows (no colored glow).
@@ -394,6 +397,11 @@ export const taskCheckbox = {
 export const snackbar = {
   minHeight:    48,
   actionTarget: 44,
+} as const;
+
+// Text fields and the controls beside them (DESIGN_SPEC.md section 4).
+export const field = {
+  height: 44,
 } as const;
 
 // Avatar button (DESIGN_SPEC.md section 5). The spec gives no icon size.

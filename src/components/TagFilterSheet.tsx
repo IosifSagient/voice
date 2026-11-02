@@ -10,7 +10,10 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
-import { colors, spacing, type, radii, shadows } from "../config/theme";
+import { Ionicons } from "@expo/vector-icons";
+import { HomeSectionLabel } from "./HomeSectionLabel";
+import { PressableScale } from "./PressableScale";
+import { colors, field, spacing, type, radii } from "../config/theme";
 import { toKey } from "../lib/textNormalize";
 import type { TagChip } from "../types/tags";
 
@@ -71,7 +74,13 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
         style={styles.overlay}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <Pressable style={styles.backdrop} onPress={onCancel} testID="tag-filter-sheet-backdrop" />
+        <Pressable
+          style={styles.backdrop}
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Κλείσιμο"
+          testID="tag-filter-sheet-backdrop"
+        />
         <View style={styles.sheet}>
           <TextInput
             style={styles.input}
@@ -86,7 +95,7 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
 
             {people.length > 0 && (
               <>
-                <Text style={styles.sectionHeader}>Άτομα</Text>
+                <HomeSectionLabel title="Άτομα" tone="default" />
                 {people.map((chip) => (
                   <FilterRow
                     key={`${chip.kind}-${chip.key}`}
@@ -100,7 +109,7 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
 
             {topics.length > 0 && (
               <>
-                <Text style={styles.sectionHeader}>Θέματα</Text>
+                <HomeSectionLabel title="Θέματα" tone="default" />
                 {topics.map((chip) => (
                   <FilterRow
                     key={`${chip.kind}-${chip.key}`}
@@ -118,6 +127,8 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
   );
 }
 
+const CHECKMARK_SIZE = 20;
+
 // Local row renderer, tightly coupled to this sheet only — same convention
 // as ClarificationChips.tsx's own unexported ClarificationCard.
 function FilterRow({
@@ -130,16 +141,27 @@ function FilterRow({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={styles.row}
+      contentStyle={styles.rowContent}
       testID="tag-filter-row"
     >
       <Text style={[styles.rowLabel, selected && styles.rowLabelSelected]} numberOfLines={1}>
         {label}
       </Text>
-      {selected && <Text style={styles.checkmark}>✓</Text>}
-    </Pressable>
+      {selected && (
+        <Ionicons
+          name="checkmark"
+          size={CHECKMARK_SIZE}
+          color={colors.text}
+          style={styles.checkmark}
+        />
+      )}
+    </PressableScale>
   );
 }
 
@@ -152,58 +174,51 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.scrim,
   },
+  // `bgCard` is the `surface` value; the token is renamed in a later increment.
   sheet: {
     maxHeight: "70%",
     backgroundColor: colors.bgCard,
     borderTopLeftRadius: radii.cardLg,
     borderTopRightRadius: radii.cardLg,
-    borderWidth: 1,
-    borderColor: colors.border,
     paddingHorizontal: spacing.base,
     paddingTop: spacing.base,
     paddingBottom: spacing.listBottomInset,
-    ...shadows.light.card,
   },
+  // No lineHeight: on a single-line iOS TextInput it pushes the text off centre.
   input: {
-    backgroundColor: colors.borderLight,
-    borderRadius: radii.lg,
-    paddingHorizontal: spacing.base,
-    paddingVertical: 11,
-    fontSize: 15,
+    fontFamily: type.homeBody.fontFamily,
+    fontSize: type.homeBody.fontSize,
     color: colors.text,
+    backgroundColor: colors.fill,
+    borderRadius: radii.field,
+    minHeight: field.height,
+    paddingVertical: 0,
+    paddingHorizontal: spacing.base,
     marginBottom: spacing.sm,
   },
   list: {
     paddingBottom: spacing.md,
   },
-  sectionHeader: {
-    ...type.label,
-    color: colors.textMuted,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
+  // The divider stays on the unscaled hit area, as in TaskRow.
   row: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  rowContent: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
   },
-  rowPressed: { opacity: 0.6 },
   rowLabel: {
-    ...type.body,
+    ...type.homeBody,
     color: colors.text,
     flex: 1,
   },
   rowLabelSelected: {
-    color: colors.accent,
-    fontFamily: "Inter_600SemiBold",
+    fontFamily: type.title.fontFamily,
   },
   checkmark: {
-    ...type.body,
-    color: colors.accent,
-    fontFamily: "Inter_600SemiBold",
     marginLeft: spacing.sm,
   },
 });

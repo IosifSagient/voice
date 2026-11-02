@@ -31,10 +31,14 @@ import type { Note } from "../types/note";
 import type { TagChip } from "../types/tags";
 import { colors, spacing } from "../config/theme";
 
-// How many cards, counted from the top, participate in the initial-mount /
-// pull-to-refresh stagger (ANIMATION_SPEC.md NOTES (HOME): "first ~8 visible
-// cards animate with stagger").
+// How many rows, counted from the top, take part in the initial-mount /
+// pull-to-refresh stagger (ANIMATION_SPEC.md NOTES > Note Rows — Staggered
+// Entry). The spec gives no count; 8 is about one screenful.
 const STAGGERED_CARD_COUNT = 8;
+
+// What a row asked for: the long-press menu, or one of its entries directly
+// (a VoiceOver action).
+type NoteAction = "menu" | "copy" | "share" | "delete";
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<MainTabParamList, "NotesList">,
@@ -61,7 +65,7 @@ export function NotesListScreen({ navigation }: Props) {
   const [notesLoading, setNotesLoading] = useState(true);
   const { scrollClearance } = useFloatingBarLayout();
 
-  // Entry-stagger bookkeeping (ANIMATION_SPEC.md NOTES (HOME)). Refs, not
+  // Entry-stagger bookkeeping (ANIMATION_SPEC.md NOTES). Refs, not
   // state — recomputed synchronously right before setNotes so the render
   // that picks them up is the same one the new `notes` array lands in;
   // turning them into state would just cause a redundant extra render.
@@ -108,18 +112,21 @@ export function NotesListScreen({ navigation }: Props) {
 
   const { deleteNote } = useDeleteNote();
 
-  // The row a long-press's action sheet is currently acting on. useNoteActions
+  // The row an action is currently acting on, and which action. useNoteActions
   // must be called at top level, but which note it acts on is only known at
-  // long-press time — held in state and bound here so handleCopy/handleShare
-  // below always close over the row that triggered the sheet.
-  const [actionSheetNote, setActionSheetNote] = useState<Note | null>(null);
+  // long-press (or VoiceOver action) time — held in state and bound here so
+  // handleCopy/handleShare below always close over the row that asked.
+  const [pendingAction, setPendingAction] = useState<{
+    note: Note;
+    action: NoteAction;
+  } | null>(null);
   const {
     handleCopy,
     handleShare,
     snackbarVisible: copySnackbarVisible,
     snackbarMessage: copySnackbarMessage,
     dismissSnackbar: dismissCopySnackbar,
-  } = useNoteActions(actionSheetNote);
+  } = useNoteActions(pendingAction?.note ?? null);
 
   const search = async (q: string) => {
     try {
@@ -141,13 +148,41 @@ export function NotesListScreen({ navigation }: Props) {
     }
   };
 
-  // Deferred to an effect (rather than opened inline from onLongPress) so the
-  // sheet's button callback closes over THIS render's handleCopy/handleShare
-  // — the ones freshly bound to the just-set actionSheetNote — instead of the
-  // previous render's stale closures. See Increment 4b Phase 1 notes.
+  // Deferred to an effect (rather than run inline from the row) so the
+  // handlers close over THIS render's handleCopy/handleShare — the ones
+  // freshly bound to the just-set pendingAction.note — instead of the
+  // previous render's stale closures. See Increment 4b Phase 1 notes. The
+  // menu and the VoiceOver actions run the same three handlers.
   useEffect(() => {
-    if (!actionSheetNote) return;
-    const note = actionSheetNote;
+    if (!pendingAction) return;
+    const { note, action } = pendingAction;
+    const run = (chosen: Exclude<NoteAction, "menu">) => {
+      if (chosen === "copy") {
+        handleCopy();
+      } else if (chosen === "share") {
+        handleShare();
+      } else {
+        Alert.alert("Διαγραφή σημείωσης;", undefined, [
+          { text: "Άκυρο", style: "cancel" },
+          {
+            text: "Διαγραφή",
+            style: "destructive",
+            onPress: async () => {
+              await deleteNote(note.id, {
+                onDeleted: () => {
+                  search(query);
+                },
+              });
+            },
+          },
+        ]);
+      }
+      setPendingAction(null);
+    };
+    if (action !== "menu") {
+      run(action);
+      return;
+    }
     ActionSheetIOS.showActionSheetWithOptions(
       {
         options: ["Αντιγραφή", "Κοινοποίηση", "Διαγραφή", "Άκυρο"],
@@ -156,30 +191,18 @@ export function NotesListScreen({ navigation }: Props) {
       },
       (buttonIndex) => {
         if (buttonIndex === 0) {
-          handleCopy();
+          run("copy");
         } else if (buttonIndex === 1) {
-          handleShare();
+          run("share");
         } else if (buttonIndex === 2) {
-          Alert.alert("Διαγραφή σημείωσης;", undefined, [
-            { text: "Άκυρο", style: "cancel" },
-            {
-              text: "Διαγραφή",
-              style: "destructive",
-              onPress: async () => {
-                await deleteNote(note.id, {
-                  onDeleted: () => {
-                    search(query);
-                  },
-                });
-              },
-            },
-          ]);
+          run("delete");
+        } else {
+          setPendingAction(null);
         }
-        setActionSheetNote(null);
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actionSheetNote]);
+  }, [pendingAction]);
 
   useFocusEffect(
     useCallback(() => {
@@ -295,6 +318,8 @@ export function NotesListScreen({ navigation }: Props) {
         keyExtractor={(item) => item.key}
         contentContainerStyle={[styles.list, { paddingBottom: scrollClearance }]}
         scrollIndicatorInsets={{ bottom: scrollClearance }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -332,8 +357,11 @@ export function NotesListScreen({ navigation }: Props) {
               }
               onLongPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setActionSheetNote(item.note);
+                setPendingAction({ note: item.note, action: "menu" });
               }}
+              onCopy={() => setPendingAction({ note: item.note, action: "copy" })}
+              onShare={() => setPendingAction({ note: item.note, action: "share" })}
+              onDelete={() => setPendingAction({ note: item.note, action: "delete" })}
             />
           )
         }
