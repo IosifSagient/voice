@@ -120,3 +120,63 @@ describe("TextField", () => {
     expect(onBlur).toHaveBeenCalled();
   });
 });
+
+describe("TextField inverse variant", () => {
+  it("draws inverseFill with inverseText and an inverseMuted placeholder", () => {
+    const { input, box } = render({ variant: "inverse", placeholder: "Email" });
+    expect(box()).toMatchObject({
+      backgroundColor: colors.inverseFill,
+      borderRadius: 22,
+      borderWidth: 1,
+    });
+    expect(input.props.placeholderTextColor).toBe(colors.inverseMuted);
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({
+      fontFamily: "Inter_400Regular",
+      fontSize: 16,
+      color: colors.inverseText,
+    });
+  });
+
+  it("focuses with a border-only crossfade: inverseHairline to inverseText, no shadow", () => {
+    const { input } = render({ variant: "inverse" });
+    expect(mockGlow).toHaveBeenLastCalledWith(
+      false,
+      {
+        restColor: colors.inverseHairline,
+        focusColor: colors.inverseText,
+        restShadowOpacity: 0,
+        focusShadowOpacity: 0,
+      },
+      200,
+    );
+    act(() => input.props.onFocus({}));
+    expect(mockGlow.mock.lastCall[0]).toBe(true);
+  });
+
+  it("multi-line keeps the fieldMultiline radius on inverseFill", () => {
+    const { input, box } = render({ variant: "inverse", multiline: true, minHeight: 72 });
+    expect(box()).toMatchObject({
+      backgroundColor: colors.inverseFill,
+      borderRadius: 16,
+    });
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({
+      color: colors.inverseText,
+      minHeight: 72,
+    });
+  });
+
+  it("the light variant, named or by default, takes no inverse colour", () => {
+    for (const props of [{}, { variant: "light" as const }]) {
+      const { input, box } = render({ ...props, placeholder: "x" });
+      expect(box().backgroundColor).toBe(colors.fill);
+      expect(input.props.placeholderTextColor).toBe(colors.textSecondary);
+      expect(StyleSheet.flatten(input.props.style).color).toBe(colors.text);
+      expect(mockGlow.mock.lastCall[1]).toEqual({
+        restColor: colors.fill,
+        focusColor: colors.text,
+        restShadowOpacity: 0,
+        focusShadowOpacity: shadows.floating.shadowOpacity,
+      });
+    }
+  });
+});

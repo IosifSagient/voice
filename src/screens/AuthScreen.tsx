@@ -1,71 +1,49 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  View,
-  Text,
-  Pressable,
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
-import { LinearGradient } from "expo-linear-gradient";
-import { useAuth } from "../hooks/useAuth";
-import { AnimatedAuthInput } from "../components/AnimatedAuthInput";
-import { LogoFloat } from "../components/LogoFloat";
-import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
+import { StatusBar } from "expo-status-bar";
 import {
-  colors,
-  spacing,
-  type,
-  radii,
-  gradients,
-  shadows,
-} from "../config/theme";
-import { duration, spring, authButtonShadow } from "../config/motion";
+  SafeAreaProvider,
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { useAuth } from "../hooks/useAuth";
+import { ActionButton } from "../components/ActionButton";
+import { TextField } from "../components/TextField";
+import { colors, spacing, type } from "../config/theme";
 
+const TITLE_MAX_FONT_SCALE = 1.2;
+
+// Auth renders above the unlocked branch's safe-area provider (App.tsx), so it
+// brings its own.
 export function AuthScreen() {
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <AuthForm />
+    </SafeAreaProvider>
+  );
+}
+
+// DESIGN_SPEC.md section 6, Auth: an inverse screen, with no card and no gradient.
+function AuthForm() {
   const { signIn, signUp } = useAuth();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const passwordRef = useRef<TextInput>(null);
 
-  const reducedMotion = useReducedMotionPreference();
-  const btnScale = useSharedValue(1);
-  const btnShadowOpacity = useSharedValue(authButtonShadow.restOpacity);
-
-  // ANIMATION_SPEC.md LOGIN/REGISTER > Button Press: scale 1.0 -> 0.96 on
-  // press-in, spring back on release; shadow intensity decreases on press.
-  // Reduced motion keeps the scale (a discrete press/release transition,
-  // not a loop) but skips the shadow change, per the spec's reduced-motion
-  // note — so shadow opacity is only ever touched when !reducedMotion.
-  const handleBtnPressIn = () => {
-    btnScale.value = withTiming(0.96, { duration: duration.instant });
-    if (!reducedMotion) {
-      btnShadowOpacity.value = withTiming(authButtonShadow.pressOpacity, {
-        duration: duration.instant,
-      });
-    }
-  };
-  const handleBtnPressOut = () => {
-    btnScale.value = withSpring(1, spring.authButtonPress);
-    if (!reducedMotion) {
-      btnShadowOpacity.value = withTiming(authButtonShadow.restOpacity, {
-        duration: duration.instant,
-      });
-    }
-  };
-  const btnAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: btnScale.value }],
-    shadowOpacity: reducedMotion ? authButtonShadow.restOpacity : btnShadowOpacity.value,
-  }));
+  const signingUp = mode === "signUp";
+  const cannotSubmit = !email.trim() || !password;
 
   const handleSubmit = async () => {
     if (!email.trim() || !password) return;
@@ -85,185 +63,125 @@ export function AuthScreen() {
   };
 
   return (
-    <LinearGradient
-      colors={gradients.auth.colors}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0.35, y: 1 }}
-      style={styles.root}
-    >
+    <View style={styles.root}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={styles.inner}>
-          <LogoFloat>
-            <Text style={styles.appName}>Ask Lisa</Text>
-          </LogoFloat>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: insets.top + spacing.xl,
+              paddingBottom: insets.bottom + spacing.xl,
+            },
+          ]}
+        >
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            numberOfLines={1}
+            maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
+          >
+            Ask Lisa
+          </Text>
           <Text style={styles.subtitle}>
-            {mode === "signIn"
-              ? "Οι σημειώσεις σου, πάντα κοντά σου"
-              : "Δημιούργησε τον λογαριασμό σου"}
+            {signingUp
+              ? "Δημιούργησε τον λογαριασμό σου"
+              : "Οι σημειώσεις σου, πάντα κοντά σου"}
           </Text>
 
-          <View style={styles.card}>
-            <AnimatedAuthInput
-              placeholder="Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoComplete="email"
-              returnKeyType="next"
-              editable={!submitting}
-            />
-            <AnimatedAuthInput
-              placeholder="Κωδικός"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete={
-                mode === "signUp" ? "new-password" : "current-password"
-              }
-              returnKeyType="done"
-              onSubmitEditing={handleSubmit}
-              editable={!submitting}
-            />
+          <TextField
+            variant="inverse"
+            accessibilityLabel="Email"
+            placeholder="Email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            editable={!submitting}
+            style={styles.field}
+          />
+          <TextField
+            ref={passwordRef}
+            variant="inverse"
+            accessibilityLabel="Κωδικός"
+            placeholder="Κωδικός"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete={signingUp ? "new-password" : "current-password"}
+            textContentType={signingUp ? "newPassword" : "password"}
+            returnKeyType="go"
+            onSubmitEditing={handleSubmit}
+            editable={!submitting}
+            style={styles.field}
+          />
 
-            {error != null && <Text style={styles.error}>{error}</Text>}
+          {error != null && <Text style={styles.error}>{error}</Text>}
 
-            <Animated.View style={[styles.btnShadowWrapper, btnAnimatedStyle]}>
-              <Pressable
-                onPress={handleSubmit}
-                onPressIn={handleBtnPressIn}
-                onPressOut={handleBtnPressOut}
-                disabled={submitting || !email.trim() || !password}
-                style={[
-                  styles.btn,
-                  (submitting || !email.trim() || !password) &&
-                    styles.btnDisabled,
-                ]}
-              >
-                <View style={styles.btnFillClip}>
-                  <LinearGradient
-                    colors={gradients.authButton.colors}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.btnFillGradient}
-                  />
-                </View>
-                {submitting ? (
-                  <ActivityIndicator color={colors.inverseBg} />
-                ) : (
-                  <Text style={styles.btnText}>
-                    {mode === "signIn" ? "Σύνδεση" : "Εγγραφή"}
-                  </Text>
-                )}
-              </Pressable>
-            </Animated.View>
-          </View>
-
-          <Pressable
+          <ActionButton
+            variant="inversePrimary"
+            label={signingUp ? "Εγγραφή" : "Σύνδεση"}
+            onPress={handleSubmit}
+            loading={submitting}
+            disabled={cannotSubmit}
+          />
+          <ActionButton
+            variant="inverseSecondary"
+            label={signingUp ? "Έχω ήδη λογαριασμό" : "Δημιούργησε λογαριασμό"}
             onPress={toggleMode}
-            style={styles.toggleBtn}
-          >
-            <Text style={styles.toggleText}>
-              {mode === "signIn"
-                ? "Δεν έχετε λογαριασμό; "
-                : "Έχετε ήδη λογαριασμό; "}
-              <Text style={styles.toggleTextAccent}>
-                {mode === "signIn" ? "Εγγραφή" : "Σύνδεση"}
-              </Text>
-            </Text>
-          </Pressable>
-        </View>
+            style={styles.secondary}
+          />
+        </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    backgroundColor: colors.inverseBg,
   },
   kav: {
     flex: 1,
   },
-  inner: {
-    flex: 1,
-    paddingHorizontal: spacing.xl,
+  // Centred while it fits, scrolls when it doesn't.
+  content: {
+    flexGrow: 1,
     justifyContent: "center",
+    paddingHorizontal: spacing.xl,
   },
-  appName: {
-    fontSize: 28,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 0.5,
-    color: colors.accentVivid,
-    textAlign: "center",
-    marginBottom: spacing.xs,
+  title: {
+    ...type.displaySmall,
+    color: colors.inverseText,
   },
   subtitle: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    color: colors.inverseTextMuted,
-    textAlign: "center",
-    marginBottom: spacing.xxl,
+    ...type.homeBody,
+    color: colors.inverseMuted,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
   },
-  card: {
-    backgroundColor: colors.inverseGlass,
-    borderWidth: 1,
-    borderColor: colors.inverseBorderGlass,
-    borderRadius: radii.cardLg,
-    padding: spacing.lg,
-  },
-  error: {
-    ...type.meta,
-    color: colors.inverseError,
-    textAlign: "center",
+  field: {
     marginBottom: spacing.md,
   },
-  // Shadow lives on this outer wrapper (not `btn` below) because
-  // shadowOpacity is animated on press — see btnAnimatedStyle. shadowColor/
-  // Offset/Radius/elevation stay static, only opacity moves.
-  btnShadowWrapper: {
-    borderRadius: radii.lg,
+  error: {
+    ...type.homeMeta,
+    color: colors.inverseError,
+    marginBottom: spacing.md,
+  },
+  secondary: {
     marginTop: spacing.sm,
-    shadowColor: shadows.light.button.shadowColor,
-    shadowOffset: shadows.light.button.shadowOffset,
-    shadowRadius: shadows.light.button.shadowRadius,
-    elevation: shadows.light.button.elevation,
-  },
-  btn: {
-    borderRadius: radii.lg,
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btnDisabled: { opacity: 0.45 },
-  btnFillClip: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: radii.lg,
-    overflow: "hidden",
-  },
-  btnFillGradient: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  btnText: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.inverseBg,
-    textAlign: "center",
-  },
-  toggleBtn: {
-    marginTop: spacing.xl,
-    alignItems: "center",
-  },
-  toggleText: {
-    ...type.meta,
-    color: colors.inverseTextMuted,
-    textAlign: "center",
-  },
-  toggleTextAccent: {
-    color: colors.accentVivid,
-    fontFamily: "Inter_600SemiBold",
   },
 });

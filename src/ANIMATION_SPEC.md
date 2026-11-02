@@ -31,17 +31,23 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail, Chat and the app
 
 ## LOGIN / REGISTER
 
-### Logo Float
-- `translateY`: 0 → -6 → 0
-- Duration: 4000ms, ease-in-out
-- Loop: infinite, `withRepeat(withSequence(...))`
+The Auth screen (DESIGN_SPEC.md section 6, Auth). It has no animation of its own.
 
-### Button Press
-- `scale`: 1.0 → 0.97 on press-in, spring back on release
-- Shadow intensity decreases on press
+### Title
+- Static: no logo float and no idle loop
 
-### Input Focus
-- Border color: animate from `rgba(255,255,255,0.15)` → `paper`, 200ms
+### Buttons
+- Submit and switch-mode are `ActionButton`: `scale` 0.97 via `PressableScale`, spring back; none under reduced motion
+- Loading: the spinner appears over the label instantly, no crossfade
+- Disabled: `opacity` 0.4, swapping instantly
+
+### Field Focus
+- `TextField` `variant="inverse"`: border color `inverseHairline` → `inverseText`, `duration.inputFocus` (200ms), no shadow
+- **Reduced motion**: instant
+
+### Mode Switch and Error
+- Sign in ⇄ sign up swaps the labels instantly, with no transition
+- The error line appears and clears instantly
 
 ---
 
@@ -259,5 +265,4 @@ const CardList = ({ items }) => {
 2. Chat message appear + thinking dots
 3. Checkbox completion sequence
 4. Staggered card entry (notes)
-5. Logo float on login
-6. Everything else
+5. Everything else

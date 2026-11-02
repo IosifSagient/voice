@@ -6,11 +6,15 @@ import { colors, field, radii, shadows, spacing, type } from "../config/theme";
 import { duration } from "../config/motion";
 import { useFocusGlow } from "../lib/useFocusGlow";
 
+type Variant = "light" | "inverse";
+
 type Props = Omit<
   TextInputProps,
   "style" | "placeholderTextColor" | "multiline" | "accessibilityLabel"
 > & {
   accessibilityLabel: string;
+  // "inverse" is the field for ink screens (Auth).
+  variant?: Variant;
   multiline?: boolean;
   // Multi-line only: the field's resting height.
   minHeight?: number;
@@ -27,14 +31,26 @@ const BORDER_WIDTH = 1;
 // DESIGN_SPEC.md section 5 TextField: the same focus look as
 // AnimatedSearchInput, through the shared useFocusGlow. The resting border
 // matches the `fill` ground, so it reads as no border until focus.
-const FOCUS_THEME = {
+const LIGHT_FOCUS_THEME = {
   restColor: colors.fill,
   focusColor: colors.text,
   restShadowOpacity: 0,
   focusShadowOpacity: shadows.floating.shadowOpacity,
 };
 
+// On ink a shadow would not show, so focus is the border alone: hairline to
+// the paper text colour.
+const INVERSE_FOCUS_THEME = {
+  restColor: colors.inverseHairline,
+  focusColor: colors.inverseText,
+  restShadowOpacity: 0,
+  focusShadowOpacity: 0,
+};
+
+const FOCUS_THEMES = { light: LIGHT_FOCUS_THEME, inverse: INVERSE_FOCUS_THEME };
+
 export function TextField({
+  variant = "light",
   multiline = false,
   minHeight,
   maxHeight,
@@ -45,13 +61,16 @@ export function TextField({
   ...inputProps
 }: Props) {
   const [focused, setFocused] = useState(false);
-  const glowStyle = useFocusGlow(focused, FOCUS_THEME, duration.inputFocus);
+  const glowStyle = useFocusGlow(focused, FOCUS_THEMES[variant], duration.inputFocus);
+
+  const inverse = variant === "inverse";
 
   return (
     <Animated.View
       style={[
         styles.box,
         multiline ? styles.boxMultiline : styles.boxSingle,
+        inverse && styles.boxInverse,
         style,
         glowStyle,
       ]}
@@ -61,11 +80,16 @@ export function TextField({
         ref={ref}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : undefined}
-        placeholderTextColor={colors.textSecondary}
+        placeholderTextColor={inverse ? colors.inverseMuted : colors.textSecondary}
         style={
           multiline
-            ? [styles.input, styles.inputMultiline, { minHeight, maxHeight }]
-            : [styles.input, styles.inputSingle]
+            ? [
+                styles.input,
+                inverse && styles.inputInverse,
+                styles.inputMultiline,
+                { minHeight, maxHeight },
+              ]
+            : [styles.input, inverse && styles.inputInverse, styles.inputSingle]
         }
         onFocus={(event) => {
           setFocused(true);
@@ -93,11 +117,17 @@ const styles = StyleSheet.create({
   boxMultiline: {
     borderRadius: radii.fieldMultiline,
   },
+  boxInverse: {
+    backgroundColor: colors.inverseFill,
+  },
   input: {
     fontFamily: type.homeBody.fontFamily,
     fontSize: type.homeBody.fontSize,
     color: colors.text,
     paddingHorizontal: spacing.base,
+  },
+  inputInverse: {
+    color: colors.inverseText,
   },
   // No lineHeight: on a single-line iOS TextInput it pushes the text off centre.
   inputSingle: {

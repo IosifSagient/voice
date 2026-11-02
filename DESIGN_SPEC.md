@@ -295,6 +295,7 @@ Disabled buttons render at 0.4 opacity and are exempt from the contrast bar. Loa
 - Text in `body`'s family and size in `ink`, placeholder in `ink2`. A single-line field has no line height, which would push iOS text off centre.
 - Single-line: `field.height` 44, radius `field`. Multi-line: radius `fieldMultiline`, top-aligned, `body` line height, with its minimum height set by the caller.
 - `accessibilityLabel` is required. Other `TextInput` props pass through.
+- `variant="inverse"` is the field for ink screens (Auth): `inverseFill` ground, a 1pt `inverseHairline` border at rest, text in `inverseText` and placeholder in `inverseMuted`. On focus the border crossfades to `inverseText`, with no shadow, since a shadow would not show on ink. Size, radii and the 200ms timing are the light field's. The light variant is the default and is unchanged.
 - `AnimatedSearchInput` draws the same look on its own until it moves onto this.
 
 ---
@@ -569,6 +570,32 @@ Pushed from the capture button and the widget. An inverse screen: its one bold m
   - After an error, focus stays where it is; the announcement carries the message. Moving it to "Δοκίμασε ξανά" needs a ref through `ActionButton`, which it doesn't take yet.
 - **Motion:** the morph spring, icon crossfade and timer entry (src/ANIMATION_SPEC.md RECORD) are instant under reduced motion, and the level bar is still.
 
+### Auth
+
+The sign-in and sign-up screen: one screen with two modes, shown when there is no session. An inverse screen with no bold move beyond its Literata title. 7a built the layout, fields, buttons and title; 7b the error text, announcement and motion cleanup.
+
+- **Ground:** a plain `inverseBg` view. No gradient and no form card: the fields sit directly on ink.
+- **Status bar:** `expo-status-bar`'s `<StatusBar style="light" />`, rendered by the screen, so it lasts only while Auth shows.
+- **Layout:** a `ScrollView` with `keyboardShouldPersistTaps="handled"` inside a `KeyboardAvoidingView` (`padding` on iOS, none on Android). The content is centred while it fits and scrolls when it doesn't, so on a small phone or at the largest text size, with the keyboard up, every control stays reachable. The 24 gutter on the sides; the safe-area top and bottom insets plus 24 above and below. Auth sits above the unlocked branch's safe-area provider, so it mounts its own `SafeAreaProvider`.
+- **Title:** "Ask Lisa" in `displaySmall` (Literata) and `inverseText`, left-aligned in the gutter, `accessibilityRole="header"`, one line, multiplier 1.2. It is static: no logo and no float.
+- **Subtitle:** 8 below the title, 24 above the fields, in `homeBody` (16/24) and `inverseMuted`. Sign in: "Οι σημειώσεις σου, πάντα κοντά σου". Sign up: "Δημιούργησε τον λογαριασμό σου".
+- **Fields:** two `TextField`s with `variant="inverse"` (section 5), 12 apart.
+
+| Field | Label and placeholder | Keyboard and autofill |
+|---|---|---|
+| Email | "Email" | `email-address`, `autoCapitalize` none, `autoCorrect` off, `autoComplete` email, `textContentType` emailAddress, Return key `next`: moves focus to the password |
+| Password | "Κωδικός" | `secureTextEntry`, `autoCapitalize` none, `autoCorrect` off; sign in: `current-password` and `password`; sign up: `new-password` and `newPassword`; Return key `go`: submits |
+
+  Both fields are not editable while a request is in flight. There is no show/hide control.
+- **Error:** one line under the fields, 12 above the buttons, in `homeMeta` and `inverseError` (9.37:1 on ink), left-aligned. In 7a it shows the service's message as it comes; 7b replaces it with Greek copy, logging and an announcement.
+- **Buttons:** `ActionButton`, full width, 8 apart.
+  - Submit, `inversePrimary`: "Σύνδεση" in sign in, "Εγγραφή" in sign up. It shows its loading state while a request is in flight and is disabled (0.4) while the trimmed email or the password is empty.
+  - Switch mode, `inverseSecondary`: "Δημιούργησε λογαριασμό" in sign in, "Έχω ήδη λογαριασμό" in sign up. It is never disabled and clears the error without touching what was typed. There is no prompt line above it: its label already says what the prompt would, and VoiceOver would read the same thing twice.
+- **Behaviour is unchanged:** an empty trimmed email or an empty password submits nothing; the email is trimmed and the password is sent as typed; on success the screen does nothing and the session listener replaces it.
+- **Accessibility:** the title is a header; the fields carry their labels; the buttons carry role, label and `disabled` / `busy` from `ActionButton`; the focus order is title, subtitle, email, password, error, submit, switch. Chrome text uses the 1.3 multiplier through `ActionButton`; the subtitle, fields and error scale without a cap.
+- **Motion:** none of its own. Field focus and press scale come from `TextField` and `PressableScale`, and are instant under reduced motion (src/ANIMATION_SPEC.md LOGIN / REGISTER).
+- **Known gap, not Auth's alone:** the field boundary on ink (`inverseHairline` over ink) is roughly 1.6:1, below the 3:1 of WCAG 1.4.11; the light field's `fill` on `paper` is lower still. Neither is changed here.
+
 ### App-level messages
 
 One message host in App.tsx (`PipelineMessageHost`) reports a note run that finished while Record wasn't focused. It reuses `Snackbar` unchanged.
@@ -745,7 +772,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record is fully defined in the "Record" subsection. Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record is fully defined in the "Record" subsection. Auth is defined in the "Auth" subsection. Lock has no layout spec yet: its earlier layout notes described the old green design and are retired, so until it is specified it gets the token mapping above and nothing else.
 
 ---
 
