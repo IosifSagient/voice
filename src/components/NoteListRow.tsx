@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Text, Pressable, StyleSheet } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,34 +7,32 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { Note } from "../types/note";
-import { colors, spacing } from "../config/theme";
-import { formatDateRail } from "../lib/dateFormat";
+import { colors, spacing, type } from "../config/theme";
+import { formatNoteMeta } from "../lib/noteMeta";
 import { duration, noteCardEntryTranslateY } from "../config/motion";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 
 const PRESS_DIM_OPACITY = 0.55;
-const RAIL_WIDTH = 46;
 
 type Props = {
   note: Note;
   entryDelay: number | null;
   entryToken: number;
-  // First row of each date run shows the rail label; repeats within the same
-  // day suppress it so the day-number doesn't stutter down the list. Computed
-  // at the list level (NotesListScreen railItems), so it's virtualization-safe.
-  showRail: boolean;
+  // The same `now` the list grouped by, so the meta line drops the date exactly
+  // for the Σήμερα section's rows.
+  now: Date;
   onPress: () => void;
   onLongPress: () => void;
 };
 
 // Presentational only: entrance (opacity/translateY) and press (opacity dim)
-// animations live here. Flat timeline row — no card surface, so press is a
-// list-row dim, not the old scale+darken-overlay.
+// animations live here. DESIGN_SPEC.md Notes list row: summary over one meta
+// line, hairline divider, no card surface.
 export function NoteListRow({
   note,
   entryDelay,
   entryToken,
-  showRail,
+  now,
   onPress,
   onLongPress,
 }: Props) {
@@ -80,8 +78,7 @@ export function NoteListRow({
     transform: [{ translateY: translateY.value }],
   }));
 
-  const { day, month } = formatDateRail(note.timestamp);
-  const actionCount = note.openActionCount ?? 0;
+  const meta = formatNoteMeta(note, now);
 
   return (
     <Animated.View style={rowStyle}>
@@ -93,77 +90,33 @@ export function NoteListRow({
         onPressOut={handlePressOut}
         onLongPress={onLongPress}
       >
-        <View style={styles.rail}>
-          {showRail && (
-            <>
-              <Text style={styles.railDay}>{day}</Text>
-              <Text style={styles.railMonth}>{month}</Text>
-            </>
-          )}
-        </View>
-        <View style={styles.body}>
-          <Text
-            style={styles.summary}
-            numberOfLines={2}
-          >
-            {note.summary || "—"}
+        <Text style={styles.summary} numberOfLines={2}>
+          {note.summary || "—"}
+        </Text>
+        {meta ? (
+          <Text style={styles.meta} numberOfLines={1}>
+            {meta}
           </Text>
-          {actionCount > 0 && (
-            <Text style={styles.action}>
-              {actionCount === 1 ? "1 ενέργεια" : `${actionCount} ενέργειες`} →
-            </Text>
-          )}
-        </View>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  // No leading element, so the text edge is the row edge and the divider
+  // spans the gutter-to-gutter width.
   row: {
-    flexDirection: "row",
-    paddingVertical: spacing.base,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  rail: {
-    width: RAIL_WIDTH,
-    alignItems: "flex-end",
-    paddingTop: 1,
-  },
-  railDay: {
-    fontFamily: "Literata_500Medium",
-    fontSize: 19,
-    lineHeight: 20,
-    color: colors.text,
-  },
-  railMonth: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  body: {
-    flex: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: colors.border,
-    paddingLeft: spacing.base,
-    marginLeft: spacing.md,
-  },
   summary: {
-    fontFamily: "Inter_400Regular",
-    fontSize: 15,
-    lineHeight: 22,
+    ...type.task,
     color: colors.text,
   },
-  action: {
-    fontFamily: "Inter_500Medium",
-    fontSize: 12,
-    lineHeight: 16,
-    color: colors.accent,
-    marginTop: spacing.xs + 2,
+  meta: {
+    ...type.homeMeta,
+    color: colors.textMuted,
   },
 });

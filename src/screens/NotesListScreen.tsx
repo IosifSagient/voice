@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   View,
-  Text,
-  Pressable,
   Alert,
   ActionSheetIOS,
   FlatList,
@@ -19,7 +17,8 @@ import { notesRepository } from "../services/notesRepository";
 import { useDeleteNote } from "../hooks/useDeleteNote";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { NoteListRow } from "../components/NoteListRow";
-import { NoteListSectionHeader } from "../components/NoteListSectionHeader";
+import { HomeSectionLabel } from "../components/HomeSectionLabel";
+import { HomeEmptyState } from "../components/HomeEmptyState";
 import { AnimatedSearchInput } from "../components/AnimatedSearchInput";
 import { TagFilterButton } from "../components/TagFilterButton";
 import { TagFilterSheet } from "../components/TagFilterSheet";
@@ -30,8 +29,7 @@ import { groupNotesByDate } from "../lib/groupNotesByDate";
 import { deriveTagChips, noteMatchesChip } from "../lib/noteTags";
 import type { Note } from "../types/note";
 import type { TagChip } from "../types/tags";
-import { colors, spacing, type, radii } from "../config/theme";
-import { dateKeyOf } from "../lib/dateFormat";
+import { colors, spacing } from "../config/theme";
 
 // How many cards, counted from the top, participate in the initial-mount /
 // pull-to-refresh stagger (ANIMATION_SPEC.md NOTES (HOME): "first ~8 visible
@@ -137,6 +135,7 @@ export function NotesListScreen({ navigation }: Props) {
       if (!isSearching) setAllNotesSnapshot(results);
       setError(null);
     } catch (e) {
+      console.error("[NotesListScreen:search] failed", e);
       setNotes([]);
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -192,6 +191,7 @@ export function NotesListScreen({ navigation }: Props) {
           setAllNotesSnapshot(results);
           setError(null);
         } catch (e) {
+          console.error("[NotesListScreen:load] failed", e);
           setNotes([]);
           setError(e instanceof Error ? e.message : String(e));
         }
@@ -223,24 +223,12 @@ export function NotesListScreen({ navigation }: Props) {
   // or the active chip) — the entry-stagger bookkeeping above (entryPlanRef
   // etc.) still operates on the fetched `notes` directly, keyed by note id,
   // so header rows never shift stagger positions or consume a stagger slot.
-  const groupedItems = useMemo(
-    () => groupNotesByDate(filteredNotes),
-    [filteredNotes],
-  );
-
-  const railItems = useMemo(() => {
-    let prevKey: string | null = null;
-    return groupedItems.map((item) => {
-      if (item.type === "header") {
-        prevKey = null;
-        return { ...item, showRail: false };
-      }
-      const key = dateKeyOf(item.note.timestamp);
-      const showRail = key !== prevKey;
-      prevKey = key;
-      return { ...item, showRail };
-    });
-  }, [groupedItems]);
+  // `now` is shared with the rows, so a row drops its meta date exactly when
+  // it sits under Σήμερα.
+  const { groupedItems, now } = useMemo(() => {
+    const now = new Date();
+    return { groupedItems: groupNotesByDate(filteredNotes, now), now };
+  }, [filteredNotes]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -258,6 +246,7 @@ export function NotesListScreen({ navigation }: Props) {
       if (!isSearching) setAllNotesSnapshot(results);
       setError(null);
     } catch (e) {
+      console.error("[NotesListScreen:onRefresh] failed", e);
       setError(e instanceof Error ? e.message : String(e));
     }
     setRefreshing(false);
@@ -302,7 +291,7 @@ export function NotesListScreen({ navigation }: Props) {
 
       <FlatList
         style={styles.flatlist}
-        data={railItems}
+        data={groupedItems}
         keyExtractor={(item) => item.key}
         contentContainerStyle={[styles.list, { paddingBottom: scrollClearance }]}
         scrollIndicatorInsets={{ bottom: scrollClearance }}
@@ -314,40 +303,30 @@ export function NotesListScreen({ navigation }: Props) {
           />
         }
         ListEmptyComponent={
+          // The raw error is logged in the catch, never shown.
           notesLoading ? null : error ? (
-            <View style={styles.errorState}>
-              <Text style={styles.errorText}>{error}</Text>
-              <Pressable
-                testID="notes-list-retry"
-                onPress={() => search(query)}
-                style={({ pressed }) => [
-                  styles.retryBtn,
-                  pressed && styles.retryBtnPressed,
-                ]}
-              >
-                <Text style={styles.retryBtnText}>Δοκιμάστε ξανά</Text>
-              </Pressable>
-            </View>
+            <HomeEmptyState
+              title="Δεν φορτώθηκαν οι σημειώσεις"
+              action={{ label: "Δοκίμασε ξανά", onPress: () => search(query) }}
+            />
           ) : query || activeChip ? (
-            <Text style={styles.emptySearch}>Δεν βρέθηκαν σημειώσεις.</Text>
+            <HomeEmptyState title="Δεν βρέθηκαν σημειώσεις." />
           ) : (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>Καμία σημείωση ακόμα</Text>
-              <Text style={styles.emptyHint}>
-                Πάτησε το μικρόφωνο για νέα ηχογράφηση
-              </Text>
-            </View>
+            <HomeEmptyState
+              title="Καμία σημείωση ακόμα"
+              hint="Πάτα το μικρόφωνο και πες ό,τι θέλεις να θυμάσαι."
+            />
           )
         }
         renderItem={({ item }) =>
           item.type === "header" ? (
-            <NoteListSectionHeader label={item.label} />
+            <HomeSectionLabel title={item.label} tone="default" />
           ) : (
             <NoteListRow
               note={item.note}
               entryDelay={entryPlanRef.current.get(item.note.id) ?? null}
               entryToken={entryTokenRef.current}
-              showRail={item.showRail}
+              now={now}
               onPress={() =>
                 navigation.navigate("NoteDetail", { id: item.note.id })
               }
@@ -385,12 +364,9 @@ const styles = StyleSheet.create({
     left: spacing.base,
     right: spacing.base,
   },
-  // Deliberate taste call: fills with the header gradient's darker
-  // top-of-header stop rather than its lighter final stop, accepting a
-  // visible seam at the header/search-band boundary.
   searchBand: {
-    backgroundColor: colors.gradientHeader[0],
-    paddingHorizontal: spacing.base,
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: spacing.base,
   },
@@ -408,55 +384,8 @@ const styles = StyleSheet.create({
   flatlist: {
     flex: 1,
   },
+  // The first section label's own 24 top margin spaces it from the band.
   list: {
-    paddingHorizontal: spacing.base,
-    paddingTop: spacing.base,
-  },
-  emptySearch: {
-    ...type.body,
-    color: colors.textMuted,
-    textAlign: "center",
-    marginTop: 60,
-  },
-  emptyState: {
-    alignItems: "center",
-    marginTop: 80,
-    paddingHorizontal: spacing.xxl,
-  },
-  emptyTitle: {
-    ...type.bodyLarge,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-    textAlign: "center",
-  },
-  emptyHint: {
-    ...type.meta,
-    color: colors.textMuted,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  errorState: {
-    alignItems: "center",
-    marginTop: 80,
-    paddingHorizontal: spacing.xxl,
-  },
-  errorText: {
-    ...type.body,
-    color: colors.destructive,
-    textAlign: "center",
-    marginBottom: spacing.lg,
-  },
-  retryBtn: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.pill,
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  retryBtnPressed: { opacity: 0.72 },
-  retryBtnText: {
-    ...type.buttonSmall,
-    color: colors.textSecondary,
   },
 });

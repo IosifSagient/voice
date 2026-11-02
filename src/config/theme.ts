@@ -242,6 +242,12 @@ export const type = {
     lineHeight: 48,
     color: colors.text,
   },
+  title: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 17,
+    lineHeight: 22,
+    color: colors.text,
+  },
   task: {
     fontFamily: "Inter_500Medium",
     fontSize: 16,

@@ -108,24 +108,3 @@ export function formatShortDueDate(dateKey: string, now: Date): string {
   const label = `${Number(match[3])} ${month}`;
   return Number(match[1]) === now.getFullYear() ? label : `${label} ${match[1]}`;
 }
-
-// Module-level formatters (Hermes ships Intl on RN 0.81 / SDK 54) — built once,
-// not per row. Greek locale to match formatDate.
-const railDayFmt = new Intl.DateTimeFormat("el-GR", { day: "numeric" });
-const railMonthFmt = new Intl.DateTimeFormat("el-GR", { month: "short" });
-
-// Rail parts for the timeline row. Always the concrete numeric date — the
-// relative "Σήμερα/Παλαιότερα" bucket is the section header's job, not the rail's.
-export function formatDateRail(timestamp: number | string | Date): {
-  day: string;
-  month: string;
-} {
-  const d = new Date(timestamp);
-  return { day: railDayFmt.format(d), month: railMonthFmt.format(d) };
-}
-
-// Stable per-day key (local time) for same-day rail suppression.
-export function dateKeyOf(timestamp: number | string | Date): string {
-  const d = new Date(timestamp);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}

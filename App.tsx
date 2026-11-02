@@ -10,7 +10,6 @@ import {
   createBottomTabNavigator,
   type BottomTabBarProps,
 } from "@react-navigation/bottom-tabs";
-import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
@@ -80,14 +79,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const sharedHeaderOptions = {
-  headerBackground: () => (
-    <LinearGradient
-      colors={colors.gradientHeader}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={StyleSheet.absoluteFill}
-    />
-  ),
+  headerBackground: () => <View style={styles.headerBackground} />,
   headerTintColor: colors.text,
   headerTitleStyle: {
     fontFamily: "Inter_600SemiBold",
@@ -113,8 +105,8 @@ const recordHeaderOptions = {
   },
 };
 
-// "Ask Lisa" (NotesList) and the NoteDetail title get the serif display
-// treatment; every other header keeps sharedHeaderOptions' Inter title above.
+// The NoteDetail title gets the serif display treatment; every other header
+// keeps an Inter title.
 const serifHeaderTitleStyle = {
   fontFamily: type.displaySerif.fontFamily,
   fontSize: type.displaySerif.fontSize,
@@ -214,8 +206,8 @@ function MainTabs({ email }: { email?: string }) {
         name="NotesList"
         component={NotesListScreen}
         options={{
-          title: "Ask Lisa",
-          headerTitleStyle: serifHeaderTitleStyle,
+          title: "Σημειώσεις",
+          headerTitleStyle: type.title,
         }}
       />
       <Tab.Screen
@@ -369,6 +361,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  headerBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.bg,
   },
   recordHeaderBackground: {
     ...StyleSheet.absoluteFillObject,

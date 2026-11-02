@@ -53,6 +53,8 @@ const mockCancelReminder = cancelReminder as jest.Mock;
 // Alert.alert is a native call with no UI to interact with in this renderer —
 // spy on it so the destructive button's onPress can be invoked directly.
 const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+// Load failures are logged, never shown; silenced here and asserted on directly.
+const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
 
 // Same reasoning for the list row's long-press action sheet (Increment 4b):
 // no native ActionSheetManager under Jest, so spy on it and drive its
@@ -145,24 +147,29 @@ describe('NotesListScreen — initial listAll() failure', () => {
     const renderer = await renderScreen();
 
     const text = renderedText(renderer);
-    expect(text).toContain('boom');
-    expect(text).toContain('Δοκιμάστε ξανά');
+    expect(text).toContain('Δεν φορτώθηκαν οι σημειώσεις');
+    expect(text).not.toContain('boom');
+    expect(text).toContain('Δοκίμασε ξανά');
     expect(text).not.toContain('Καμία σημείωση ακόμα');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      '[NotesListScreen:load] failed',
+      expect.objectContaining({ message: 'boom' }),
+    );
   });
 
   it('retry re-fetches and recovers into the normal list', async () => {
     mockListAll.mockRejectedValueOnce(new Error('boom'));
     const renderer = await renderScreen();
-    expect(renderedText(renderer)).toContain('boom');
+    expect(renderedText(renderer)).toContain('Δεν φορτώθηκαν οι σημειώσεις');
 
     mockListAll.mockResolvedValueOnce([mkNote({ summary: 'Recovered note' })]);
     await act(async () => {
-      renderer.root.findByProps({ testID: 'notes-list-retry' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'Δοκίμασε ξανά' }).props.onPress();
     });
 
     const text = renderedText(renderer);
     expect(text).toContain('Recovered note');
-    expect(text).not.toContain('boom');
+    expect(text).not.toContain('Δεν φορτώθηκαν οι σημειώσεις');
   });
 
   it('a genuinely empty account (listAll() resolves to []) still shows the empty-account state, not the error state', async () => {
@@ -171,7 +178,7 @@ describe('NotesListScreen — initial listAll() failure', () => {
 
     const text = renderedText(renderer);
     expect(text).toContain('Καμία σημείωση ακόμα');
-    expect(text).not.toContain('Δοκιμάστε ξανά');
+    expect(text).not.toContain('Δοκίμασε ξανά');
   });
 });
 
@@ -225,8 +232,13 @@ describe('NotesListScreen — search() failure', () => {
     });
 
     const text = renderedText(renderer);
-    expect(text).toContain('search failed');
+    expect(text).toContain('Δεν φορτώθηκαν οι σημειώσεις');
+    expect(text).not.toContain('search failed');
     expect(text).not.toContain('Original note');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      '[NotesListScreen:search] failed',
+      expect.objectContaining({ message: 'search failed' }),
+    );
   });
 
   it('retry after a search failure re-runs the search and recovers', async () => {
@@ -237,11 +249,11 @@ describe('NotesListScreen — search() failure', () => {
     await act(async () => {
       renderer.root.findByProps({ placeholder: 'Αναζήτηση…' }).props.onChangeText('plumber');
     });
-    expect(renderedText(renderer)).toContain('search failed');
+    expect(renderedText(renderer)).toContain('Δεν φορτώθηκαν οι σημειώσεις');
 
     mockSearch.mockResolvedValueOnce([mkNote({ summary: 'Plumber note' })]);
     await act(async () => {
-      renderer.root.findByProps({ testID: 'notes-list-retry' }).props.onPress();
+      renderer.root.findByProps({ accessibilityLabel: 'Δοκίμασε ξανά' }).props.onPress();
     });
 
     const text = renderedText(renderer);

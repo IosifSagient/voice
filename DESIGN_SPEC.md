@@ -351,6 +351,39 @@ Copy uses the informal singular throughout and calls these items "εργασίε
 
 While data loads, the date header renders at once and the list stays empty, with no full-screen spinner. Reads are local and fast, so a skeleton would only flash.
 
+### Notes list
+
+The Σημειώσεις tab. It has no bold move of its own and stays quiet.
+
+- **Header:** the native header, titled "Σημειώσεις" in `title` and `ink` on a plain `paper` ground, with no shadow. No avatar.
+- **Search band:** fixed under the header, inside the 24 gutter. The search field and filter button keep their current look until their own increment.
+- **List:** a flat virtualized list inside the 24 gutter, with the scroll clearance from section 5 and pull-to-refresh.
+- **Sections:** Σήμερα, Αυτή την εβδομάδα (from Monday), Παλαιότερα, newest first. An empty section is not rendered. Labels use the section label from section 5, all neutral.
+
+```
+Συνάντηση με τη Μαρία για το σπίτι, να
+στείλω τα χαρτιά πριν την Παρασκευή
+1 Νοε · 14:30 · 2 εργασίες
+──────────────────────────────────────
+```
+
+- **Row anatomy:** summary and one meta line, hairline divider. There is no card, ground, shadow, date rail or arrow.
+- **Sizes:** 12 vertical padding, `StyleSheet.hairlineWidth` divider starting at the text edge.
+- **Summary:** `task` in `ink`, at most 2 lines, "—" when empty.
+- **Meta line:** `meta` in `muted`, 1 line, in the order date · time · count. Missing parts are omitted along with their separator, and the line is dropped if nothing remains.
+  - Date: the note's creation date as a short date such as "1 Νοε", with the year only when it differs from the current one. Omitted in the Σήμερα section.
+  - Time: the creation time, 24-hour `14:30`.
+  - Count: open tasks only, "1 εργασία" or "N εργασίες". Omitted at 0.
+  - No person.
+
+| State | Title | Hint or action |
+|---|---|---|
+| No notes yet | "Καμία σημείωση ακόμα" | "Πάτα το μικρόφωνο και πες ό,τι θέλεις να θυμάσαι." |
+| Search or filter matches nothing | "Δεν βρέθηκαν σημειώσεις." | None |
+| Load failure | "Δεν φορτώθηκαν οι σημειώσεις" | Secondary button "Δοκίμασε ξανά". The raw error is logged, never shown |
+
+These use the empty state from section 5. While data loads the list stays empty, with no spinner.
+
 ---
 
 ## 7. Motion
@@ -508,7 +541,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components. Notes, NoteDetail, Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, and Notes in the "Notes list" subsection of section 6. NoteDetail, Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 
