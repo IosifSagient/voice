@@ -30,6 +30,7 @@ function mkTask(id: string, overrides: Partial<TaskWithContext> = {}): TaskWithC
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: "",
     notePeople: [],
     ...overrides,
@@ -49,6 +50,7 @@ const actions = {
   reopen: jest.fn<Promise<boolean>, [string]>(),
   remove: jest.fn<Promise<boolean>, [TaskWithContext]>(),
   dismiss: jest.fn<void, [string]>(),
+  star: jest.fn<Promise<boolean>, [TaskWithContext, boolean]>(),
 };
 
 const haptic = Haptics.impactAsync as jest.Mock;
@@ -524,4 +526,62 @@ it("logs a haptic failure and carries on", async () => {
   expect(errorSpy).toHaveBeenCalledWith("[useHomeCompletion:startCompletion] haptic failed", failure);
   expect(hook.phaseOf("a")).toBe("filling");
   errorSpy.mockRestore();
+});
+
+describe("star", () => {
+  const press = (task: TaskWithContext) => act(async () => hook.onStar(task));
+
+  beforeEach(() => actions.star.mockResolvedValue(true));
+
+  it("toggles to the opposite star with a light haptic, and no snackbar on success", async () => {
+    await press(mkTask("a"));
+    expect(actions.star).toHaveBeenCalledWith(mkTask("a"), true);
+    expect(haptic).toHaveBeenCalledTimes(1);
+    expect(haptic).toHaveBeenCalledWith("light");
+
+    await press(mkTask("b", { starred: true }));
+    expect(actions.star).toHaveBeenLastCalledWith(mkTask("b", { starred: true }), false);
+    expect(hook.snackbar.visible).toBe(false);
+  });
+
+  it("shows «Το αστέρι δεν αποθηκεύτηκε», with no undo, when the write fails", async () => {
+    actions.star.mockResolvedValue(false);
+    await press(mkTask("a"));
+    expect(hook.snackbar).toMatchObject({
+      visible: true,
+      message: "Το αστέρι δεν αποθηκεύτηκε",
+      actionLabel: undefined,
+    });
+  });
+
+  it("is ignored while the row is completing, and works again once it's done", async () => {
+    const task = mkTask("a");
+    await tap(task);
+    await press(task);
+    expect(actions.star).not.toHaveBeenCalled();
+    expect(haptic).toHaveBeenCalledTimes(1);
+
+    await advance(800);
+    await press(task);
+    expect(actions.star).toHaveBeenCalledTimes(1);
+  });
+
+  it("is ignored while the row is being deleted", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    const task = mkTask("a");
+    act(() => void hook.onDelete(task));
+    await press(task);
+    expect(actions.star).not.toHaveBeenCalled();
+    await act(async () => write.resolve(true));
+  });
+
+  it("works on a row whose failed completion is reversing", async () => {
+    actions.complete.mockResolvedValue(false);
+    const task = mkTask("a");
+    await tap(task);
+    expect(hook.phaseOf("a")).toBe("reversing");
+    await press(task);
+    expect(actions.star).toHaveBeenCalledWith(task, true);
+  });
 });

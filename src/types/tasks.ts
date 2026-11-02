@@ -9,6 +9,7 @@ export type TaskWithContext = {
   calendarEventId: string | null;
   notificationId: string | null;
   createdAt: number;
+  starred: boolean;
   // parent note context
   noteSummary: string;
   notePeople: string[];

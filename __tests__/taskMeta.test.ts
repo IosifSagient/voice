@@ -16,6 +16,7 @@ function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: "Never shown",
     notePeople: [],
     ...overrides,

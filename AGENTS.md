@@ -146,7 +146,7 @@ barrel; do not add a second data layer.
 - `notesWrite.js` — `saveNote`, `updateNote`, `deleteNote` — also responsible for
   keeping `notes_fts` in sync on every write.
 - `actionItems.js` — `completeActionItem`, `setActionCalendarEvent`,
-  `setActionNotificationId`, `reopenActionItem`, `deleteActionItem`.
+  `setActionNotificationId`, `setActionItemStarred`, `reopenActionItem`, `deleteActionItem`.
 - `agentQueries.js` — `getActionItemsFiltered`, `getTasksWithDueDates`,
   `getAllOpenTasks`, `getAllDoneTasks`, `countOpenActionItems`,
   `getOpenActionItemsForWidget`. `getAllOpenTasks` / `getAllDoneTasks` are the uncapped
@@ -157,6 +157,12 @@ barrel; do not add a second data layer.
 written by `updateNote`'s insert path, carried in `ActionItem`/`Note`, the share payload,
 notifications, calendar, or the agent. Editing a task's text clears it by design (delete
 + insert). Only `saveNote` writes it and only `getOpenActionItemsForWidget` reads it.
+
+**`action_items.starred`** (`INTEGER NOT NULL DEFAULT 0`, added through the ALTER list) is the
+user's star. `getNote`, `getAllOpenTasks`, `getAllDoneTasks` and `getTasksWithDueDates` read it
+as a boolean; only `setActionItemStarred` and `updateNote`'s insert path write it, so an edited
+title keeps its star. The agent, the widget, the share payload, notifications and calendar never
+read it.
 
 ### Search is THREE mechanisms — do not conflate them
 
@@ -355,15 +361,18 @@ Hard invariants — a violation is a BUG, not a style choice:
   it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
   background → active) and the only hook that imports `@react-navigation`.
-  `useAllTasks` is Home's data hook: both uncapped task lists, complete, reopen, remove
-  and dismiss. `complete(task)` writes and adds the row to `doneTasks`, and `remove(task)`
-  writes; both resolve a boolean and leave the row showing until `dismiss(id)` takes it
+  `useAllTasks` is Home's data hook: both uncapped task lists, complete, reopen, remove,
+  dismiss and star. `star(task, starred)` shows the new star at once and puts it back if the
+  write fails, resolving a boolean. `complete(task)` writes and adds the row to `doneTasks`,
+  and `remove(task)` writes; both resolve a boolean and leave the row showing until `dismiss(id)` takes it
   out of `openTasks` (and out of `doneTasks` too after a delete). A refresh in that gap
   may remove the row early, which is accepted.
 - `useHomeCompletion` owns Home's completion and delete timelines: per-task `TaskPhase`
   (declared in `types/tasks.ts`, so hooks and components can share it), JS timers, the
   haptic, VoiceOver announcements and the snackbar state, with no navigation or db imports.
-  TaskRow and TaskCheckbox only draw the phase they're given and hold no timers.
+  Its `onStar` adds the star toggle's haptic and failure snackbar, and ignores a row that is
+  mid-completion or mid-delete. TaskRow and TaskCheckbox only draw the phase they're given
+  and hold no timers.
 - Chat's VoiceOver: ChatScreen announces each new assistant turn (the error turn
   included) once, through `markdownToPlainText`, by comparing the message count with
   the last one it saw: never on mount, on a re-render or for a user message. ChatBubble
@@ -414,7 +423,7 @@ Hard invariants — a violation is a BUG, not a style choice:
   `completeActionItem`, `reopenActionItem`, `deleteActionItem`) call
   `scheduleWidgetSync()` after a successful write. This is the only sanctioned side
   effect in the repository. Any new method that changes the open-task set must do
-  the same.
+  the same. `setStarred` doesn't: a star changes no open task, and the widget ignores it.
 
 `targets/widget/` is native Swift (WidgetKit), outside the JS layering. WidgetSnapshot
 v1 in `src/types/widget.ts` is a cross-language contract with
@@ -472,8 +481,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 118 suites / 1350 tests passing, 0 failures — ground truth as of
-  2026-11-02 (after Palette 10a); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 119 suites / 1401 tests passing, 0 failures — ground truth as of
+  2026-11-02 (after Feature 11a); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no

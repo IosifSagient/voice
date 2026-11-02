@@ -89,7 +89,7 @@ describe('getActionItemsFiltered — overdue', () => {
     const now = new Date('2026-07-08T10:00:00.000Z');
     const mkTask = (id, dueDate, status = 'open') => ({
       id, noteId: 'n1', text: '', dueDate, dueTime: null, allDay: true,
-      status, calendarEventId: null, notificationId: null, createdAt: 0,
+      status, calendarEventId: null, notificationId: null, createdAt: 0, starred: false,
       noteSummary: '', notePeople: [],
     });
     const tasks = [

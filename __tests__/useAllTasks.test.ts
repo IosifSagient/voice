@@ -12,6 +12,7 @@ jest.mock('../src/services/notesRepository', () => ({
     getAllOpenTasks: jest.fn(),
     getAllDoneTasks: jest.fn(),
     deleteActionItem: jest.fn(),
+    setStarred: jest.fn(),
   },
 }));
 
@@ -41,6 +42,7 @@ const mockGetDone = notesRepository.getAllDoneTasks as jest.Mock;
 const mockCompleteTask = completeTask as jest.Mock;
 const mockReopenTask = reopenTask as jest.Mock;
 const mockDelete = notesRepository.deleteActionItem as jest.Mock;
+const mockSetStarred = notesRepository.setStarred as jest.Mock;
 const mockRemoveReminder = removeReminder as jest.Mock;
 const mockCancelReminder = cancelReminder as jest.Mock;
 
@@ -56,6 +58,7 @@ function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,
@@ -484,5 +487,97 @@ describe('useAllTasks — remove', () => {
     });
 
     expect(ids(getResult().openTasks)).toEqual(['t1']);
+  });
+});
+
+describe('useAllTasks — star', () => {
+  it('shows the new star in both lists before the write lands, then resolves true', async () => {
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'o' }), mkTask({ id: 'other' })]);
+    mockGetDone.mockResolvedValue([mkTask({ id: 'd', status: 'done' })]);
+    const write = deferred<void>();
+    mockSetStarred.mockReturnValue(write.promise);
+    const { getResult } = await renderUseAllTasks();
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = getResult().star(mkTask({ id: 'o' }), true);
+    });
+    expect(mockSetStarred).toHaveBeenCalledWith('o', true);
+    expect(getResult().openTasks.map((t) => [t.id, t.starred])).toEqual([
+      ['o', true],
+      ['other', false],
+    ]);
+
+    let ok!: boolean;
+    await act(async () => {
+      write.resolve();
+      ok = await pending;
+    });
+    expect(ok).toBe(true);
+    expect(getResult().openTasks[0].starred).toBe(true);
+    expect(mockGetOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates a done row too', async () => {
+    mockGetDone.mockResolvedValue([mkTask({ id: 'd', status: 'done', starred: true })]);
+    mockSetStarred.mockResolvedValue(undefined);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().star(mkTask({ id: 'd', status: 'done', starred: true }), false);
+    });
+    expect(getResult().doneTasks[0].starred).toBe(false);
+  });
+
+  it('puts the old star back, logs and resolves false when the write fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'o', starred: true })]);
+    mockSetStarred.mockRejectedValue(new Error('db'));
+    const { getResult } = await renderUseAllTasks();
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().star(mkTask({ id: 'o', starred: true }), false);
+    });
+
+    expect(ok).toBe(false);
+    expect(getResult().openTasks[0].starred).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith('[useAllTasks:star] write failed', expect.any(Error));
+    errorSpy.mockRestore();
+  });
+
+  it("doesn't let a load already in flight undo the star", async () => {
+    mockGetOpen.mockResolvedValue([mkTask()]);
+    mockSetStarred.mockResolvedValue(undefined);
+    const { getResult } = await renderUseAllTasks();
+
+    const inFlight = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValue(inFlight.promise);
+    let refreshing!: Promise<void>;
+    act(() => {
+      refreshing = getResult().refresh();
+    });
+
+    await act(async () => {
+      await getResult().star(mkTask(), true);
+    });
+    await act(async () => {
+      inFlight.resolve([mkTask({ starred: false })]);
+      await refreshing;
+    });
+
+    expect(getResult().openTasks[0].starred).toBe(true);
+  });
+
+  it('reopen reloads, so an undone starred task comes back starred', async () => {
+    mockReopenTask.mockResolvedValue(true);
+    const { getResult } = await renderUseAllTasks();
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'back', starred: true })]);
+
+    await act(async () => {
+      await getResult().reopen('back');
+    });
+
+    expect(getResult().openTasks).toEqual([mkTask({ id: 'back', starred: true })]);
   });
 });

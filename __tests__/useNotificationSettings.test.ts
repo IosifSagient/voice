@@ -43,6 +43,7 @@ function mkItem(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,

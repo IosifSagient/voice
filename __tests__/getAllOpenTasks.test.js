@@ -108,6 +108,7 @@ describe("getAllOpenTasks — contents", () => {
       calendarEventId: null,
       notificationId: null,
       createdAt: 5,
+      starred: false,
       noteSummary: "Note summary",
       notePeople: ["Μαρία"],
     });
@@ -183,6 +184,7 @@ describe("getAllDoneTasks", () => {
       calendarEventId: null,
       notificationId: null,
       createdAt: 5,
+      starred: false,
       noteSummary: "Note summary",
       notePeople: ["Μαρία"],
     });

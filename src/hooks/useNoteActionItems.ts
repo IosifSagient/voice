@@ -7,7 +7,7 @@ import { completeTask, reopenTask } from "./taskCompletion";
 import type { Note, ReminderIds } from "../types/note";
 import type { TaskWithContext } from "../types/tasks";
 
-// The note detail view's complete, reopen, remove and dismiss, fed to
+// The note detail view's complete, reopen, remove, dismiss and star, fed to
 // useHomeCompletion the way useAllTasks feeds Home. complete and remove leave
 // the row in the note so the screen can animate it away, and dismiss is what
 // takes it out. getNote() only ever returns open action items, so reopen
@@ -75,5 +75,31 @@ export function useNoteActionItems(
     return true;
   };
 
-  return { complete, reopen, remove, dismiss };
+  // Shows the new star at once and puts the old one back if the write fails.
+  const star = async (task: TaskWithContext, starred: boolean): Promise<boolean> => {
+    const apply = (value: boolean) =>
+      setNote((prev) =>
+        prev
+          ? {
+              ...prev,
+              action_items: prev.action_items.map((it) =>
+                it.id === task.id ? { ...it, starred: value } : it
+              ),
+            }
+          : null
+      );
+    generation.current++;
+    apply(starred);
+    try {
+      await notesRepository.setStarred(task.id, starred);
+      return true;
+    } catch (e) {
+      console.error("[useNoteActionItems:star] write failed", e);
+      generation.current++;
+      apply(!starred);
+      return false;
+    }
+  };
+
+  return { complete, reopen, remove, dismiss, star };
 }

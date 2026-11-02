@@ -56,6 +56,7 @@ export async function migrate(db) {
     "ALTER TABLE notes ADD COLUMN people_normalized_json TEXT",
     "ALTER TABLE action_items ADD COLUMN notification_id TEXT",
     "ALTER TABLE action_items ADD COLUMN short_title TEXT",
+    "ALTER TABLE action_items ADD COLUMN starred INTEGER NOT NULL DEFAULT 0",
   ];
   for (const sql of migrations) {
     try {

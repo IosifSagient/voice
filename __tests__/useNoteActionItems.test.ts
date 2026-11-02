@@ -15,6 +15,7 @@ jest.mock('../src/services/notesRepository', () => ({
     get: jest.fn(),
     reopenActionItem: jest.fn(),
     getTasksWithDueDates: jest.fn(),
+    setStarred: jest.fn(),
   },
 }));
 
@@ -87,6 +88,7 @@ function mkTask(id: string, overrides: Partial<TaskWithContext> = {}): TaskWithC
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,
@@ -271,6 +273,48 @@ describe('useNoteActionItems — remove', () => {
       cleanedUp = await getResult().remove(mkTask('a1'));
     });
     expect(cleanedUp).toBe(true);
+    errorSpy.mockRestore();
+  });
+});
+
+describe('useNoteActionItems — star', () => {
+  const mockSetStarred = notesRepository.setStarred as jest.Mock;
+
+  it('shows the new star on the note at once, writes it and resolves true', async () => {
+    mockSetStarred.mockResolvedValue(undefined);
+    const note = mkNote([
+      { id: 'a1', text: 'x', due_date: null },
+      { id: 'a2', text: 'y', due_date: null },
+    ]);
+    const { getResult, getNote } = await renderUseNoteActionItems(note);
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().star(mkTask('a1'), true);
+    });
+
+    expect(ok).toBe(true);
+    expect(mockSetStarred).toHaveBeenCalledWith('a1', true);
+    expect(getNote()!.action_items.map((it) => [it.id, it.starred])).toEqual([
+      ['a1', true],
+      ['a2', undefined],
+    ]);
+  });
+
+  it('puts the old star back, logs and resolves false when the write fails', async () => {
+    const errorSpy = silenceErrors();
+    mockSetStarred.mockRejectedValue(new Error('db'));
+    const note = mkNote([{ id: 'a1', text: 'x', due_date: null, starred: true }]);
+    const { getResult, getNote } = await renderUseNoteActionItems(note);
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().star(mkTask('a1', { starred: true }), false);
+    });
+
+    expect(ok).toBe(false);
+    expect(getNote()!.action_items[0].starred).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith('[useNoteActionItems:star] write failed', expect.any(Error));
     errorSpy.mockRestore();
   });
 });

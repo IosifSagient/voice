@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { ActionSheetIOS, Alert, Platform, StyleSheet, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { Ionicons } from "@expo/vector-icons";
 import { PressableScale } from "../src/components/PressableScale";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { TaskRow } from "../src/components/TaskRow";
@@ -48,6 +49,7 @@ function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: "Never shown",
     notePeople: [],
     ...overrides,
@@ -461,5 +463,176 @@ describe("TaskRow — without onOpen", () => {
     act(() => buttons.find((b) => b.style === "destructive")!.onPress!());
     expect(onDelete).toHaveBeenCalledWith(task);
     alertSpy.mockRestore();
+  });
+});
+
+describe("TaskRow — star", () => {
+  let alertSpy: jest.SpyInstance;
+  let sheetSpy: jest.SpyInstance;
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    sheetSpy = jest
+      .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+      .mockImplementation(() => {});
+  });
+  // Also undoes the Android test's Platform.OS replacement.
+  afterEach(() => jest.restoreAllMocks());
+
+  function renderStar(overrides: Partial<TaskWithContext> = {}, withOpen = true) {
+    const task = mkTask(overrides);
+    const handlers = {
+      ...(withOpen ? { onOpen: jest.fn() } : {}),
+      onToggle: jest.fn(),
+      onDelete: jest.fn(),
+      onStar: jest.fn(),
+    };
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(TaskRow, { task, now: NOW, ...handlers }));
+    });
+    const body = withOpen
+      ? renderer.root
+          .findAllByType(PressableScale)
+          .find((node) => node.props.accessibilityRole === "button")!
+      : renderer.root.findByProps({ testID: "task-row-body" });
+    return { renderer, task, body, ...handlers };
+  }
+
+  const sheet = () =>
+    sheetSpy.mock.calls[0] as [
+      { options: string[]; destructiveButtonIndex: number; cancelButtonIndex: number },
+      (index: number) => void,
+    ];
+
+  it("shows a 14pt accent star at the trailing edge, centred on the title's first line", () => {
+    const { renderer } = renderStar({ starred: true });
+    const star = renderer.root.findByProps({ testID: "task-star" });
+    const icon = star.findByType(Ionicons);
+    expect(icon.props).toMatchObject({ name: "star", size: 14, color: colors.accent });
+    expect(flat(star.props.style).height).toBe(flat(renderer.root.findAllByType(Text)[0].props.style).lineHeight);
+    expect(flat(renderer.root.findAllByType(Text)[0].props.style).flex).toBe(1);
+  });
+
+  it("adds «, με αστέρι» to the row label, before the meta", () => {
+    const { body } = renderStar({ starred: true, dueDate: "2026-11-05" });
+    expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό, με αστέρι, 5 Νοε");
+  });
+
+  it("shows no star and no suffix on an unstarred row", () => {
+    const { renderer, body } = renderStar();
+    expect(renderer.root.findAllByProps({ testID: "task-star" })).toHaveLength(0);
+    expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό");
+  });
+
+  it("long press opens the sheet: Προσθήκη αστεριού, Διαγραφή (destructive), Άκυρο", () => {
+    const { body, task, onStar, onDelete } = renderStar();
+    act(() => body.props.onLongPress());
+
+    const [options, choose] = sheet();
+    expect(options).toEqual({
+      options: ["Προσθήκη αστεριού", "Διαγραφή", "Άκυρο"],
+      destructiveButtonIndex: 1,
+      cancelButtonIndex: 2,
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+
+    act(() => choose(0));
+    expect(onStar).toHaveBeenCalledWith(task);
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("reads «Αφαίρεση αστεριού» on a starred row", () => {
+    const { body } = renderStar({ starred: true });
+    act(() => body.props.onLongPress());
+    expect(sheet()[0].options[0]).toBe("Αφαίρεση αστεριού");
+  });
+
+  it("Διαγραφή leads on to the existing confirmation, and Άκυρο does nothing", () => {
+    const { body, task, onStar, onDelete } = renderStar();
+    act(() => body.props.onLongPress());
+    const [, choose] = sheet();
+
+    act(() => choose(2));
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(onStar).not.toHaveBeenCalled();
+
+    act(() => choose(1));
+    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
+    const buttons = alertSpy.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+    act(() => buttons.find((b) => b.style === "destructive")!.onPress!());
+    expect(onDelete).toHaveBeenCalledWith(task);
+  });
+
+  it("opens the same menu from a body without onOpen (NoteDetail)", () => {
+    const { body } = renderStar({}, false);
+    act(() => body.props.onLongPress());
+    expect(sheet()[0].options).toEqual(["Προσθήκη αστεριού", "Διαγραφή", "Άκυρο"]);
+  });
+
+  it("uses an Alert with the same buttons on Android", () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const { body, task, onStar } = renderStar({ starred: true });
+    act(() => body.props.onLongPress());
+
+    expect(sheetSpy).not.toHaveBeenCalled();
+    const [title, , buttons] = alertSpy.mock.calls[0] as [
+      string,
+      undefined,
+      { text: string; style?: string; onPress?: () => void }[],
+    ];
+    expect(title).toBe(task.text);
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([
+      ["Αφαίρεση αστεριού", undefined],
+      ["Διαγραφή", "destructive"],
+      ["Άκυρο", "cancel"],
+    ]);
+    act(() => buttons[0].onPress!());
+    expect(onStar).toHaveBeenCalledWith(task);
+  });
+
+  it("orders the accessibility actions star, delete, calendar, and star calls onStar", () => {
+    const task = mkTask({ dueDate: "2026-11-05" });
+    const onStar = jest.fn();
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        React.createElement(TaskRow, {
+          task,
+          now: NOW,
+          onToggle: jest.fn(),
+          onDelete: jest.fn(),
+          onStar,
+          calendar: { inCalendar: false, onToggle: jest.fn() },
+        }),
+      );
+    });
+    const body = renderer.root.findByProps({ testID: "task-row-body" });
+    expect(body.props.accessibilityActions).toEqual([
+      { name: "star", label: "Προσθήκη αστεριού" },
+      { name: "delete", label: "Διαγραφή" },
+      { name: "calendar", label: "Προσθήκη στο ημερολόγιο" },
+    ]);
+
+    act(() => body.props.onAccessibilityAction({ nativeEvent: { actionName: "star" } }));
+    expect(onStar).toHaveBeenCalledWith(task);
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(sheetSpy).not.toHaveBeenCalled();
+  });
+
+  it("labels the star action «Αφαίρεση αστεριού» on a starred row", () => {
+    const { body } = renderStar({ starred: true });
+    expect(body.props.accessibilityActions[0]).toEqual({ name: "star", label: "Αφαίρεση αστεριού" });
+  });
+
+  it("a done row shows no star, has no star action, and long press goes straight to the confirmation", () => {
+    const { renderer, body, onStar } = renderStar({ status: "done", starred: true });
+    expect(renderer.root.findAllByProps({ testID: "task-star" })).toHaveLength(0);
+    expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό");
+    expect(body.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
+
+    act(() => body.props.onLongPress());
+    expect(sheetSpy).not.toHaveBeenCalled();
+    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
+    expect(onStar).not.toHaveBeenCalled();
   });
 });

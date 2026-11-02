@@ -11,7 +11,8 @@ export type HomeSection = {
 
 // Groups getAllOpenTasks' rows into Home's sections (DESIGN_SPEC.md section 6),
 // keeping that query's order inside each one. Undated is the exception: the
-// query has it oldest first, and the spec wants newest first.
+// query has it oldest first, and the spec wants newest first. A starred task
+// shows only in «Με αστέρι», first, in the query's order.
 //
 // Overdue is a day boundary, so a timed task from earlier today stays in Σήμερα.
 // The week runs Monday to Sunday. Dates come from local Date-constructor
@@ -25,6 +26,7 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   const tomorrow = toLocalDateString(new Date(y, m, d + 1));
   const sunday = toLocalDateString(new Date(y, m, d + (7 - now.getDay()) % 7));
 
+  const starred: TaskWithContext[] = [];
   const overdue: TaskWithContext[] = [];
   const dueToday: TaskWithContext[] = [];
   const dueTomorrow: TaskWithContext[] = [];
@@ -34,7 +36,8 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
 
   for (const task of openTasks) {
     const due = task.dueDate;
-    if (due === null) undated.push(task);
+    if (task.starred) starred.push(task);
+    else if (due === null) undated.push(task);
     else if (due < today) overdue.push(task);
     else if (due === today) dueToday.push(task);
     else if (due === tomorrow) dueTomorrow.push(task);
@@ -50,6 +53,7 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   }));
 
   const sections: HomeSection[] = [
+    { key: "starred", title: "Με αστέρι", tone: "default", data: starred },
     { key: "overdue", title: "Εκπρόθεσμες", tone: "overdue", data: overdue },
     { key: "today", title: "Σήμερα", tone: "default", data: dueToday },
     { key: "tomorrow", title: "Αύριο", tone: "default", data: dueTomorrow },
@@ -59,4 +63,18 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   ];
 
   return sections.filter((section) => section.data.length > 0);
+}
+
+// The summary chips' counts. A starred task still counts: it is out of its
+// date section, but it is still overdue or due today.
+export function countDueBuckets(openTasks: TaskWithContext[], now: Date) {
+  const today = toLocalDateString(now);
+  let overdue = 0;
+  let dueToday = 0;
+  for (const task of openTasks) {
+    if (task.dueDate === null) continue;
+    if (task.dueDate < today) overdue++;
+    else if (task.dueDate === today) dueToday++;
+  }
+  return { overdue, today: dueToday };
 }

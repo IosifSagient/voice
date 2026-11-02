@@ -20,7 +20,7 @@ import { colors, floatingBar, spacing } from "../config/theme";
 import { avatarInitial } from "../lib/avatarInitial";
 import { formatHomeHeader } from "../lib/dateFormat";
 import { useFloatingBarLayout } from "../lib/floatingBar";
-import { groupHomeTasks, type HomeSection } from "../lib/groupHomeTasks";
+import { countDueBuckets, groupHomeTasks, type HomeSection } from "../lib/groupHomeTasks";
 import type { MainTabParamList, RootStackParamList } from "../types/navigation";
 import type { TaskWithContext } from "../types/tasks";
 
@@ -32,6 +32,11 @@ type Props = CompositeScreenProps<
 };
 
 const COMPLETED_KEY = "completed";
+// A narrower window than the list's default, so expanding a long completed list
+// doesn't mount every row at once.
+const INITIAL_NUM_TO_RENDER = 12;
+const MAX_TO_RENDER_PER_BATCH = 8;
+const WINDOW_SIZE = 7;
 
 export function HomeScreen({ navigation, email }: Props) {
   const {
@@ -45,9 +50,10 @@ export function HomeScreen({ navigation, email }: Props) {
     reopen,
     remove,
     dismiss,
+    star,
   } = useAllTasks();
-  const { phaseOf, isCompleting, onToggle, onDelete, undo, snackbar, dismissSnackbar } =
-    useHomeCompletion({ complete, reopen, remove, dismiss });
+  const { phaseOf, isCompleting, onToggle, onDelete, onStar, undo, snackbar, dismissSnackbar } =
+    useHomeCompletion({ complete, reopen, remove, dismiss, star });
   const insets = useSafeAreaInsets();
   const { scrollClearance, undoBottom } = useFloatingBarLayout();
   const [mountedAt] = useState(() => new Date());
@@ -56,6 +62,7 @@ export function HomeScreen({ navigation, email }: Props) {
   const now = loadedAt ?? mountedAt;
 
   const openSections = useMemo(() => groupHomeTasks(openTasks, now), [openTasks, now]);
+  const dueCounts = useMemo(() => countDueBuckets(openTasks, now), [openTasks, now]);
 
   // A completing task is already in doneTasks while its open row is still showing.
   const visibleDone = useMemo(
@@ -99,9 +106,10 @@ export function HomeScreen({ navigation, email }: Props) {
         onOpen={handleOpen}
         onToggle={onToggle}
         onDelete={onDelete}
+        onStar={onStar}
       />
     ),
-    [now, phaseOf, handleOpen, onToggle, onDelete],
+    [now, phaseOf, handleOpen, onToggle, onDelete, onStar],
   );
 
   const renderSectionHeader = ({ section }: { section: HomeSection }) =>
@@ -116,8 +124,6 @@ export function HomeScreen({ navigation, email }: Props) {
     );
 
   const { weekday, date } = formatHomeHeader(now);
-  const sectionCount = (key: string) =>
-    openSections.find((section) => section.key === key)?.data.length ?? 0;
 
   // Rendered here, not as ListEmptyComponent: the Completed section stops that
   // from firing. A failed refresh with something loaded keeps the list silently.
@@ -146,6 +152,9 @@ export function HomeScreen({ navigation, email }: Props) {
         style={styles.list}
         sections={sections}
         keyExtractor={(task) => task.id}
+        initialNumToRender={INITIAL_NUM_TO_RENDER}
+        maxToRenderPerBatch={MAX_TO_RENDER_PER_BATCH}
+        windowSize={WINDOW_SIZE}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={[styles.content, { paddingBottom: scrollClearance }]}
         scrollIndicatorInsets={{ bottom: scrollClearance }}
@@ -167,8 +176,8 @@ export function HomeScreen({ navigation, email }: Props) {
                   .getParent<NativeStackNavigationProp<RootStackParamList>>()
                   ?.navigate("Settings")
               }
-              overdueCount={sectionCount("overdue")}
-              todayCount={sectionCount("today")}
+              overdueCount={dueCounts.overdue}
+              todayCount={dueCounts.today}
               totalCount={openTasks.length}
             />
             {emptyState}

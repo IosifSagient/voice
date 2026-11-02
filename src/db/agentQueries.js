@@ -125,7 +125,7 @@ export async function getTasksWithDueDates() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id
@@ -143,6 +143,7 @@ export async function getTasksWithDueDates() {
     calendarEventId: r.calendar_event_id ?? null,
     notificationId: r.notification_id ?? null,
     createdAt: r.created_at,
+    starred: r.starred === 1,
     noteSummary: r.note_summary ?? "",
     notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
   }));
@@ -162,6 +163,7 @@ function toTaskWithContext(r) {
     calendarEventId: r.calendar_event_id ?? null,
     notificationId: r.notification_id ?? null,
     createdAt: r.created_at,
+    starred: r.starred === 1,
     noteSummary: r.note_summary ?? "",
     notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
   };
@@ -176,7 +178,7 @@ export async function getAllOpenTasks() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id
@@ -195,7 +197,7 @@ export async function getAllDoneTasks() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id

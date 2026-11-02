@@ -34,6 +34,7 @@ const mockHook = {
   reopen: jest.fn(async () => true),
   remove: jest.fn(async () => true),
   dismiss: jest.fn(),
+  star: jest.fn(async () => true),
 };
 jest.mock("../src/hooks/useAllTasks", () => ({ useAllTasks: () => mockHook }));
 
@@ -51,6 +52,7 @@ function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithC
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: "",
     notePeople: [],
     ...overrides,
@@ -442,5 +444,74 @@ describe("HomeScreen — pull to refresh", () => {
 
     await act(async () => finish());
     expect(control().refreshing).toBe(false);
+  });
+});
+
+describe("HomeScreen — starred", () => {
+  const sectionsOf = (renderer: ReactTestRenderer) =>
+    renderer.root.findByType(SectionList).props.sections as {
+      key: string;
+      title: string;
+      tone: string;
+      data: TaskWithContext[];
+    }[];
+
+  beforeEach(() => {
+    mockHook.openTasks = [
+      mkTask("late", "2026-11-01", { starred: true }),
+      mkTask("late-plain", "2026-10-30"),
+      mkTask("today", "2026-11-03", { starred: true }),
+      mkTask("none", null),
+    ];
+  });
+
+  it("puts «Με αστέρι» above Εκπρόθεσμες, its tasks only there", async () => {
+    const renderer = await render();
+    expect(sectionsOf(renderer).map((s) => [s.key, s.title, s.data.map((t) => t.id)])).toEqual([
+      ["starred", "Με αστέρι", ["late", "today"]],
+      ["overdue", "Εκπρόθεσμες", ["late-plain"]],
+      ["undated", "Χωρίς ημερομηνία", ["none"]],
+    ]);
+    expect(renderer.root.findAllByType(HomeSectionLabel)[0].props).toEqual({
+      title: "Με αστέρι",
+      tone: "default",
+    });
+  });
+
+  it("counts starred tasks in the chips", async () => {
+    const renderer = await render();
+    expect(renderer.root.findByType(SummaryChips).props).toEqual({ overdue: 2, today: 1, total: 4 });
+  });
+
+  it("is absent when nothing is starred", async () => {
+    mockHook.openTasks = [mkTask("late", "2026-11-01")];
+    const renderer = await render();
+    expect(sectionsOf(renderer).map((s) => s.key)).toEqual(["overdue"]);
+  });
+
+  it("gives every row onStar, which toggles the star through useAllTasks", async () => {
+    const renderer = await render();
+    const row = rowOf(renderer, "late");
+    await act(async () => row.props.onStar(row.props.task));
+    expect(mockHook.star).toHaveBeenCalledWith(mockHook.openTasks[0], false);
+
+    await act(async () => rowOf(renderer, "none").props.onStar(mockHook.openTasks[3]));
+    expect(mockHook.star).toHaveBeenLastCalledWith(mockHook.openTasks[3], true);
+  });
+
+  it("shows «Το αστέρι δεν αποθηκεύτηκε» when the write fails", async () => {
+    mockHook.star.mockResolvedValueOnce(false);
+    const renderer = await render();
+    await act(async () => rowOf(renderer, "none").props.onStar(mockHook.openTasks[3]));
+    const snackbar = renderer.root.findByType(Snackbar).props;
+    expect([snackbar.visible, snackbar.message]).toEqual([true, "Το αστέρι δεν αποθηκεύτηκε"]);
+  });
+});
+
+describe("HomeScreen — list window", () => {
+  it("narrows the SectionList window so a long completed list mounts in small batches", async () => {
+    const renderer = await render();
+    const list = renderer.root.findByType(SectionList).props;
+    expect([list.initialNumToRender, list.maxToRenderPerBatch, list.windowSize]).toEqual([12, 8, 7]);
   });
 });

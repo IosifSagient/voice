@@ -20,6 +20,7 @@ jest.mock('../src/services/notesRepository', () => ({
     reopenActionItem: jest.fn(),
     deleteActionItem: jest.fn(),
     getTasksWithDueDates: jest.fn(async () => []),
+    setStarred: jest.fn(async () => {}),
   },
 }));
 
@@ -475,5 +476,36 @@ describe('NoteDetailScreen — edit and transcript-edit modes', () => {
       await pending;
     });
     expect(renderedText(renderer)).toContain('new summary');
+  });
+});
+
+describe('NoteDetailScreen — star', () => {
+  const rowOf = (renderer: ReactTestRenderer, id: string) =>
+    renderer.root.find((node) => node.props.task?.id === id && 'onStar' in node.props);
+
+  it('stars a task from its row and shows the star with the label suffix', async () => {
+    mockGet.mockResolvedValueOnce(
+      mkNote({ action_items: [{ id: 'a1', text: 'Call the plumber', due_date: null, status: 'open' }] }),
+    );
+    const renderer = await renderScreen();
+    expect(renderer.root.findAllByProps({ testID: 'task-star' })).toHaveLength(0);
+
+    await act(async () => rowOf(renderer, 'a1').props.onStar(rowOf(renderer, 'a1').props.task));
+
+    expect(notesRepository.setStarred).toHaveBeenCalledWith('a1', true);
+    expect(renderer.root.findAllByProps({ testID: 'task-star' }).length).toBeGreaterThan(0);
+    expect(renderer.root.findByProps({ testID: 'task-row-body' }).props.accessibilityLabel).toBe(
+      'Call the plumber, με αστέρι',
+    );
+  });
+
+  it('reads a stored star from the note', async () => {
+    mockGet.mockResolvedValueOnce(
+      mkNote({
+        action_items: [{ id: 'a1', text: 'Call the plumber', due_date: null, status: 'open', starred: true }],
+      }),
+    );
+    const renderer = await renderScreen();
+    expect(rowOf(renderer, 'a1').props.task.starred).toBe(true);
   });
 });

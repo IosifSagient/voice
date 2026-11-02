@@ -21,6 +21,7 @@ export function noteTasks(note: Note): TaskWithContext[] {
             calendarEventId: item.calendar_event_id ?? null,
             notificationId: item.notification_id ?? null,
             createdAt: 0,
+            starred: item.starred ?? false,
             noteSummary: note.summary,
             notePeople: [],
           },

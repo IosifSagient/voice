@@ -23,6 +23,15 @@ export async function setActionNotificationId(id, notificationId) {
   );
 }
 
+export async function setActionItemStarred(id, starred) {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE action_items SET starred = ? WHERE id = ?`,
+    starred ? 1 : 0,
+    id,
+  );
+}
+
 export async function reopenActionItem(id) {
   const db = await getDb();
   await db.runAsync(`UPDATE action_items SET status = 'open' WHERE id = ?`, id);

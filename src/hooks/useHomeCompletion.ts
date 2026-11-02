@@ -10,6 +10,7 @@ type Actions = {
   reopen: (id: string) => Promise<boolean>;
   remove: (task: TaskWithContext) => Promise<boolean>;
   dismiss: (id: string) => void;
+  star: (task: TaskWithContext, starred: boolean) => Promise<boolean>;
 };
 
 export type HomeSnackbar = {
@@ -35,11 +36,12 @@ const COPY = {
   undone: "Η ολοκλήρωση αναιρέθηκε",
   undoFailed: "Η αναίρεση απέτυχε",
   deleteFailed: "Η διαγραφή απέτυχε",
+  starFailed: "Το αστέρι δεν αποθηκεύτηκε",
 } as const;
 
 // Home's completion and delete timelines (ANIMATION_SPEC.md TASKS). Everything is
 // timed here in JS: the row and checkbox only draw the phase they're given.
-export function useHomeCompletion({ complete, reopen, remove, dismiss }: Actions) {
+export function useHomeCompletion({ complete, reopen, remove, dismiss, star }: Actions) {
   const reducedMotion = useReducedMotionPreference();
   const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
   const [snackbar, setSnackbar] = useState<HomeSnackbar>({
@@ -281,6 +283,22 @@ export function useHomeCompletion({ complete, reopen, remove, dismiss }: Actions
     ],
   );
 
+  // The data hook shows the star at once and reverts it on failure. A row that
+  // is completing, undoing, reopening or being deleted ignores it.
+  const onStar = useCallback(
+    async (task: TaskWithContext) => {
+      const run = runs.current.get(task.id);
+      if (run && run.kind !== "reversal") return;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch((e) => {
+        console.error("[useHomeCompletion:onStar] haptic failed", e);
+      });
+      const ok = await star(task, !task.starred);
+      if (!mounted.current) return;
+      if (!ok) showSnackbar(COPY.starFailed);
+    },
+    [star, showSnackbar],
+  );
+
   const phaseOf = useCallback((id: string): TaskPhase => phases[id] ?? "idle", [phases]);
 
   // These rows are in doneTasks but still showing as open.
@@ -297,5 +315,5 @@ export function useHomeCompletion({ complete, reopen, remove, dismiss }: Actions
     [phases],
   );
 
-  return { phaseOf, isCompleting, onToggle, onDelete, undo, snackbar, dismissSnackbar };
+  return { phaseOf, isCompleting, onToggle, onDelete, onStar, undo, snackbar, dismissSnackbar };
 }

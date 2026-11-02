@@ -110,6 +110,7 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 ### Task Completion, Undo and Delete
 - Same as TASKS below: Checkbox Toggle, Row Exit on Completion, Task Row Deletion, including reduced motion
 - Task rows have no body press scale; the calendar chip uses 0.97 via `PressableScale`
+- Star toggle: same as TASKS below, Star Toggle
 
 ### Snackbar
 - Bottom slot, same appear/dismiss as TOAST / SNACKBAR; a new message swaps in without a second snackbar
@@ -149,6 +150,12 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 ### Task Row Deletion (delete only)
 - `height` collapses to 0, `opacity` → 0, `scale` → 0.95, 300ms
 - Rows below follow the collapsing height
+
+### Star Toggle
+- Long press: the native action sheet (iOS) or alert (Android), no custom animation
+- The star appears or goes instantly, and the row moves between «Με αστέρι» and its date section instantly: Home has no list layout animation
+- Light haptic on the toggle
+- Reduced motion: nothing changes, there is no motion to remove
 
 ---
 

@@ -9,7 +9,7 @@ export async function getNote(id) {
   if (!row) return null;
   const note = hydrateNote(row);
   const items = await db.getAllAsync(
-    `SELECT id, text, due_date, due_time, all_day, status, calendar_event_id, notification_id
+    `SELECT id, text, due_date, due_time, all_day, status, calendar_event_id, notification_id, starred
      FROM action_items WHERE note_id = ? AND status = 'open' ORDER BY created_at`,
     id,
   );
@@ -24,6 +24,7 @@ export async function getNote(id) {
     status: r.status,
     calendar_event_id: r.calendar_event_id ?? null,
     notification_id: r.notification_id ?? null,
+    starred: r.starred === 1,
   }));
   return note;
 }

@@ -41,6 +41,7 @@ describe("noteTasks", () => {
       calendarEventId: "cal-1",
       notificationId: "notif-1",
       createdAt: 0,
+      starred: false,
       noteSummary: "Συνάντηση με τη Μαρία",
       notePeople: [],
     });
@@ -79,5 +80,15 @@ describe("noteTasks", () => {
       ]),
     );
     expect(tasks.map((t) => t.id)).toEqual(["a1", "a3"]);
+  });
+
+  it("carries the star, and reads a missing one as unstarred", () => {
+    const tasks = noteTasks(
+      mkNote([
+        { id: "a1", text: "starred", due_date: null, starred: true },
+        { id: "a2", text: "plain", due_date: null },
+      ]),
+    );
+    expect(tasks.map((t) => t.starred)).toEqual([true, false]);
   });
 });

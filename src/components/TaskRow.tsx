@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,6 +21,8 @@ type Props = {
   onOpen?: (task: TaskWithContext) => void;
   onToggle: (task: TaskWithContext) => void;
   onDelete: (task: TaskWithContext) => void;
+  // With it, an open row's long-press opens a star and delete menu.
+  onStar?: (task: TaskWithContext) => void;
   // A calendar chip under the meta line, with a matching accessibility action.
   calendar?: { inCalendar: boolean; onToggle: () => void };
 };
@@ -37,6 +39,7 @@ const CHIP_HEIGHT = 32;
 const CHIP_HIT_SLOP = (taskCheckbox.hitTarget - CHIP_HEIGHT) / 2;
 const CHIP_ICON_SIZE = 14;
 const CHROME_MAX_FONT_SCALE = 1.3;
+const STAR_ICON_SIZE = 14;
 const DELETE_ACTION = { name: "delete", label: "Διαγραφή" };
 
 // DESIGN_SPEC.md section 5. The checkbox and content are siblings: an accessible
@@ -48,6 +51,7 @@ export const TaskRow = memo(function TaskRow({
   onOpen,
   onToggle,
   onDelete,
+  onStar,
   calendar,
 }: Props) {
   const done = task.status === "done";
@@ -62,6 +66,9 @@ export const TaskRow = memo(function TaskRow({
   const checked = !emptying && (done || completing);
   const collapsed = phase === "collapsing" || phase === "deleting";
   const deleting = phase === "deleting";
+  // A done row has no star and keeps the plain delete confirmation.
+  const starred = !done && task.starred;
+  const canStar = !done && onStar !== undefined;
 
   const reducedMotion = useReducedMotionPreference();
   const progress = useSharedValue(1);
@@ -100,26 +107,66 @@ export const TaskRow = memo(function TaskRow({
     ]);
   };
 
+  const starLabel = task.starred ? "Αφαίρεση αστεριού" : "Προσθήκη αστεριού";
+
+  // Διαγραφή leads on to the same confirmation as before.
+  const openMenu = () => {
+    if (!canStar) {
+      confirmDelete();
+      return;
+    }
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [starLabel, "Διαγραφή", "Άκυρο"],
+          destructiveButtonIndex: 1,
+          cancelButtonIndex: 2,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 0) onStar(task);
+          else if (buttonIndex === 1) confirmDelete();
+        },
+      );
+      return;
+    }
+    Alert.alert(task.text, undefined, [
+      { text: starLabel, onPress: () => onStar(task) },
+      { text: "Διαγραφή", style: "destructive", onPress: confirmDelete },
+      { text: "Άκυρο", style: "cancel" },
+    ]);
+  };
+
   // The chip says where the task is; the row's action says what it will do.
   const chipText = calendar?.inCalendar ? "Στο ημερολόγιο" : "Προσθήκη στο ημερολόγιο";
   const calendarAction = calendar?.inCalendar
     ? "Αφαίρεση από το ημερολόγιο"
     : "Προσθήκη στο ημερολόγιο";
-  const accessibilityActions = calendar
-    ? [DELETE_ACTION, { name: "calendar", label: calendarAction }]
-    : [DELETE_ACTION];
+  const accessibilityActions = [
+    ...(canStar ? [{ name: "star", label: starLabel }] : []),
+    DELETE_ACTION,
+    ...(calendar ? [{ name: "calendar", label: calendarAction }] : []),
+  ];
 
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
-    if (event.nativeEvent.actionName === "delete") confirmDelete();
+    if (event.nativeEvent.actionName === "star") onStar?.(task);
+    else if (event.nativeEvent.actionName === "delete") confirmDelete();
     else if (event.nativeEvent.actionName === "calendar") calendar?.onToggle();
   };
 
-  const accessibilityLabel = meta ? `${task.text}, ${meta}` : task.text;
+  const title = starred ? `${task.text}, με αστέρι` : task.text;
+  const accessibilityLabel = meta ? `${title}, ${meta}` : title;
   const text = (
     <>
-      <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
-        {task.text}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
+          {task.text}
+        </Text>
+        {starred ? (
+          <View testID="task-star" style={styles.star}>
+            <Ionicons name="star" size={STAR_ICON_SIZE} color={colors.accent} />
+          </View>
+        ) : null}
+      </View>
       {meta ? (
         <View style={styles.metaRow}>
           {dueToday ? <View testID="task-today-dot" style={styles.todayDot} /> : null}
@@ -165,7 +212,7 @@ export const TaskRow = memo(function TaskRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
       onPress={() => onOpen(task)}
-      onLongPress={confirmDelete}
+      onLongPress={openMenu}
       style={styles.content}
       contentStyle={styles.text}
     >
@@ -177,7 +224,7 @@ export const TaskRow = memo(function TaskRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
-      onLongPress={confirmDelete}
+      onLongPress={openMenu}
       style={styles.content}
     >
       <View style={styles.text}>{text}</View>
@@ -248,9 +295,20 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     flexShrink: 1,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
   title: {
     ...type.task,
     color: colors.text,
+    flex: 1,
+  },
+  // At the trailing edge, centred on the title's first line, however many lines it wraps to.
+  star: {
+    height: TITLE_LINE_HEIGHT,
+    justifyContent: "center",
+    marginLeft: spacing.sm,
   },
   titleDone: {
     color: colors.faint,

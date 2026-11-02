@@ -213,9 +213,10 @@ export async function updateNote(note) {
           match.id,
         );
       } else {
+        // The star rides along with the draft item, so an edited title keeps it.
         await db.runAsync(
-          `INSERT INTO action_items (id, note_id, text, due_date, due_time, all_day, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`,
+          `INSERT INTO action_items (id, note_id, text, due_date, due_time, all_day, status, created_at, starred)
+           VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
           uuid(),
           note.id,
           item.text ?? "",
@@ -223,6 +224,7 @@ export async function updateNote(note) {
           dueTime,
           allDay,
           now,
+          item.starred ? 1 : 0,
         );
       }
     }

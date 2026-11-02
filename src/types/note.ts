@@ -7,6 +7,7 @@ export type ActionItem = {
   status?: string;
   calendar_event_id?: string | null;
   notification_id?: string | null;
+  starred?: boolean;
 };
 
 export type Note = {

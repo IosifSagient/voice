@@ -11,6 +11,7 @@ import {
   updateNote,
   setActionCalendarEvent,
   setActionNotificationId,
+  setActionItemStarred,
   getActionItemsFiltered,
   getNotesByDateRange,
   getNotesByTag,
@@ -60,6 +61,9 @@ export const notesRepository = {
     actionItemId: string,
     notificationId: string | null,
   ): Promise<void> => setActionNotificationId(actionItemId, notificationId),
+  // No widget sync: a star doesn't change the open-task set, and the widget ignores it.
+  setStarred: (actionItemId: string, starred: boolean): Promise<void> =>
+    setActionItemStarred(actionItemId, starred),
   getActionItems: (filter: {
     status?: string;
     dueBefore?: string;

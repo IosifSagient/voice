@@ -26,8 +26,8 @@ function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWi
   return [...doneTasks.slice(0, index), task, ...doneTasks.slice(index)];
 }
 
-// Home's data hook: both uncapped task lists, plus complete, reopen, remove and
-// dismiss. complete and remove leave the row in place so the screen can animate
+// Home's data hook: both uncapped task lists, plus complete, reopen, remove,
+// dismiss and star. complete and remove leave the row in place so the screen can animate
 // it away, and dismiss is what takes it out. A refresh in that gap may remove the
 // row early, which is accepted.
 export function useAllTasks() {
@@ -130,5 +130,28 @@ export function useAllTasks() {
     return true;
   }, []);
 
-  return { ...state, refresh, complete, reopen, remove, dismiss };
+  // Shows the new star at once and puts the old one back if the write fails.
+  // Bumping the generation drops a load already in flight, which may have read
+  // the task before this write.
+  const star = useCallback(async (task: TaskWithContext, starred: boolean): Promise<boolean> => {
+    const apply = (value: boolean) =>
+      setState((s) => ({
+        ...s,
+        openTasks: s.openTasks.map((t) => (t.id === task.id ? { ...t, starred: value } : t)),
+        doneTasks: s.doneTasks.map((t) => (t.id === task.id ? { ...t, starred: value } : t)),
+      }));
+    generation.current++;
+    apply(starred);
+    try {
+      await notesRepository.setStarred(task.id, starred);
+      return true;
+    } catch (e) {
+      console.error('[useAllTasks:star] write failed', e);
+      generation.current++;
+      apply(!starred);
+      return false;
+    }
+  }, []);
+
+  return { ...state, refresh, complete, reopen, remove, dismiss, star };
 }

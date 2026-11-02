@@ -10,11 +10,11 @@ Precedence: `AGENTS.md`, then `src/ANIMATION_SPEC.md` for motion, then this file
 
 "Sand and plum": a warm sand ground, dark plum text, and deep plum screens for Record, Auth and Lock. The app should feel calm and editorial, with tasks first. It replaced B2, "paper and ink", in Palette 10a.
 
-Colour carries meaning; violet marks the primary action and selection. `accent` is used for the capture button, the active tab, primary buttons, the Chat send button, links, the focused field border, a switch that is on, and nothing decorative.
+Colour carries meaning; violet marks the primary action and selection. `accent` is used for the capture button, the active tab, primary buttons, the Chat send button, links, the focused field border, a switch that is on, a task's star, and nothing decorative.
 
 | Color | Meaning | Where it appears |
 |---|---|---|
-| Violet | Primary action, selection | Capture button, active tab, primary button, send button, links, focus border, switch on |
+| Violet | Primary action, selection | Capture button, active tab, primary button, send button, links, focus border, switch on, task star |
 | Red | Overdue | Text, checkbox ring, chip |
 | Amber | Today | Dot, chip |
 | Green | Done | Checkbox fill only, and only from the moment of completion |
@@ -217,12 +217,14 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 ─────────────────────────────
 ```
 
-- **Anatomy:** checkbox, title, one meta line, hairline divider. There is no card, ground or shadow.
+- **Anatomy:** checkbox, title, one meta line, hairline divider, and a star on a starred open task. There is no card, ground or shadow.
 - **Sizes:** 12 vertical padding, 12 between checkbox and text, `StyleSheet.hairlineWidth` divider. The divider starts at the text edge.
 - **Checkbox:** a 22pt circle with a 1.5pt stroke, inside a 44pt touch target.
 - **Title:** `task` in `text`, at most 2 lines.
 - **Meta line:** `meta` in `textMuted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
-- **Press:** tapping the row opens `NoteDetail`. Long press keeps the existing delete confirmation.
+- **Star:** a starred open task has a 14pt Ionicons `star` in `accent` at the trailing end of the title, centred on its first line, 8 from the title. A completed row shows none. VoiceOver reads the row as "title, με αστέρι, meta".
+- **Press:** tapping the row opens `NoteDetail`. Long press on an open row opens an action sheet: "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", "Διαγραφή" (destructive, leading to the existing delete confirmation) and "Άκυρο". On Android it is an alert with the same buttons. Long press on a completed row keeps the plain delete confirmation. The star toggle fires a light haptic.
+- **Accessibility actions:** in order, the star action ("Προσθήκη αστεριού" or "Αφαίρεση αστεριού", open rows only), "Διαγραφή", and "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο" where the row has a calendar chip.
 
 | State | Checkbox | Title | Meta |
 |---|---|---|---|
@@ -244,7 +246,7 @@ Date labels are "Σήμερα", "Αύριο", or a short date such as "4 Νοε"
 - 32pt high, radius 16, 12 horizontal padding, 8 between chips.
 - A chip whose count is 0 is hidden. The row is removed when all are hidden.
 - Singular forms: "1 εκπρόθεσμη", "1 εργασία".
-- Total counts all open tasks.
+- Total counts all open tasks. Overdue and today count starred tasks too, though they show under «Με αστέρι».
 - Chips are read-only, so the 44pt rule does not apply. The row is one accessibility element that reads all its counts.
 
 ### Section label
@@ -334,6 +336,7 @@ Home is the Εργασίες tab and the app's initial route.
 
 [2 εκπρόθεσμες] [● 3 σήμερα] [12 εργασίες]
 
+Με αστέρι
 Εκπρόθεσμες
 Σήμερα
 Αύριο
@@ -350,6 +353,7 @@ Sections appear in this order, and an empty section is not rendered.
 
 | Section | Contents | Order within |
 |---|---|---|
+| Με αστέρι | Open and starred, whatever the date | Date ascending, timed by time before all-day on a day, undated last, then created first |
 | Εκπρόθεσμες | Open, `due_date` before today | Oldest first |
 | Σήμερα | Open, due today | Timed by time, then all-day |
 | Αύριο | Open, due tomorrow | Timed by time, then all-day |
@@ -357,6 +361,7 @@ Sections appear in this order, and an empty section is not rendered.
 | Αργότερα | Open, due after that Sunday | Date ascending |
 | Χωρίς ημερομηνία | Open, no `due_date` | Newest first |
 
+- A starred task appears only in «Με αστέρι», never in its date section too. Completing it moves it to Ολοκληρωμένες as usual, and Αναίρεση brings it back to «Με αστέρι».
 - The week runs Monday to Sunday.
 - On Saturday and Sunday no day sections appear.
 - **Overdue uses device-local time.** It is a day boundary, compared with `toLocalDateString`. A timed task from earlier today stays in Σήμερα rather than turning overdue.
@@ -368,7 +373,7 @@ Sections appear in this order, and an empty section is not rendered.
 
 ### Layout
 
-The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. The header has a date line above the weekday, 4 between them: the date in `body` and `textMuted`, multiplier 1.3, never shrinking; the weekday in `display` and `text`, one line, multiplier 1.2, shrinking to fit no lower than 0.8. The avatar sits at the trailing end, centered on the weekday line. VoiceOver reads one header, weekday first: "Κυριακή, 1 Νοεμβρίου". Side gutter 24, chips 16 below the weekday, pull-to-refresh via `RefreshControl`. A `bg` strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
+The list is a virtualized `SectionList` with the header and chips as its list header, so they scroll with the content. Its window is narrowed (12 rows first, batches of 8, a window of 7 screens) so expanding a long Ολοκληρωμένες list doesn't mount every row at once. The header has a date line above the weekday, 4 between them: the date in `body` and `textMuted`, multiplier 1.3, never shrinking; the weekday in `display` and `text`, one line, multiplier 1.2, shrinking to fit no lower than 0.8. The avatar sits at the trailing end, centered on the weekday line. VoiceOver reads one header, weekday first: "Κυριακή, 1 Νοεμβρίου". Side gutter 24, chips 16 below the weekday, pull-to-refresh via `RefreshControl`. A `bg` strip the height of the top inset stays above the list, so content doesn't scroll under the status bar.
 
 ### Greek copy
 
@@ -385,6 +390,7 @@ Copy uses the informal singular throughout and calls these items "εργασίε
 | Undo failure | Snackbar "Η αναίρεση απέτυχε" | No action |
 | Reopen failure | Snackbar "Η αναίρεση απέτυχε" | The row stays completed |
 | Delete failure | Snackbar "Η διαγραφή απέτυχε" | The row stays |
+| Star failure | Snackbar "Το αστέρι δεν αποθηκεύτηκε" | The star returns to what it was |
 | Undo success | VoiceOver announces "Η ολοκλήρωση αναιρέθηκε" | No snackbar |
 | Refresh failure with a list showing | No message | The list stays |
 | Row delete confirmation | "Διαγραφή εργασίας;" | Existing buttons: Άκυρο, Διαγραφή |
@@ -432,7 +438,7 @@ The screen a note opens into. View mode comes first; edit and transcript-edit mo
 - **Layout:** one scrolling column inside the 24 gutter, with no card, ground or shadow. In order:
   1. **Summary** in `body` and `text`. Nothing renders when it is empty.
   2. **Εργασίες:** a section label, then the note's open tasks as TaskRow rows (section 5). The meta line is date · time with no person, since every row shares the note. Hidden when there are no open tasks.
-     - **Not pressable:** the row body has nowhere to open, so it has no button role and no press scale. The checkbox, long-press delete and the accessibility actions work as on Home.
+     - **Not pressable:** the row body has nowhere to open, so it has no button role and no press scale. The checkbox, the long-press menu (star and delete) and the accessibility actions work as on Home, and a starred task shows its star.
      - **Completion:** the same sequence, undo and reduced-motion behaviour as Home (section 7). The row stays until its collapse ends; Αναίρεση brings it back in place.
      - **Calendar:** a task with a due date has a chip under its meta line, at the text edge with 4 above: `fill` ground, radius `chip`, 32 high with its target stretched to 44, an Ionicons icon at 14pt and `chip` text, both in `textSecondary`. It reads "Προσθήκη στο ημερολόγιο" with `calendar-outline`, or "Στο ημερολόγιο" with `calendar` once added, and VoiceOver hears it as selected. Its text uses the 1.3 multiplier and may wrap to the full width, never truncating. The row also has an accessibility action, "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο". Home's rows have no calendar chip.
   3. **Άτομα** and **Θέματα:** a section label each, then a wrapping row of chips with 8 between them. Chips are `fill` with `chip` text in `textSecondary`, 32 high, radius `chip`, and look the same for people and topics: the labels carry the difference. Each section is hidden when empty.

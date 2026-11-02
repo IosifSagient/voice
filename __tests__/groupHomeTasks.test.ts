@@ -1,7 +1,7 @@
 // Setting process.env.TZ inside a Jest test has no effect, so these use the
 // machine's timezone. Only the DST guard below needs Europe/Athens: it fails
 // elsewhere, because the DST cases cross no transition there and prove nothing.
-import { groupHomeTasks } from "../src/lib/groupHomeTasks";
+import { countDueBuckets, groupHomeTasks } from "../src/lib/groupHomeTasks";
 import type { TaskWithContext } from "../src/types/tasks";
 
 function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithContext> = {}): TaskWithContext {
@@ -16,6 +16,7 @@ function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithC
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
+    starred: false,
     noteSummary: "",
     notePeople: [],
     ...overrides,
@@ -298,5 +299,75 @@ describe("groupHomeTasks — titles and tones", () => {
       ["later", "Αργότερα", "default"],
       ["undated", "Χωρίς ημερομηνία", "default"],
     ]);
+  });
+});
+
+describe("groupHomeTasks — starred", () => {
+  const now = new Date(2026, 10, 3, 10); // Tuesday 3 November 2026
+  // In getAllOpenTasks' order: dated by date, then undated.
+  const tasks = [
+    mkTask("late", "2026-11-01", { starred: true }),
+    mkTask("late-plain", "2026-11-01"),
+    mkTask("today", "2026-11-03", { starred: true }),
+    mkTask("far", "2026-11-20", { starred: true }),
+    mkTask("none-old", null, { starred: true, createdAt: 1 }),
+    mkTask("none-new", null, { starred: true, createdAt: 2 }),
+    mkTask("none-plain", null),
+  ];
+
+  it("puts «Με αστέρι» first, in the default tone", () => {
+    const [first] = groupHomeTasks(tasks, now);
+    expect([first.key, first.title, first.tone]).toEqual(["starred", "Με αστέρι", "default"]);
+  });
+
+  it("keeps the query's order inside it: dated first, undated last and not reversed", () => {
+    expect(summary(tasks, now).starred).toEqual(["01", "03", "20", "none-old", "none-new"]);
+  });
+
+  it("shows a starred task only there, never in its date section too", () => {
+    expect(summary(tasks, now)).toEqual({
+      starred: ["01", "03", "20", "none-old", "none-new"],
+      overdue: ["01"],
+      undated: ["none-plain"],
+    });
+    const ids = groupHomeTasks(tasks, now).flatMap((s) => s.data.map((t) => t.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("leaves out an empty date section once its only task is starred", () => {
+    expect(keys([mkTask("today", "2026-11-03", { starred: true })], now)).toEqual(["starred"]);
+  });
+
+  it("is absent when nothing is starred", () => {
+    expect(keys(FORTNIGHT, now)).not.toContain("starred");
+  });
+});
+
+describe("countDueBuckets", () => {
+  const now = new Date(2026, 10, 3, 10);
+
+  it("counts overdue and today, starred tasks included", () => {
+    expect(
+      countDueBuckets(
+        [
+          mkTask("late", "2026-11-01", { starred: true }),
+          mkTask("late-plain", "2026-11-02"),
+          mkTask("today", "2026-11-03", { starred: true }),
+          mkTask("tomorrow", "2026-11-04"),
+          mkTask("none", null, { starred: true }),
+        ],
+        now,
+      ),
+    ).toEqual({ overdue: 2, today: 1 });
+  });
+
+  it("matches the date sections when nothing is starred", () => {
+    const sections = groupHomeTasks(FORTNIGHT, now);
+    const size = (key: string) => sections.find((s) => s.key === key)?.data.length ?? 0;
+    expect(countDueBuckets(FORTNIGHT, now)).toEqual({ overdue: size("overdue"), today: size("today") });
+  });
+
+  it("is zero for an empty list", () => {
+    expect(countDueBuckets([], now)).toEqual({ overdue: 0, today: 0 });
   });
 });
