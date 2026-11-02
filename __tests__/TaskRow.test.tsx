@@ -328,3 +328,138 @@ describe("TaskRow — phase", () => {
     formatSpy.mockRestore();
   });
 });
+
+describe("TaskRow — calendar accessory", () => {
+  function renderWithCalendar(inCalendar: boolean) {
+    const onToggleCalendar = jest.fn();
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        React.createElement(TaskRow, {
+          task: mkTask({ dueDate: "2026-11-05" }),
+          now: NOW,
+          onToggle: jest.fn(),
+          onDelete: jest.fn(),
+          calendar: { inCalendar, onToggle: onToggleCalendar },
+        }),
+      );
+    });
+    return { renderer, onToggleCalendar };
+  }
+
+  const chipText = (renderer: ReactTestRenderer) =>
+    renderer.root
+      .findByProps({ testID: "task-calendar" })
+      .findAllByType(Text)
+      .map((t) => t.props.children)
+      .join("");
+
+  it("shows a calendar-outline chip reading «Προσθήκη στο ημερολόγιο» when not in the calendar", () => {
+    const { renderer, onToggleCalendar } = renderWithCalendar(false);
+    const chip = renderer.root.findByProps({ testID: "task-calendar" });
+    expect(chip.props.accessibilityRole).toBe("button");
+    expect(chip.props.accessibilityLabel).toBe("Προσθήκη στο ημερολόγιο");
+    expect(chip.props.accessibilityState).toEqual({ selected: false });
+    expect(chipText(renderer)).toBe("Προσθήκη στο ημερολόγιο");
+    const icon = chip.findByProps({ name: "calendar-outline" });
+    expect(icon.props).toMatchObject({ size: 14, color: colors.textSecondary });
+    act(() => chip.props.onPress());
+    expect(onToggleCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a filled calendar chip reading «Στο ημερολόγιο», selected, when in the calendar", () => {
+    const { renderer } = renderWithCalendar(true);
+    const chip = renderer.root.findByProps({ testID: "task-calendar" });
+    expect(chip.props.accessibilityLabel).toBe("Στο ημερολόγιο");
+    expect(chip.props.accessibilityState).toEqual({ selected: true });
+    expect(chipText(renderer)).toBe("Στο ημερολόγιο");
+    expect(chip.findAllByProps({ name: "calendar" }).length).toBeGreaterThan(0);
+  });
+
+  it("is a fill chip in chip text, 32 high with a 44 target, capped at 1.3", () => {
+    const { renderer } = renderWithCalendar(false);
+    const chip = renderer.root.findByProps({ testID: "task-calendar" });
+    expect(chip.props.hitSlop).toBe(6);
+    expect(flat(chip.props.contentStyle)).toMatchObject({
+      minHeight: 32,
+      borderRadius: 16,
+      backgroundColor: colors.fill,
+    });
+    const label = chip.findAllByType(Text)[0];
+    expect(flat(label.props.style)).toMatchObject({ fontSize: 13, color: colors.textSecondary });
+    expect(label.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(label.props.numberOfLines).toBeUndefined();
+  });
+
+  it("sits under the meta line inside the row body, which keeps the divider", () => {
+    const { renderer } = renderWithCalendar(false);
+    const body = renderer.root.findByProps({ testID: "task-row-body" });
+    expect(flat(body.props.style).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    expect(body.findAllByProps({ testID: "task-calendar" }).length).toBeGreaterThan(0);
+    const texts = body.findAllByType(Text).map((t) => t.props.children);
+    expect(texts.indexOf("Προσθήκη στο ημερολόγιο")).toBeGreaterThan(texts.indexOf("Να πάρω τον γιατρό"));
+  });
+
+  it("offers «Αφαίρεση από το ημερολόγιο» as the row action when in the calendar", () => {
+    const { renderer } = renderWithCalendar(true);
+    expect(renderer.root.findByProps({ testID: "task-row-body" }).props.accessibilityActions).toEqual([
+      { name: "delete", label: "Διαγραφή" },
+      { name: "calendar", label: "Αφαίρεση από το ημερολόγιο" },
+    ]);
+  });
+
+  it("adds a calendar accessibility action after Διαγραφή that calls onToggle", () => {
+    const { renderer, onToggleCalendar } = renderWithCalendar(false);
+    const body = renderer.root.findByProps({ testID: "task-row-body" });
+    expect(body.props.accessibilityActions).toEqual([
+      { name: "delete", label: "Διαγραφή" },
+      { name: "calendar", label: "Προσθήκη στο ημερολόγιο" },
+    ]);
+    act(() => body.props.onAccessibilityAction({ nativeEvent: { actionName: "calendar" } }));
+    expect(onToggleCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it("is absent when the prop isn't passed, leaving only Διαγραφή", () => {
+    const { renderer, content } = render();
+    expect(renderer.root.findAllByProps({ testID: "task-calendar" })).toHaveLength(0);
+    expect(content.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
+  });
+});
+
+describe("TaskRow — without onOpen", () => {
+  function renderWithoutOpen() {
+    const handlers = { onToggle: jest.fn(), onDelete: jest.fn() };
+    const task = mkTask({ dueDate: "2026-11-05" });
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(TaskRow, { task, now: NOW, ...handlers }));
+    });
+    return { renderer, task, ...handlers };
+  }
+
+  it("gives the body no button role, no press handler and no scale", () => {
+    const { renderer } = renderWithoutOpen();
+    const body = renderer.root.findByProps({ testID: "task-row-body" });
+    expect(body.props.accessibilityRole).toBeUndefined();
+    expect(body.props.onPress).toBeUndefined();
+    expect(body.findAllByType(PressableScale)).toHaveLength(0);
+    expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό, 5 Νοε");
+  });
+
+  it("still toggles from the checkbox", () => {
+    const { renderer, task, onToggle } = renderWithoutOpen();
+    act(() => renderer.root.findByType(TaskCheckbox).props.onPress());
+    expect(onToggle).toHaveBeenCalledWith(task);
+  });
+
+  it("still deletes from long press, after the confirmation", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const { renderer, task, onDelete } = renderWithoutOpen();
+    act(() => renderer.root.findByProps({ testID: "task-row-body" }).props.onLongPress());
+    expect(alertSpy).toHaveBeenCalledWith("Διαγραφή εργασίας;", undefined, expect.any(Array));
+    const [, , buttons] = alertSpy.mock.calls[0] as [string, undefined, { style?: string; onPress?: () => void }[]];
+    act(() => buttons.find((b) => b.style === "destructive")!.onPress!());
+    expect(onDelete).toHaveBeenCalledWith(task);
+    alertSpy.mockRestore();
+  });
+});

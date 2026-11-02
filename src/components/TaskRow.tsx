@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { Ionicons } from "@expo/vector-icons";
 import { PressableScale } from "./PressableScale";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { duration, easing, taskDeleteScale } from "../config/motion";
-import { colors, spacing, taskCheckbox, type } from "../config/theme";
+import { colors, radii, spacing, taskCheckbox, type } from "../config/theme";
 import { toLocalDateString } from "../lib/localDate";
 import { formatTaskMeta, formatTaskMetaParts } from "../lib/taskMeta";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
@@ -15,9 +16,13 @@ type Props = {
   task: TaskWithContext;
   now: Date;
   phase?: TaskPhase;
-  onOpen: (task: TaskWithContext) => void;
+  // Without it the body is a plain, unscaled long-press target with no button
+  // role (NoteDetail, where the row has nowhere to open).
+  onOpen?: (task: TaskWithContext) => void;
   onToggle: (task: TaskWithContext) => void;
   onDelete: (task: TaskWithContext) => void;
+  // A calendar chip under the meta line, with a matching accessibility action.
+  calendar?: { inCalendar: boolean; onToggle: () => void };
 };
 
 const SEPARATOR = " · ";
@@ -27,6 +32,12 @@ const TITLE_LINE_HEIGHT = type.task.lineHeight;
 // The 44pt target overhangs the 22pt circle, so these keep the circle on the
 // gutter and on the title's first line, with a 12 gap to the text.
 const TARGET_OVERHANG = (taskCheckbox.hitTarget - taskCheckbox.size) / 2;
+// DESIGN_SPEC.md section 5 chip: 32 high, its target stretched to 44.
+const CHIP_HEIGHT = 32;
+const CHIP_HIT_SLOP = (taskCheckbox.hitTarget - CHIP_HEIGHT) / 2;
+const CHIP_ICON_SIZE = 14;
+const CHROME_MAX_FONT_SCALE = 1.3;
+const DELETE_ACTION = { name: "delete", label: "Διαγραφή" };
 
 // DESIGN_SPEC.md section 5. The checkbox and content are siblings: an accessible
 // parent would hide the checkbox from VoiceOver.
@@ -37,6 +48,7 @@ export const TaskRow = memo(function TaskRow({
   onOpen,
   onToggle,
   onDelete,
+  calendar,
 }: Props) {
   const done = task.status === "done";
   const today = toLocalDateString(now);
@@ -88,9 +100,89 @@ export const TaskRow = memo(function TaskRow({
     ]);
   };
 
+  // The chip says where the task is; the row's action says what it will do.
+  const chipText = calendar?.inCalendar ? "Στο ημερολόγιο" : "Προσθήκη στο ημερολόγιο";
+  const calendarAction = calendar?.inCalendar
+    ? "Αφαίρεση από το ημερολόγιο"
+    : "Προσθήκη στο ημερολόγιο";
+  const accessibilityActions = calendar
+    ? [DELETE_ACTION, { name: "calendar", label: calendarAction }]
+    : [DELETE_ACTION];
+
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === "delete") confirmDelete();
+    else if (event.nativeEvent.actionName === "calendar") calendar?.onToggle();
   };
+
+  const accessibilityLabel = meta ? `${task.text}, ${meta}` : task.text;
+  const text = (
+    <>
+      <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
+        {task.text}
+      </Text>
+      {meta ? (
+        <View style={styles.metaRow}>
+          {dueToday ? <View testID="task-today-dot" style={styles.todayDot} /> : null}
+          <Text style={[styles.meta, done && styles.metaDone]} numberOfLines={1}>
+            {date ? (
+              <Text testID="task-meta-date" style={overdue && styles.metaOverdue}>
+                {date}
+              </Text>
+            ) : null}
+            {date && rest ? SEPARATOR : null}
+            {rest}
+          </Text>
+        </View>
+      ) : null}
+      {calendar ? (
+        <PressableScale
+          testID="task-calendar"
+          accessibilityRole="button"
+          accessibilityLabel={chipText}
+          accessibilityState={{ selected: calendar.inCalendar }}
+          onPress={calendar.onToggle}
+          hitSlop={CHIP_HIT_SLOP}
+          style={styles.chipTarget}
+          contentStyle={styles.chip}
+        >
+          <Ionicons
+            name={calendar.inCalendar ? "calendar" : "calendar-outline"}
+            size={CHIP_ICON_SIZE}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.chipText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+            {chipText}
+          </Text>
+        </PressableScale>
+      ) : null}
+    </>
+  );
+
+  const body = onOpen ? (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={handleAccessibilityAction}
+      onPress={() => onOpen(task)}
+      onLongPress={confirmDelete}
+      style={styles.content}
+      contentStyle={styles.text}
+    >
+      {text}
+    </PressableScale>
+  ) : (
+    <Pressable
+      testID="task-row-body"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={handleAccessibilityAction}
+      onLongPress={confirmDelete}
+      style={styles.content}
+    >
+      <View style={styles.text}>{text}</View>
+    </Pressable>
+  );
 
   return (
     <Animated.View
@@ -107,34 +199,7 @@ export const TaskRow = memo(function TaskRow({
             onPress={() => onToggle(task)}
           />
         </View>
-        <PressableScale
-          accessibilityRole="button"
-          accessibilityLabel={meta ? `${task.text}, ${meta}` : task.text}
-          accessibilityActions={[{ name: "delete", label: "Διαγραφή" }]}
-          onAccessibilityAction={handleAccessibilityAction}
-          onPress={() => onOpen(task)}
-          onLongPress={confirmDelete}
-          style={styles.content}
-          contentStyle={styles.text}
-        >
-          <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
-            {task.text}
-          </Text>
-          {meta ? (
-            <View style={styles.metaRow}>
-              {dueToday ? <View testID="task-today-dot" style={styles.todayDot} /> : null}
-              <Text style={[styles.meta, done && styles.metaDone]} numberOfLines={1}>
-                {date ? (
-                  <Text testID="task-meta-date" style={overdue && styles.metaOverdue}>
-                    {date}
-                  </Text>
-                ) : null}
-                {date && rest ? SEPARATOR : null}
-                {rest}
-              </Text>
-            </View>
-          ) : null}
-        </PressableScale>
+        {body}
       </View>
     </Animated.View>
   );
@@ -161,6 +226,27 @@ const styles = StyleSheet.create({
   },
   text: {
     paddingVertical: VERTICAL_PADDING,
+  },
+  // Hugs its text at the text edge, and may grow to the full width and wrap.
+  chipTarget: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    marginTop: spacing.xs,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: CHIP_HEIGHT,
+    paddingVertical: (CHIP_HEIGHT - type.chip.lineHeight) / 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.chip,
+    backgroundColor: colors.fill,
+  },
+  chipText: {
+    ...type.chip,
+    color: colors.textSecondary,
+    flexShrink: 1,
   },
   title: {
     ...type.task,

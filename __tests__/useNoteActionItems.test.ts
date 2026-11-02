@@ -5,12 +5,16 @@ import { notesRepository } from '../src/services/notesRepository';
 import { removeReminder } from '../src/services/calendar';
 import { cancelReminder } from '../src/services/notifications';
 import type { ActionItem, Note } from '../src/types/note';
+import type { TaskWithContext } from '../src/types/tasks';
 
 jest.mock('../src/services/notesRepository', () => ({
   notesRepository: {
     completeActionItem: jest.fn(),
     deleteActionItem: jest.fn(),
     setNotificationId: jest.fn(),
+    get: jest.fn(),
+    reopenActionItem: jest.fn(),
+    getTasksWithDueDates: jest.fn(),
   },
 }));
 
@@ -20,6 +24,7 @@ jest.mock('../src/services/calendar', () => ({
 
 jest.mock('../src/services/notifications', () => ({
   cancelReminder: jest.fn(),
+  scheduleReminder: jest.fn(),
 }));
 
 const mockComplete = notesRepository.completeActionItem as jest.Mock;
@@ -66,103 +71,206 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('useNoteActionItems — completeItem', () => {
-  it('completes the item and removes it from the note locally', async () => {
+const mockGet = notesRepository.get as jest.Mock;
+const mockReopen = notesRepository.reopenActionItem as jest.Mock;
+const mockGetTasksWithDueDates = notesRepository.getTasksWithDueDates as jest.Mock;
+
+function mkTask(id: string, overrides: Partial<TaskWithContext> = {}): TaskWithContext {
+  return {
+    id,
+    noteId: 'n1',
+    text: 'Call the plumber',
+    dueDate: null,
+    dueTime: null,
+    allDay: true,
+    status: 'open',
+    calendarEventId: null,
+    notificationId: null,
+    createdAt: 0,
+    noteSummary: 'summary',
+    notePeople: [],
+    ...overrides,
+  };
+}
+
+const silenceErrors = () => jest.spyOn(console, 'error').mockImplementation(() => {});
+
+describe('useNoteActionItems — complete', () => {
+  it('writes the completion and keeps the row until dismiss', async () => {
     const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
+    let ok!: boolean;
     await act(async () => {
-      await getResult().completeItem('a1');
+      ok = await getResult().complete(mkTask('a1'));
     });
 
+    expect(ok).toBe(true);
     expect(mockComplete).toHaveBeenCalledWith('a1');
-    expect(getNote()!.action_items).toHaveLength(0);
+    expect(getNote()!.action_items.map((it) => it.id)).toEqual(['a1']);
   });
 
-  it('leaves the other items in place', async () => {
-    const note = mkNote([
-      { id: 'a1', text: 'Call the plumber', due_date: null },
-      { id: 'a2', text: 'Buy milk', due_date: null },
-    ]);
-    const { getResult, getNote } = await renderUseNoteActionItems(note);
-
-    await act(async () => {
-      await getResult().completeItem('a1');
-    });
-
-    expect(getNote()!.action_items.map((i) => i.id)).toEqual(['a2']);
-  });
-
-  it('cancels the scheduled notification and clears its id when the item has one', async () => {
-    const note = mkNote([
-      { id: 'a1', text: 'Call the plumber', due_date: '2099-01-01', notification_id: 'notif-1' },
-    ]);
+  it('cancels the scheduled notification through the shared completion path', async () => {
+    const note = mkNote([{ id: 'a1', text: 'x', due_date: null, notification_id: 'notif-1' }]);
     const { getResult } = await renderUseNoteActionItems(note);
 
     await act(async () => {
-      await getResult().completeItem('a1');
+      await getResult().complete(mkTask('a1', { notificationId: 'notif-1' }));
     });
 
     expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
     expect(mockSetNotificationId).toHaveBeenCalledWith('a1', null);
   });
 
-  it('skips cancelReminder when the item has no scheduled notification, but still clears the id', async () => {
-    const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
-    const { getResult } = await renderUseNoteActionItems(note);
-
-    await act(async () => {
-      await getResult().completeItem('a1');
-    });
-
-    expect(mockCancelReminder).not.toHaveBeenCalled();
-    expect(mockSetNotificationId).toHaveBeenCalledWith('a1', null);
-  });
-
-  it('keeps the row and does not reject when the write fails', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementationOnce(() => {});
-    mockComplete.mockRejectedValueOnce(new Error('fail'));
-    const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
+  it('resolves false and keeps the row when the write fails', async () => {
+    const errorSpy = silenceErrors();
+    mockComplete.mockRejectedValueOnce(new Error('db'));
+    const note = mkNote([{ id: 'a1', text: 'x', due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
+    let ok!: boolean;
     await act(async () => {
-      await expect(getResult().completeItem('a1')).resolves.toBeUndefined();
+      ok = await getResult().complete(mkTask('a1'));
     });
 
+    expect(ok).toBe(false);
     expect(getNote()!.action_items).toHaveLength(1);
-    consoleError.mockRestore();
+    errorSpy.mockRestore();
   });
 });
 
-describe('useNoteActionItems — deleteItem', () => {
-  it('deletes the item, removes the calendar reminder, cancels the notification, and removes it locally', async () => {
+describe('useNoteActionItems — dismiss', () => {
+  it('takes only that row out of the note', async () => {
     const note = mkNote([
-      { id: 'a1', text: 'Call the plumber', due_date: null, calendar_event_id: 'cal-123' },
+      { id: 'a1', text: 'first', due_date: null },
+      { id: 'a2', text: 'second', due_date: null },
     ]);
-    mockDelete.mockResolvedValue({ calendarEventId: 'cal-123', notificationId: 'notif-123' });
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     await act(async () => {
-      await getResult().deleteItem('a1');
+      getResult().dismiss('a1');
     });
 
-    expect(mockDelete).toHaveBeenCalledWith('a1');
-    expect(mockRemoveReminder).toHaveBeenCalledWith('cal-123');
-    expect(mockCancelReminder).toHaveBeenCalledWith('notif-123');
-    expect(getNote()!.action_items).toHaveLength(0);
+    expect(getNote()!.action_items.map((it) => it.id)).toEqual(['a2']);
+  });
+});
+
+describe('useNoteActionItems — reopen', () => {
+  it('reopens the task and re-reads the note, bringing the row back', async () => {
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    const fresh = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
+    mockGet.mockResolvedValueOnce(fresh);
+    const { getResult, getNote } = await renderUseNoteActionItems(mkNote([]));
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().reopen('a1');
+    });
+
+    expect(ok).toBe(true);
+    expect(mockReopen).toHaveBeenCalledWith('a1');
+    expect(mockGet).toHaveBeenCalledWith('n1');
+    expect(getNote()).toBe(fresh);
   });
 
-  it('skips removeReminder/cancelReminder when there is no calendar event or notification', async () => {
-    const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
-    mockDelete.mockResolvedValue(null);
+  it('resolves false without re-reading when the reopen write fails', async () => {
+    const errorSpy = silenceErrors();
+    mockReopen.mockRejectedValueOnce(new Error('db'));
+    const { getResult } = await renderUseNoteActionItems(mkNote([]));
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().reopen('a1');
+    });
+
+    expect(ok).toBe(false);
+    expect(mockGet).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('drops a re-read that a newer completion overtook', async () => {
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    let resolveGet!: (note: Note) => void;
+    mockGet.mockReturnValueOnce(new Promise<Note>((resolve) => (resolveGet = resolve)));
+    const start = mkNote([{ id: 'a2', text: 'second', due_date: null }]);
+    const { getResult, getNote } = await renderUseNoteActionItems(start);
+
+    let reopening!: Promise<boolean>;
+    await act(async () => {
+      reopening = getResult().reopen('a1');
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await getResult().complete(mkTask('a2'));
+    });
+    await act(async () => {
+      // Read before a2's completion landed, so it still has a2 open.
+      resolveGet(
+        mkNote([
+          { id: 'a1', text: 'first', due_date: null },
+          { id: 'a2', text: 'second', due_date: null },
+        ]),
+      );
+      await reopening;
+    });
+
+    expect(getNote()).toBe(start);
+  });
+});
+
+describe('useNoteActionItems — remove', () => {
+  it('deletes the item, removes its calendar event and notification, and keeps the row until dismiss', async () => {
+    mockDelete.mockResolvedValueOnce({ calendarEventId: 'cal-1', notificationId: 'notif-1' });
+    const note = mkNote([{ id: 'a1', text: 'x', due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
+    let ok!: boolean;
     await act(async () => {
-      await getResult().deleteItem('a1');
+      ok = await getResult().remove(mkTask('a1'));
+    });
+
+    expect(ok).toBe(true);
+    expect(mockDelete).toHaveBeenCalledWith('a1');
+    expect(mockRemoveReminder).toHaveBeenCalledWith('cal-1');
+    expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
+    expect(getNote()!.action_items).toHaveLength(1);
+  });
+
+  it('skips the cleanups when there is no calendar event or notification', async () => {
+    mockDelete.mockResolvedValueOnce({ calendarEventId: null, notificationId: null });
+    const { getResult } = await renderUseNoteActionItems(
+      mkNote([{ id: 'a1', text: 'x', due_date: null }]),
+    );
+
+    await act(async () => {
+      await getResult().remove(mkTask('a1'));
     });
 
     expect(mockRemoveReminder).not.toHaveBeenCalled();
     expect(mockCancelReminder).not.toHaveBeenCalled();
-    expect(getNote()!.action_items).toHaveLength(0);
+  });
+
+  it('resolves false when the delete fails, and still true when only a cleanup fails', async () => {
+    const errorSpy = silenceErrors();
+    const { getResult } = await renderUseNoteActionItems(
+      mkNote([{ id: 'a1', text: 'x', due_date: null }]),
+    );
+
+    mockDelete.mockRejectedValueOnce(new Error('db'));
+    let failed!: boolean;
+    await act(async () => {
+      failed = await getResult().remove(mkTask('a1'));
+    });
+    expect(failed).toBe(false);
+    expect(mockRemoveReminder).not.toHaveBeenCalled();
+
+    mockDelete.mockResolvedValueOnce({ calendarEventId: 'cal-1', notificationId: null });
+    mockRemoveReminder.mockRejectedValueOnce(new Error('calendar'));
+    let cleanedUp!: boolean;
+    await act(async () => {
+      cleanedUp = await getResult().remove(mkTask('a1'));
+    });
+    expect(cleanedUp).toBe(true);
+    errorSpy.mockRestore();
   });
 });

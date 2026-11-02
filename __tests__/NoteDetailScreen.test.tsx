@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { NoteDetailScreen } from '../src/screens/NoteDetailScreen';
+import { PressableScale } from '../src/components/PressableScale';
+import { Snackbar } from '../src/components/Snackbar';
 import { notesRepository } from '../src/services/notesRepository';
 import { removeReminder } from '../src/services/calendar';
 import { cancelReminder, scheduleReminder } from '../src/services/notifications';
@@ -14,7 +16,21 @@ jest.mock('../src/services/notesRepository', () => ({
     save: jest.fn(),
     delete: jest.fn(),
     setNotificationId: jest.fn(),
+    completeActionItem: jest.fn(),
+    reopenActionItem: jest.fn(),
+    deleteActionItem: jest.fn(),
+    getTasksWithDueDates: jest.fn(async () => []),
   },
+}));
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: 'light' },
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => ({ top: 59, right: 0, bottom: 34, left: 0 }),
 }));
 
 jest.mock('../src/services/extraction', () => ({
@@ -294,5 +310,115 @@ describe('NoteDetailScreen — missing and failed loads', () => {
     });
     expect(renderedText(renderer)).toContain('Recovered note');
     errorSpy.mockRestore();
+  });
+});
+
+describe('NoteDetailScreen — task completion and the bottom snackbar', () => {
+  const TASK = { id: 'a1', text: 'Call the plumber', due_date: null, status: 'open' };
+  const withTask = () => mkNote({ action_items: [{ ...TASK }] });
+  const checkbox = (renderer: ReactTestRenderer) =>
+    renderer.root.findByProps({ label: 'Ολοκλήρωση: Call the plumber' });
+  // The one Snackbar under the bottom float, read through its props.
+  const snackbarText = (renderer: ReactTestRenderer) => {
+    const { visible, message, actionLabel } = renderer.root
+      .findByProps({ testID: 'note-detail-snackbar' })
+      .findByType(Snackbar).props;
+    return visible ? [message, actionLabel].filter(Boolean).join(' | ') : '';
+  };
+  const editButton = (renderer: ReactTestRenderer) =>
+    renderer.root
+      .findAllByType(PressableScale)
+      .find((node) => node.props.testID === 'note-detail-edit')!;
+  const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('keeps a ticked task until the collapse ends, then shows the undo snackbar at the bottom', async () => {
+    mockGet.mockResolvedValueOnce(withTask());
+    const renderer = await renderScreen();
+
+    await act(async () => checkbox(renderer).props.onPress());
+    expect(notesRepository.completeActionItem).toHaveBeenCalledWith('a1');
+    expect(renderedText(renderer)).toContain('Call the plumber');
+
+    await advance(600);
+    expect(renderedText(renderer)).toContain('Call the plumber');
+    expect(snackbarText(renderer)).toContain('Η εργασία ολοκληρώθηκε');
+    expect(snackbarText(renderer)).toContain('Αναίρεση');
+
+    await advance(200);
+    expect(renderedText(renderer)).not.toContain('Call the plumber');
+
+    const float = renderer.root.findByProps({ testID: 'note-detail-snackbar' });
+    expect(StyleSheet.flatten(float.props.style)).toMatchObject({ bottom: 34 + 16, left: 16, right: 16 });
+  });
+
+  it('Αναίρεση reopens the task and brings the row back from a fresh read', async () => {
+    mockGet.mockResolvedValueOnce(withTask());
+    const renderer = await renderScreen();
+    await act(async () => checkbox(renderer).props.onPress());
+    await advance(800);
+    expect(renderedText(renderer)).not.toContain('Call the plumber');
+
+    mockGet.mockResolvedValueOnce(withTask());
+    await act(async () => {
+      await renderer.root.findByProps({ accessibilityLabel: 'Αναίρεση' }).props.onPress();
+    });
+
+    expect(notesRepository.reopenActionItem).toHaveBeenCalledWith('a1');
+    expect(mockGet).toHaveBeenLastCalledWith('n1');
+    expect(renderedText(renderer)).toContain('Call the plumber');
+  });
+
+  it('Επεξεργασία does nothing, and reads as disabled, while a task is mid-completion', async () => {
+    mockGet.mockResolvedValueOnce(withTask());
+    const renderer = await renderScreen();
+    await act(async () => checkbox(renderer).props.onPress());
+
+    expect(editButton(renderer).props.accessibilityState).toEqual({ disabled: true });
+    await act(async () => editButton(renderer).props.onPress());
+    expect(renderedText(renderer)).not.toContain('Αποθήκευση');
+
+    await advance(800);
+    expect(editButton(renderer).props.accessibilityState).toBeUndefined();
+  });
+
+  it('copy uses the same bottom snackbar, replacing the undo', async () => {
+    mockGet.mockResolvedValueOnce(withTask());
+    const renderer = await renderScreen();
+    await act(async () => checkbox(renderer).props.onPress());
+    await advance(800);
+    expect(snackbarText(renderer)).toContain('Αναίρεση');
+
+    await act(async () => {
+      await renderer.root.findByProps({ accessibilityLabel: 'Αντιγραφή' }).props.onPress();
+    });
+    expect(snackbarText(renderer)).toContain('Αντιγράφηκε');
+    expect(snackbarText(renderer)).not.toContain('Αναίρεση');
+    expect(renderer.root.findAllByType(Snackbar)).toHaveLength(1);
+  });
+
+  it('offers the calendar button only on tasks with a due date', async () => {
+    mockGet.mockResolvedValueOnce(
+      mkNote({
+        action_items: [
+          { ...TASK },
+          { id: 'a2', text: 'Dated', due_date: '2026-11-05', status: 'open', calendar_event_id: 'cal-1' },
+        ],
+      }),
+    );
+    const renderer = await renderScreen();
+
+    const calendarOf = (id: string) =>
+      renderer.root.find((node) => node.props.task?.id === id && 'onToggle' in node.props).props
+        .calendar;
+    expect(calendarOf('a1')).toBeUndefined();
+    expect(calendarOf('a2').inCalendar).toBe(true);
+    const buttons = renderer.root
+      .findAllByType(PressableScale)
+      .filter((node) => node.props.testID === 'task-calendar');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].props.accessibilityLabel).toBe('Στο ημερολόγιο');
   });
 });

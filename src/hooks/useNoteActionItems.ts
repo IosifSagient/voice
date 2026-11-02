@@ -1,19 +1,45 @@
+import { useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { removeReminder } from "../services/calendar";
 import { cancelReminder } from "../services/notifications";
 import { notesRepository } from "../services/notesRepository";
-import { completeTask } from "./taskCompletion";
-import type { Note } from "../types/note";
+import { completeTask, reopenTask } from "./taskCompletion";
+import type { Note, ReminderIds } from "../types/note";
+import type { TaskWithContext } from "../types/tasks";
 
-// Completes or deletes an action item inline from the note detail view.
-// getNote() only ever returns open action items, so completing one here
-// simply removes it from view — reopening a completed item stays a
-// Tasks-screen-only action.
+// The note detail view's complete, reopen, remove and dismiss, fed to
+// useHomeCompletion the way useAllTasks feeds Home. complete and remove leave
+// the row in the note so the screen can animate it away, and dismiss is what
+// takes it out. getNote() only ever returns open action items, so reopen
+// re-reads the note to bring the row back with its fresh reminder.
 export function useNoteActionItems(
   note: Note | null,
   setNote: Dispatch<SetStateAction<Note | null>>
 ) {
-  const removeLocally = (id: string) => {
+  // Bumped by every write, so a re-read that a newer write overtook drops its
+  // result and can't put a completed row back (same approach as useAllTasks).
+  const generation = useRef(0);
+
+  const complete = async (task: TaskWithContext): Promise<boolean> => {
+    const ok = await completeTask(task);
+    if (ok) generation.current++;
+    return ok;
+  };
+
+  const reopen = async (id: string): Promise<boolean> => {
+    const ok = await reopenTask(id);
+    if (!ok || !note) return ok;
+    const current = ++generation.current;
+    try {
+      const fresh = await notesRepository.get(note.id);
+      if (current === generation.current && fresh) setNote(fresh);
+    } catch (e) {
+      console.error("[useNoteActionItems:reopen] failed to re-read the note", e);
+    }
+    return true;
+  };
+
+  const dismiss = (id: string) => {
     setNote((prev) =>
       prev
         ? { ...prev, action_items: prev.action_items.filter((it) => it.id !== id) }
@@ -21,22 +47,33 @@ export function useNoteActionItems(
     );
   };
 
-  const completeItem = async (id: string): Promise<void> => {
-    const item = note?.action_items.find((it) => it.id === id);
-    const ok = await completeTask({ id, notificationId: item?.notification_id ?? null });
-    if (ok) removeLocally(id);
-  };
-
-  const deleteItem = async (id: string): Promise<void> => {
-    const reminderIds = await notesRepository.deleteActionItem(id);
+  // Resolves false only when the delete itself fails: after that the task really
+  // is gone, so a reminder cleanup failure is logged rather than reported.
+  const remove = async (task: TaskWithContext): Promise<boolean> => {
+    let reminderIds: ReminderIds | null;
+    try {
+      reminderIds = await notesRepository.deleteActionItem(task.id);
+    } catch (e) {
+      console.error("[useNoteActionItems:remove] delete failed", e);
+      return false;
+    }
+    generation.current++;
     if (reminderIds?.calendarEventId) {
-      await removeReminder(reminderIds.calendarEventId);
+      try {
+        await removeReminder(reminderIds.calendarEventId);
+      } catch (e) {
+        console.error("[useNoteActionItems:remove] failed to remove calendar reminder", e);
+      }
     }
     if (reminderIds?.notificationId) {
-      await cancelReminder(reminderIds.notificationId);
+      try {
+        await cancelReminder(reminderIds.notificationId);
+      } catch (e) {
+        console.error("[useNoteActionItems:remove] failed to cancel reminder", e);
+      }
     }
-    removeLocally(id);
+    return true;
   };
 
-  return { completeItem, deleteItem };
+  return { complete, reopen, remove, dismiss };
 }

@@ -9,10 +9,13 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
 import { notesRepository } from "../services/notesRepository";
 import { applyReminderDiff } from "../hooks/reminderDiff";
+import { useCalendarToggle } from "../hooks/useCalendarToggle";
+import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { useNote } from "../hooks/useNote";
 import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
@@ -30,17 +33,17 @@ import { noteDetailTitle } from "../lib/noteDetailTitle";
 import { noteTasks } from "../lib/noteTasks";
 import type { Note, ActionItem } from "../types/note";
 import { copyNote } from "../types/note";
-import type { TaskWithContext } from "../types/tasks";
-import { colors, spacing, type, radii, shadows } from "../config/theme";
+import { colors, floatingBar, spacing, type, radii, shadows } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
 type Mode = "view" | "edit" | "transcript";
+// Which message the one bottom snackbar is showing: the newest wins.
+type SnackbarSource = "task" | "copy";
+
+const COPY_SNACKBAR_MS = 1800;
 
 // DESIGN_SPEC.md section 5: every touch target is at least 44pt.
 const ACTION_MIN_HEIGHT = 44;
-
-// Tapping a task row inside its own note has nowhere to go.
-const openNothing = () => {};
 
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
@@ -48,6 +51,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   const [draft, setDraft] = useState<Note | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
+  const [snackbarSource, setSnackbarSource] = useState<SnackbarSource>("task");
+  const insets = useSafeAreaInsets();
 
   const timestamp = note?.timestamp;
   useEffect(() => {
@@ -64,7 +69,18 @@ export function NoteDetailScreen({ route, navigation }: Props) {
 
   // Must be called before the early return so the hooks run unconditionally.
   const { regenerating, regenerate } = useRegenerateSummary(note, setNote);
-  const { completeItem, deleteItem } = useNoteActionItems(note, setNote);
+  const handleToggleCalendar = useCalendarToggle(note, setNote);
+  const { complete, reopen, remove, dismiss } = useNoteActionItems(note, setNote);
+  // Home's completion and delete timelines, fed the way useAllTasks feeds Home.
+  const {
+    phaseOf,
+    isCompleting,
+    onToggle,
+    onDelete,
+    undo,
+    snackbar: taskSnackbar,
+    dismissSnackbar: dismissTaskSnackbar,
+  } = useHomeCompletion({ complete, reopen, remove, dismiss });
   const {
     handleCopy,
     handleShare,
@@ -74,6 +90,22 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     dismissSnackbar: dismissCopySnackbar,
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
+
+  // One snackbar, so a new message replaces the one showing. Replacing an undo
+  // also drops its target, so a stale Αναίρεση can't fire later.
+  useEffect(() => {
+    if (!taskSnackbar.visible) return;
+    setSnackbarSource("task");
+    dismissCopySnackbar();
+    // Keyed on the snackbar's restart key: each new task message, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskSnackbar.key]);
+
+  useEffect(() => {
+    if (!copySnackbarVisible) return;
+    setSnackbarSource("copy");
+    dismissTaskSnackbar();
+  }, [copySnackbarVisible, dismissTaskSnackbar]);
 
   if (status !== "ready" || !note) {
     return (
@@ -95,10 +127,12 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const completeTask = (task: TaskWithContext) => completeItem(task.id);
-  const deleteTask = (task: TaskWithContext) => deleteItem(task.id);
+  // A row mid-completion is already done in the database but still in the
+  // note, so an edit opened now would save it back as open.
+  const completionRunning = tasks.some((task) => isCompleting(task.id));
 
   const enterEdit = () => {
+    if (completionRunning) return;
     setDraft(copyNote(note));
     setMode("edit");
   };
@@ -135,6 +169,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   };
 
   const enterTranscript = () => {
+    if (completionRunning) return;
     setTranscriptDraft(note.transcript);
     setMode("transcript");
   };
@@ -190,9 +225,18 @@ export function NoteDetailScreen({ route, navigation }: Props) {
                   key={task.id}
                   task={task}
                   now={now}
-                  onOpen={openNothing}
-                  onToggle={completeTask}
-                  onDelete={deleteTask}
+                  phase={phaseOf(task.id)}
+                  onToggle={onToggle}
+                  onDelete={onDelete}
+                  calendar={
+                    task.dueDate
+                      ? {
+                          inCalendar: task.calendarEventId !== null,
+                          onToggle: () =>
+                            handleToggleCalendar(task.id, task.calendarEventId),
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </>
@@ -237,10 +281,16 @@ export function NoteDetailScreen({ route, navigation }: Props) {
             <ActionRow label="Αντιγραφή" onPress={handleCopy} />
             <ActionRow label="Κοινοποίηση" onPress={handleShare} />
             <ActionRow label="Αποστολή σε…" onPress={handleSendToUser} />
-            <ActionRow testID="note-detail-edit" label="Επεξεργασία" onPress={enterEdit} />
+            <ActionRow
+              testID="note-detail-edit"
+              label="Επεξεργασία"
+              disabled={completionRunning}
+              onPress={enterEdit}
+            />
             <ActionRow
               testID="note-detail-transcript"
               label="Επεξεργασία κειμένου"
+              disabled={completionRunning}
               onPress={enterTranscript}
             />
             <ActionRow
@@ -360,13 +410,29 @@ export function NoteDetailScreen({ route, navigation }: Props) {
         </>
       )}
     </ScrollView>
-    <View pointerEvents="box-none" style={styles.snackbarFloat}>
-      <Snackbar
-        visible={copySnackbarVisible}
-        message={copySnackbarMessage}
-        durationMs={1800}
-        onDismiss={dismissCopySnackbar}
-      />
+    <View
+      testID="note-detail-snackbar"
+      pointerEvents="box-none"
+      style={[styles.snackbarFloat, { bottom: insets.bottom + spacing.base }]}
+    >
+      {snackbarSource === "task" ? (
+        <Snackbar
+          visible={taskSnackbar.visible}
+          message={taskSnackbar.message}
+          actionLabel={taskSnackbar.actionLabel}
+          onAction={undo}
+          onDismiss={dismissTaskSnackbar}
+          restartKey={`task-${taskSnackbar.key}`}
+        />
+      ) : (
+        <Snackbar
+          visible={copySnackbarVisible}
+          message={copySnackbarMessage}
+          durationMs={COPY_SNACKBAR_MS}
+          onDismiss={dismissCopySnackbar}
+          restartKey="copy"
+        />
+      )}
     </View>
     </View>
   );
@@ -378,11 +444,13 @@ function ActionRow({
   label,
   onPress,
   destructive = false,
+  disabled = false,
   testID,
 }: {
   label: string;
   onPress: () => void;
   destructive?: boolean;
+  disabled?: boolean;
   testID?: string;
 }) {
   return (
@@ -390,6 +458,7 @@ function ActionRow({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
       onPress={onPress}
       style={styles.actionRow}
       contentStyle={styles.actionContent}
@@ -406,13 +475,12 @@ const styles = StyleSheet.create({
     paddingTop: spacing.base,
     paddingBottom: spacing.listBottomInset,
   },
-  // Same top-anchored float convention as ChatScreen's snackbarFloat — see
-  // that file's comment for why `top`, not `bottom`.
+  // Bottom slot, as on Home: NoteDetail has no floating bar to clear, so it
+  // sits 16 above the safe-area inset.
   snackbarFloat: {
     position: "absolute",
-    top: spacing.base,
-    left: spacing.base,
-    right: spacing.base,
+    left: floatingBar.sideMargin,
+    right: floatingBar.sideMargin,
   },
   summary: {
     ...type.homeBody,

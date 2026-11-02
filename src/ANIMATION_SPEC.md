@@ -87,6 +87,13 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 ### Action Rows Press
 - `scale`: 0.97 via `PressableScale`, spring back
 
+### Task Completion, Undo and Delete
+- Same as TASKS below: Checkbox Toggle, Row Exit on Completion, Task Row Deletion, including reduced motion
+- Task rows have no body press scale; the calendar chip uses 0.97 via `PressableScale`
+
+### Snackbar
+- Bottom slot, same appear/dismiss as TOAST / SNACKBAR; a new message swaps in without a second snackbar
+
 ---
 
 ## TASKS
