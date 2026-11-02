@@ -134,33 +134,44 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ## CHAT
 
+Items marked **(3b)** land in Chat increment 3b; until then the code keeps its current motion for them.
+
 ### Message Appear
-- New message (user): slides in from right, `translateX` 40→0, `opacity` 0→1, 300ms ease-out
-- New message (assistant): slides in from left, `translateX` -40→0, `opacity` 0→1, 300ms ease-out
+- New message (user): slides in from right, `translateX` 40→0, `opacity` 0→1, `duration.slow` (300ms), `easing.out`
+- New message (assistant): slides in from left, `translateX` -40→0, `opacity` 0→1, `duration.slow`, `easing.out`
+- **(3b)** Only messages added while the screen is open animate; a row remounted by list virtualisation shows at rest
+- **(3b)** Reduced motion: none, the message appears at rest
 
 ### Thinking Indicator
-- Three dots pulsing sequentially
+- Three `muted` dots pulsing sequentially
 - Each dot: `scale` 1.0→1.4→1.0, `opacity` 0.4→1.0→0.4
 - Duration: 600ms per dot, stagger: 200ms between dots
 - Loop: infinite while `isThinking === true`
 - Container: slight `opacity` pulse 0.8→1.0, 1000ms
+- **(3b)** Reduced motion: static dots at full opacity, no loop; the "Σκέφτεται…" text carries the meaning
 
-### Clarification Cards Appear
-- Staggered entry: each card `opacity` 0→1, `translateY` 8→0
-- Duration: 250ms, stagger: 100ms
-- Border: `borderColor` accent pulses once (opacity 0.5→1.0→0.7), 500ms, to draw attention
+### Clarification Rows Appear (3b)
+- Staggered entry: each row `opacity` 0→1, `translateY` 8→0
+- Duration: `duration.medium` (250ms), stagger: 100ms
+- No border pulse
+- Reduced motion: none
 
-### Clarification Card Press
-- `scale`: 0.97, `backgroundColor` shifts to `fill` tint, 150ms
-- On select: card `scale` 1.0→1.02→1.0 bounce, border becomes solid accent, other cards fade out (`opacity` → 0.3), 300ms
+### Clarification Row and Action Chip Press (3b)
+- `scale`: 0.97 via `PressableScale`, spring back
+- No tint, no select bounce, and the other rows don't fade
 
 ### Send Button
-- **Disabled→Enabled**: `opacity` 0.35→1.0, `scale` 0.9→1.0, 200ms spring
-- **Press**: `scale` 0.97, spring back, arrow icon `translateY` -3→0 (shoots up briefly)
-- **After send**: input text fades, message appears (see Message Appear above)
+- **Press**: `scale` 0.97 via `PressableScale`, spring back; none under reduced motion
+- **Disabled**: `opacity` 0.4, swapping instantly. No enable spring, no scale, no arrow movement
+- **After send**: the composer clears at once, and the message appears (see Message Appear above)
 
-### Action Links ("Κανένα από αυτά" / "Δοκίμασε αλλιώς")
-- Press: text `opacity` 0.5 briefly, spring back
+### New Conversation Button
+- **Press**: `scale` 0.97 via `PressableScale`, spring back
+- The confirmation is the native alert, no custom animation
+
+### Scroll
+- New content scrolls the list to its end, animated
+- **(3b)** Reduced motion: the scroll jumps, no animation
 
 ---
 

@@ -207,6 +207,7 @@ function MainTabs({ email }: { email?: string }) {
         component={ChatScreen}
         options={{
           title: "Chat",
+          headerTitleStyle: type.title,
         }}
       />
     </Tab.Navigator>

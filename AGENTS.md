@@ -137,7 +137,8 @@ barrel; do not add a second data layer.
   `backfill()`, `getDb()` / `initDb()`.
 - `shared.js` — pure helpers: `parseDueDate`, `normalizeAndDedupeNames`, `stemKey`,
   `canonicalizeTopics`, `hydrateNote`.
-- `fts.js` — `searchNotes`, `searchNotesInRange` (FTS5 query build + execute).
+- `fts.js` — `searchNotes`, `searchNotesInRange` (FTS5 query build + execute),
+  `searchNotesLiteral` (substring fallback behind the agent's clarification path).
 - `notesRead.js` — `getNote`, `getRecentNotes`, `getNotesByDateRange`,
   `getNotesByTag`, `getRecentNotesByDays`.
 - `notesWrite.js` — `saveNote`, `updateNote`, `deleteNote` — also responsible for
@@ -220,6 +221,14 @@ Tool-use loop over `notesRepository`, seven tools:
 These row caps are also spelled out in the agent's own system prompt so the model
 can answer "at least N" instead of a false-exact count when a result set is capped.
 
+Not model tools, but part of the loop: whenever `search_notes` returns no rows, the
+loop itself runs `search_notes_literal` (`notesRepository.searchLiteral` →
+`searchNotesLiteral`, logged as `search_notes_literal(auto)`). If it finds candidates,
+`runAgent` returns `kind: 'clarification'` with a templated question
+(`buildClarificationQuestion`) and the candidates — the "ask clarification" step,
+which has no tool of its own. ChatScreen renders it with `ClarificationChips`; picking
+a candidate sends a follow-up message, it doesn't navigate.
+
 `buildAnchor()` (`src/lib/dateAnchor.ts`) returns `{iso, weekday, calendarBlock}` and
 is injected into **both** prompt templates — the extraction prompt
 (`buildSystemPrompt`) and the agent prompt (`buildAgentSystemPrompt`), both in
@@ -276,7 +285,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
                 AvatarButton (Home header, the in-app Settings entry),
-                TextField (light-surface input), ActionButton (primary/secondary)
+                TextField (light-surface input; optional `ref` and multi-line
+                `maxHeight`), ActionButton (primary/secondary),
+                ChatSendButton (Chat composer's send)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -411,7 +422,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 103 suites / 1037 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 105 suites / 1049 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

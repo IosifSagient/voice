@@ -437,6 +437,36 @@ Opened by Επεξεργασία κειμένου.
 - A note in `meta` and `muted`, 12 below: "Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι."
 - Primary "Ενημέρωση περίληψης" over secondary "Άκυρο", as in edit mode. The primary keeps the existing confirmation. While the summary regenerates it shows its loading state, and Άκυρο is disabled, since it can't stop the save already running.
 
+### Chat
+
+The Chat tab: questions about the user's own notes and tasks, answered by the agent. It has no bold move of its own and stays quiet. Items marked **(3b)** land in the next increment; until then they keep their current look and behaviour.
+
+- **Header:** the native header, titled "Chat" in `title` and `ink` on `paper`, with no shadow. The title matches the tab label.
+  - While the conversation has messages, the trailing end carries a text button "Νέα συνομιλία" in `button` and `ink`, multiplier 1.3, at least 44 high, 24 from the trailing edge, with the press scale and `accessibilityRole="button"`. It is hidden while the conversation is empty.
+  - It asks "Νέα συνομιλία;" with "Άκυρο" (cancel) and "Νέα συνομιλία", which clears the conversation. The conversation isn't stored, so the clear can't be undone.
+- **Layout:** one virtualized list inside the 24 gutter, newest at the bottom, 16 between messages. The composer docks under it, so the list needs no scroll clearance of its own.
+- **User message:** right-aligned, at most 80% of the width. `fill` ground, radius `fieldMultiline` (16), 8 vertical and 16 horizontal padding, no tail, no shadow. Text in `body` and `ink` (15.29:1), shown as typed with no Markdown. Nothing in `muted` goes inside it, since `muted` on `fill` is forbidden.
+- **Assistant reply:** no ground and no padding box, full gutter width, left-aligned. Markdown in `body` and `ink` on `paper` (17.02:1).
+- **Markdown:** paragraphs and list items 4 apart. Bold in `Inter_600SemiBold` with no `fontWeight`; italic in `Inter_400Regular` italic. `-` lists keep the library bullet, in `ink`. Links in `ink`, underlined. Headings and code, which the agent prompt doesn't ask for, render as plain body text.
+- **No names, avatars or timestamps** on messages. Ground and alignment tell the two speakers apart, with no decorative colour.
+- **Composer:** a multi-line TextField (section 5), radius `fieldMultiline`, `accessibilityLabel="Ερώτηση"`, placeholder "Ρώτησε κάτι…" in `ink2`. It grows with its text up to 120, then scrolls. It is not editable while the agent is thinking.
+- **Send button:** a 44pt `ink` circle, radius `field`, beside the composer, 8 apart and bottom-aligned. A white Ionicons `arrow-up` at 20pt. `accessibilityRole="button"`, `accessibilityLabel="Αποστολή"`. Disabled while the composer is empty or the agent is thinking: 0.4 opacity, and VoiceOver hears it as disabled. No gradient, no shadow.
+- **Dock:** `paper`, with no band and no hairline. The composer row sits inside the 24 gutter with 8 above and below it. While the keyboard is closed it docks at `barBottom + 62 + 8` (section 5, Scroll clearance); while it is open it sits on the keyboard and the bar hides. On Android the dock margin currently stays above the keyboard: a known, queued issue.
+- **Thinking:** the list's footer, where the reply will appear, 16 below the last message: three 6pt dots in `muted` (decorative), 8 before "Σκέφτεται…" in `meta` and `muted` (4.79:1).
+- **Error:** a failed answer appears as an ordinary assistant reply, "Κάτι πήγε στραβά, δοκίμασε ξανά." There is no retry button and the raw error is never shown.
+- **Snackbar:** long-press copies a message and shows "Αντιγράφηκε" for 1800ms, floated at the top with 16 side margins, as on Notes.
+- **Clarification (3b):** candidates as hairline rows with no card: the snippet in `body` and `ink` with the match in `Inter_600SemiBold` and no colour, then a meta line "1 Νοε · summary" in `meta` and `muted`, all at equal emphasis. "Κανένα από αυτά" and "Δοκίμασε αλλιώς" as `fill` chips: `chip` text in `ink2`, 32 high with the target stretched to 44, the press scale.
+- **Accessibility:** the header button, composer and send button carry the roles and labels above. **(3b):** each message reads "Εσύ: …" or "Απάντηση: …" and has a "Αντιγραφή" accessibility action; a new reply is announced; clarification rows and chips are buttons.
+- **Dynamic Type:** message and composer text scale without a cap. The header button uses 1.3; the send icon doesn't scale.
+
+| State | Title | Hint or action |
+|---|---|---|
+| Empty conversation | "Ρώτησε για τις σημειώσεις σου" | "Για παράδειγμα: «Τι έχω να κάνω αυτή την εβδομάδα;»". The empty state from section 5, at the top of the list. No header button |
+| Thinking | No message | The thinking footer |
+| Agent or network failure | Assistant reply "Κάτι πήγε στραβά, δοκίμασε ξανά." | None |
+
+Not built: suggested prompts, a retry button, and task or note rows inside replies (replies are Markdown text).
+
 ---
 
 ## 7. Motion
@@ -567,7 +597,7 @@ Also:
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
 | `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 4, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
 | `radii.full` | 14 | Replace with the named circle radii where they apply |
-| `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 2, 2, 1 | Stay until Chat has its own spec |
+| `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 after Chat 3a | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
 | `shadows.light.card` | 7 | Remove: list rows have no shadow |
 | `shadows.light.button`, `shadows.light.bubbleUser` | 8, 1 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
 | `shadows.dark.fab` | 3 | Stays while RecordScreen's button uses it. `fabShadow` was removed with RecordFab |
@@ -594,7 +624,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, and Notes and the note detail view, including its edit modes, in the "Notes list" and "Note detail" subsections of section 6. Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, and Chat, in the "Notes list", "Note detail" and "Chat" subsections of section 6. Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

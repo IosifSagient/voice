@@ -74,6 +74,26 @@ describe("TextField", () => {
     expect(StyleSheet.flatten(input.props.style).minHeight).toBe(220);
   });
 
+  it("multi-line: caps the field at the given maxHeight", () => {
+    const { input } = render({ multiline: true, maxHeight: 120 });
+    expect(StyleSheet.flatten(input.props.style).maxHeight).toBe(120);
+  });
+
+  it("leaves maxHeight unset when the caller gives none", () => {
+    const multi = render({ multiline: true, minHeight: 72 });
+    expect(StyleSheet.flatten(multi.input.props.style).maxHeight).toBeUndefined();
+    const single = render({ maxHeight: 120 });
+    expect(StyleSheet.flatten(single.input.props.style).maxHeight).toBeUndefined();
+  });
+
+  it("hands the inner TextInput to a ref, so a caller can focus it", () => {
+    const ref = React.createRef<TextInput>();
+    const { input } = render({ ref });
+    expect(ref.current).toBe(input.instance);
+    act(() => ref.current?.focus());
+    expect(input.instance.focus).toHaveBeenCalledTimes(1);
+  });
+
   it("wires the focus glow: fill rest border, ink focus border, floating shadow", () => {
     const onFocus = jest.fn();
     const onBlur = jest.fn();

@@ -1,6 +1,5 @@
 import { memo, useEffect } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Markdown from "react-native-markdown-display";
 import Animated, {
   Easing,
@@ -8,8 +7,23 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { colors, spacing, type, radii, shadows } from "../config/theme";
+import { colors, spacing, type, radii } from "../config/theme";
 import type { VisibleMessage } from "../types/agent";
+
+// DESIGN_SPEC.md section 6 Chat: replies are body text in ink. Headings and
+// code, which the agent prompt doesn't ask for, fall back to this too.
+const BODY_TEXT = {
+  fontFamily: type.homeBody.fontFamily,
+  fontSize: type.homeBody.fontSize,
+  lineHeight: type.homeBody.lineHeight,
+  color: colors.text,
+};
+const PLAIN_CODE = {
+  ...BODY_TEXT,
+  backgroundColor: "transparent",
+  borderWidth: 0,
+  padding: 0,
+};
 
 // react-native-markdown-display's `body` style targets its outer View
 // container (layout only) — text never renders through it, so the base
@@ -21,22 +35,24 @@ import type { VisibleMessage } from "../types/agent";
 // a wrong-looking weight on top of the loaded file, so bold/italic must
 // come from a font-family swap, never fontWeight/fontStyle-on-top-of-weight.
 const markdownStyles = {
-  textgroup: {
-    ...type.body,
-    color: colors.text,
-  },
+  textgroup: BODY_TEXT,
   paragraph: {
     marginTop: 0,
     marginBottom: spacing.xs,
   },
   strong: {
-    fontFamily: "Inter_600SemiBold",
+    // Inter_600SemiBold.
+    fontFamily: type.title.fontFamily,
     // eslint-disable-next-line no-restricted-syntax -- sanctioned exception: clears the markdown lib's default bold, not a real weight
     fontWeight: undefined,
   },
   em: {
-    fontFamily: "Inter_400Regular",
+    fontFamily: type.homeBody.fontFamily,
     fontStyle: "italic" as const,
+  },
+  link: {
+    color: colors.text,
+    textDecorationLine: "underline" as const,
   },
   bullet_list: {
     marginBottom: spacing.xs,
@@ -47,7 +63,20 @@ const markdownStyles = {
   bullet_list_icon: {
     marginLeft: spacing.xs,
     marginRight: spacing.xs,
+    color: colors.text,
   },
+  ordered_list_icon: {
+    color: colors.text,
+  },
+  heading1: BODY_TEXT,
+  heading2: BODY_TEXT,
+  heading3: BODY_TEXT,
+  heading4: BODY_TEXT,
+  heading5: BODY_TEXT,
+  heading6: BODY_TEXT,
+  code_inline: PLAIN_CODE,
+  code_block: PLAIN_CODE,
+  fence: PLAIN_CODE,
 };
 
 // Message Appear (ANIMATION_SPEC.md CHAT): slide in from the side the role
@@ -80,18 +109,11 @@ function ChatBubbleImpl({ role, content, onLongPress }: Props) {
     <MessageBubble role={role}>
       <Pressable testID="chat-bubble-pressable" onLongPress={() => onLongPress?.(content)}>
         {role === "user" ? (
-          <LinearGradient
-            colors={colors.gradientUserBubble}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.bubbleUser}
-          >
-            <Text style={styles.textUser}>{content}</Text>
-          </LinearGradient>
-        ) : (
-          <View style={styles.bubbleAssistant}>
-            <Markdown style={markdownStyles}>{content}</Markdown>
+          <View style={styles.userMessage}>
+            <Text style={styles.userText}>{content}</Text>
           </View>
+        ) : (
+          <Markdown style={markdownStyles}>{content}</Markdown>
         )}
       </Pressable>
     </MessageBubble>
@@ -104,25 +126,17 @@ function ChatBubbleImpl({ role, content, onLongPress }: Props) {
 // for rows whose role/content haven't changed.
 export const ChatBubble = memo(ChatBubbleImpl);
 
+// DESIGN_SPEC.md section 6 Chat: the user's message on a flat fill ground,
+// shaped like the composer; the reply has no ground at all.
 const styles = StyleSheet.create({
-  bubbleUser: {
-    borderRadius: radii.bubble,
-    borderBottomRightRadius: radii.bubbleTail,
+  userMessage: {
+    backgroundColor: colors.fill,
+    borderRadius: radii.fieldMultiline,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
-    ...shadows.light.bubbleUser,
   },
-  bubbleAssistant: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.bubble,
-    borderBottomLeftRadius: radii.bubbleTail,
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm,
-    ...shadows.light.card,
-  },
-
-  textUser: {
-    ...type.body,
-    color: colors.white,
+  userText: {
+    ...type.homeBody,
+    color: colors.text,
   },
 });

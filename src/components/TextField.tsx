@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { StyleSheet, TextInput } from "react-native";
 import type { StyleProp, TextInputProps, ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
@@ -14,6 +14,10 @@ type Props = Omit<
   multiline?: boolean;
   // Multi-line only: the field's resting height.
   minHeight?: number;
+  // Multi-line only: the tallest it grows before the text scrolls.
+  maxHeight?: number;
+  // The inner TextInput, for callers that focus it.
+  ref?: Ref<TextInput>;
   // The field box, for layout such as flex or margins.
   style?: StyleProp<ViewStyle>;
 };
@@ -33,6 +37,8 @@ const FOCUS_THEME = {
 export function TextField({
   multiline = false,
   minHeight,
+  maxHeight,
+  ref,
   style,
   onFocus,
   onBlur,
@@ -52,12 +58,13 @@ export function TextField({
     >
       <TextInput
         {...inputProps}
+        ref={ref}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : undefined}
         placeholderTextColor={colors.textSecondary}
         style={
           multiline
-            ? [styles.input, styles.inputMultiline, { minHeight }]
+            ? [styles.input, styles.inputMultiline, { minHeight, maxHeight }]
             : [styles.input, styles.inputSingle]
         }
         onFocus={(event) => {

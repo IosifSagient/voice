@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { ChatBubble } from '../src/components/ChatBubble';
+import { colors } from '../src/config/theme';
 
 function renderBubble(role: 'user' | 'assistant', content: string, onLongPress?: (text: string) => void) {
   let renderer!: ReactTestRenderer;
@@ -85,6 +86,42 @@ describe('ChatBubble', () => {
     const style = flattenStyle(boldNode!.props.style);
     expect(style.fontFamily).toBe('Inter_600SemiBold');
     expect(style.fontWeight).toBeUndefined();
+  });
+
+  it('puts the user message on a flat fill ground with ink body text', () => {
+    const renderer = renderBubble('user', 'Γεια σου');
+    const grounds = renderer.root
+      .findAllByType(View)
+      .map((v: any) => flattenStyle(v.props.style))
+      .filter((s) => s.backgroundColor !== undefined);
+    expect(grounds).toHaveLength(1);
+    expect(grounds[0]).toMatchObject({ backgroundColor: colors.fill, borderRadius: 16 });
+    expect(grounds[0].shadowOpacity).toBeUndefined();
+
+    const text = renderer.root.findAllByType(Text).find((t: any) => t.props.children === 'Γεια σου')!;
+    expect(flattenStyle(text.props.style)).toMatchObject({
+      color: colors.text,
+      fontSize: 16,
+      lineHeight: 24,
+    });
+  });
+
+  it('gives the assistant reply no ground, with ink body text', () => {
+    const renderer = renderBubble('assistant', 'Πώς μπορώ να βοηθήσω;');
+    const grounds = renderer.root
+      .findAllByType(View)
+      .map((v: any) => flattenStyle(v.props.style))
+      .filter((s) => s.backgroundColor !== undefined || s.shadowOpacity !== undefined);
+    expect(grounds).toHaveLength(0);
+
+    const text = renderer.root
+      .findAllByType(Text)
+      .find((t: any) => flattenStyle(t.props.style).fontSize !== undefined)!;
+    expect(flattenStyle(text.props.style)).toMatchObject({
+      color: colors.text,
+      fontSize: 16,
+      lineHeight: 24,
+    });
   });
 
   it('does not parse markdown in a user message — literal * and ** stay literal', () => {

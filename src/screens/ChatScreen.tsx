@@ -4,79 +4,40 @@ import {
   Text,
   FlatList,
   TextInput,
-  Pressable,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  Alert,
 } from "react-native";
+import type { BottomTabScreenProps } from "@react-navigation/bottom-tabs";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { LinearGradient } from "expo-linear-gradient";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
 import { useAgentChat } from "../hooks/useAgentChat";
 import { useMessageActions } from "../hooks/useMessageActions";
 import { ChatBubble } from "../components/ChatBubble";
+import { ChatSendButton } from "../components/ChatSendButton";
 import { ClarificationChips } from "../components/ClarificationChips";
+import { HomeEmptyState } from "../components/HomeEmptyState";
+import { PressableScale } from "../components/PressableScale";
+import { TextField } from "../components/TextField";
 import { ThinkingDots } from "../components/ThinkingDots";
 import { Snackbar } from "../components/Snackbar";
 import { useFloatingBarLayout } from "../lib/floatingBar";
-import { colors, spacing, type, radii, shadows } from "../config/theme";
+import { colors, field, spacing, type } from "../config/theme";
+import type { MainTabParamList } from "../types/navigation";
 import type { VisibleMessage, LiteralMatchCandidate } from "../types/agent";
 
-// Send Button (ANIMATION_SPEC.md CHAT): disabled↔enabled opacity/scale spring,
-// press dip + arrow shoot-up on release.
-function SendButton({ enabled, onPress }: { enabled: boolean; onPress: () => void }) {
-  const enabledProgress = useSharedValue(enabled ? 1 : 0);
-  const pressScale = useSharedValue(1);
-  const arrowY = useSharedValue(0);
+type Props = BottomTabScreenProps<MainTabParamList, "Chat">;
 
-  useEffect(() => {
-    enabledProgress.value = withSpring(enabled ? 1 : 0, { damping: 15, stiffness: 180 });
-  }, [enabled, enabledProgress]);
+const NEW_CONVERSATION = "Νέα συνομιλία";
+const CHROME_MAX_FONT_SCALE = 1.3;
+// The composer grows with its text up to this, then scrolls.
+const COMPOSER_MAX_HEIGHT = 120;
 
-  const containerStyle = useAnimatedStyle(() => ({
-    opacity: 0.35 + enabledProgress.value * 0.65,
-    transform: [{ scale: (0.9 + enabledProgress.value * 0.1) * pressScale.value }],
-  }));
-  const arrowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: arrowY.value }],
-  }));
-
-  const handlePressIn = () => {
-    pressScale.value = withTiming(0.85, { duration: 100 });
-  };
-  const handlePressOut = () => {
-    pressScale.value = withSpring(1, { damping: 12 });
-    arrowY.value = withSequence(withTiming(-3, { duration: 80 }), withSpring(0, { damping: 10 }));
-  };
-
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!enabled}
-      onPressIn={enabled ? handlePressIn : undefined}
-      onPressOut={enabled ? handlePressOut : undefined}
-    >
-      <Animated.View style={[styles.sendBtn, containerStyle]}>
-        <LinearGradient
-          colors={colors.gradientButton}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.sendBtnGradient}
-        >
-          <Animated.Text style={[styles.sendBtnText, arrowStyle]}>↑</Animated.Text>
-        </LinearGradient>
-      </Animated.View>
-    </Pressable>
-  );
+function MessageGap() {
+  return <View style={styles.messageGap} />;
 }
 
-export function ChatScreen() {
+export function ChatScreen({ navigation }: Props) {
   const { messages, isThinking, send, clear } = useAgentChat();
   const { onLongPress, snackbarVisible, dismissSnackbar } = useMessageActions();
   const [input, setInput] = useState("");
@@ -84,6 +45,44 @@ export function ChatScreen() {
   const inputRef = useRef<TextInput>(null);
   const headerHeight = useHeaderHeight();
   const { chatDock } = useFloatingBarLayout();
+  const hasMessages = messages.length > 0;
+
+  // useAgentChat hands back a new clear on every render; the ref keeps the
+  // header button from being set again on each keystroke.
+  const clearRef = useRef(clear);
+  useEffect(() => {
+    clearRef.current = clear;
+  });
+
+  const confirmNewConversation = useCallback(() => {
+    Alert.alert(`${NEW_CONVERSATION};`, undefined, [
+      { text: "Άκυρο", style: "cancel" },
+      { text: NEW_CONVERSATION, onPress: () => clearRef.current() },
+    ]);
+  }, []);
+
+  // DESIGN_SPEC.md section 6 Chat: the header button shows only while there
+  // is a conversation to clear.
+  useEffect(() => {
+    navigation.setOptions({
+      headerRightContainerStyle: styles.headerRight,
+      headerRight: hasMessages
+        ? () => (
+            <PressableScale
+              testID="chat-new-conversation"
+              accessibilityRole="button"
+              accessibilityLabel={NEW_CONVERSATION}
+              onPress={confirmNewConversation}
+              contentStyle={styles.headerButton}
+            >
+              <Text style={styles.headerButtonText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                {NEW_CONVERSATION}
+              </Text>
+            </PressableScale>
+          )
+        : undefined,
+    });
+  }, [navigation, hasMessages, confirmNewConversation]);
 
   const handleSelectCandidate = (candidate: LiteralMatchCandidate) => {
     send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
@@ -104,20 +103,17 @@ export function ChatScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: VisibleMessage }) => (
-      <View
-        style={item.role === "user" ? styles.rowUser : styles.rowAssistant}
-      >
-        <View style={styles.turnColumn}>
-          <ChatBubble role={item.role} content={item.content} onLongPress={onLongPress} />
-          {item.role === "assistant" && item.clarification && (
-            <ClarificationChips
-              candidates={item.clarification.candidates}
-              onSelect={handleSelectCandidate}
-              onNone={handleNoneOfThese}
-              onRetry={handleRetryDifferently}
-            />
-          )}
-        </View>
+      // The user's message hugs the trailing edge; the reply takes the full width.
+      <View style={item.role === "user" ? styles.userTurn : undefined}>
+        <ChatBubble role={item.role} content={item.content} onLongPress={onLongPress} />
+        {item.role === "assistant" && item.clarification && (
+          <ClarificationChips
+            candidates={item.clarification.candidates}
+            onSelect={handleSelectCandidate}
+            onNone={handleNoneOfThese}
+            onRetry={handleRetryDifferently}
+          />
+        )}
       </View>
     ),
     [handleSelectCandidate, handleNoneOfThese, handleRetryDifferently, onLongPress]
@@ -131,12 +127,6 @@ export function ChatScreen() {
       // lands the input exactly on the keyboard, with no keyboard state.
       keyboardVerticalOffset={headerHeight - chatDock}
     >
-      <View style={styles.topBar}>
-        <Pressable onPress={clear}>
-          <Text style={styles.clearText}>Νέα συνομιλία</Text>
-        </Pressable>
-      </View>
-
       <FlatList
         ref={listRef}
         data={messages}
@@ -144,43 +134,47 @@ export function ChatScreen() {
         // switch to a stable message id before any action can delete, retry,
         // or reorder messages.
         keyExtractor={(_, i) => String(i)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, !hasMessages && styles.listEmpty]}
         onContentSizeChange={() =>
           listRef.current?.scrollToEnd({ animated: true })
         }
         onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
+        ItemSeparatorComponent={MessageGap}
         ListEmptyComponent={
-          <Text style={styles.emptyHint}>
-            Ρώτησε με για τις σημειώσεις σου — π.χ. «Τι έχω να κάνω αυτή την
-            εβδομάδα;»
-          </Text>
+          <HomeEmptyState
+            title="Ρώτησε για τις σημειώσεις σου"
+            hint="Για παράδειγμα: «Τι έχω να κάνω αυτή την εβδομάδα;»"
+          />
+        }
+        // Sits where the reply will appear.
+        ListFooterComponent={
+          isThinking ? (
+            <View style={styles.thinking}>
+              <ThinkingDots />
+              <Text style={styles.thinkingText}>Σκέφτεται…</Text>
+            </View>
+          ) : null
         }
         renderItem={renderItem}
       />
 
-      {isThinking && (
-        <View style={styles.thinkingRow}>
-          <ThinkingDots />
-          <Text style={styles.thinkingText}>Σκέφτεται…</Text>
-        </View>
-      )}
-
-      <View style={[styles.inputRow, { marginBottom: chatDock }]}>
-        <TextInput
+      <View style={[styles.dock, { marginBottom: chatDock }]}>
+        <TextField
           ref={inputRef}
-          style={styles.input}
+          multiline
+          maxHeight={COMPOSER_MAX_HEIGHT}
+          accessibilityLabel="Ερώτηση"
+          style={styles.composer}
           value={input}
           onChangeText={setInput}
           placeholder="Ρώτησε κάτι…"
-          placeholderTextColor={colors.textMuted}
-          multiline
           maxLength={500}
           returnKeyType="send"
           blurOnSubmit
           onSubmitEditing={handleSend}
           editable={!isThinking}
         />
-        <SendButton enabled={!!input.trim() && !isThinking} onPress={handleSend} />
+        <ChatSendButton enabled={!!input.trim() && !isThinking} onPress={handleSend} />
       </View>
 
       {/* Anchored via `top`, not `bottom` — a `bottom` inset on an absolute
@@ -206,52 +200,50 @@ export function ChatScreen() {
 const styles = StyleSheet.create({
   kav: { flex: 1, backgroundColor: colors.bg },
 
+  headerRight: {
+    paddingRight: spacing.xl,
+  },
+  headerButton: {
+    minHeight: field.height,
+    justifyContent: "center",
+  },
+  headerButtonText: {
+    ...type.button,
+    color: colors.text,
+  },
+
+  // Newest at the bottom while there are messages; the empty state sits at the top.
   list: {
-    paddingHorizontal: spacing.base,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.base,
+    paddingBottom: spacing.base,
     flexGrow: 1,
     justifyContent: "flex-end",
   },
-
-  emptyHint: {
-    ...type.meta,
-    color: colors.textMuted,
-    textAlign: "center",
-    paddingHorizontal: spacing.xxl,
-    marginTop: 60,
-  },
-
-  rowUser: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    marginBottom: spacing.sm,
-  },
-  rowAssistant: {
-    flexDirection: "row",
+  listEmpty: {
     justifyContent: "flex-start",
-    marginBottom: spacing.sm,
   },
-  turnColumn: {
+  messageGap: {
+    height: spacing.base,
+  },
+  userTurn: {
+    alignSelf: "flex-end",
     maxWidth: "80%",
   },
 
-  thinkingRow: {
+  thinking: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm,
+    marginTop: spacing.base,
   },
   thinkingText: {
-    ...type.meta,
+    ...type.homeMeta,
     color: colors.textMuted,
   },
 
-  // top/left/right all reuse spacing.base — left/right match inputRow's own
-  // paddingHorizontal (same horizontal inset already used elsewhere in this
-  // file); top gives the same breathing room below the nav header that
-  // topBar's own paddingTop/paddingHorizontal already establish.
+  // top/left/right all reuse spacing.base — the snackbar's 16 side margins,
+  // with the same breathing room below the nav header as Notes.
   snackbarFloat: {
     position: "absolute",
     top: spacing.base,
@@ -259,58 +251,15 @@ const styles = StyleSheet.create({
     right: spacing.base,
   },
 
-  inputRow: {
+  // Paper, with no band or hairline: the field's fill ground marks it.
+  dock: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: spacing.sm,
-    paddingHorizontal: spacing.base,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.bgCard,
   },
-  input: {
+  composer: {
     flex: 1,
-    ...type.body,
-    color: colors.text,
-    backgroundColor: colors.bg,
-    borderRadius: radii.inputPill,
-    paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm,
-    maxHeight: 120,
-  },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.full,
-    marginBottom: 1,
-    ...shadows.light.button,
-  },
-  sendBtnGradient: {
-    flex: 1,
-    borderRadius: radii.full,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  sendBtnText: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
-    color: colors.white,
-    lineHeight: 22,
-  },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: spacing.base,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-
-  clearText: {
-    ...type.meta,
-    color: colors.accent,
-    fontFamily: "Inter_600SemiBold",
   },
 });
