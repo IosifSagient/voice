@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -12,41 +12,57 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
 import { notesRepository } from "../services/notesRepository";
-import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { applyReminderDiff } from "../hooks/reminderDiff";
+import { useNote } from "../hooks/useNote";
 import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
-import { NoteCard } from "../components/NoteCard";
+import { CompletedLink } from "../components/CompletedLink";
+import { HomeEmptyState } from "../components/HomeEmptyState";
+import { HomeSectionLabel } from "../components/HomeSectionLabel";
 import { NoteEditForm } from "../components/NoteEditForm";
+import { PressableScale } from "../components/PressableScale";
 import { Snackbar } from "../components/Snackbar";
-import { formatDateTime } from "../lib/dateFormat";
+import { Tag } from "../components/Tag";
+import { TaskRow } from "../components/TaskRow";
+import { noteDetailTitle } from "../lib/noteDetailTitle";
+import { noteTasks } from "../lib/noteTasks";
 import type { Note, ActionItem } from "../types/note";
 import { copyNote } from "../types/note";
+import type { TaskWithContext } from "../types/tasks";
 import { colors, spacing, type, radii, shadows } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
 type Mode = "view" | "edit" | "transcript";
 
+// DESIGN_SPEC.md section 5: every touch target is at least 44pt.
+const ACTION_MIN_HEIGHT = 44;
+
+// Tapping a task row inside its own note has nowhere to go.
+const openNothing = () => {};
+
 export function NoteDetailScreen({ route, navigation }: Props) {
-  const [note, setNote] = useState<Note | null>(null);
+  const { note, setNote, status, reload } = useNote(route.params.id);
   const [mode, setMode] = useState<Mode>("view");
   const [draft, setDraft] = useState<Note | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState("");
+  const [showTranscript, setShowTranscript] = useState(false);
 
+  const timestamp = note?.timestamp;
   useEffect(() => {
-    (async () => {
-      const found = await notesRepository.get(route.params.id);
-      if (found) {
-        setNote(found);
-        navigation.setOptions({ title: formatDateTime(found.timestamp) });
-      }
-    })();
-  }, [route.params.id]);
+    if (timestamp === undefined) return;
+    navigation.setOptions({ title: noteDetailTitle(timestamp, new Date()) });
+  }, [timestamp, navigation]);
+
+  // `now` is taken with the tasks, so their date labels match the moment they
+  // were built.
+  const { tasks, now } = useMemo(
+    () => ({ tasks: note ? noteTasks(note) : [], now: new Date() }),
+    [note],
+  );
 
   // Must be called before the early return so the hooks run unconditionally.
-  const handleToggleCalendar = useCalendarToggle(note, setNote);
   const { regenerating, regenerate } = useRegenerateSummary(note, setNote);
   const { completeItem, deleteItem } = useNoteActionItems(note, setNote);
   const {
@@ -59,7 +75,28 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
 
-  if (!note) return null;
+  if (status !== "ready" || !note) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.container}>
+          {status === "notFound" ? (
+            <HomeEmptyState
+              title="Η σημείωση δεν βρέθηκε"
+              hint="Μπορεί να έχει διαγραφεί."
+            />
+          ) : status === "error" ? (
+            <HomeEmptyState
+              title="Δεν φορτώθηκε η σημείωση"
+              action={{ label: "Δοκίμασε ξανά", onPress: reload }}
+            />
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  const completeTask = (task: TaskWithContext) => completeItem(task.id);
+  const deleteTask = (task: TaskWithContext) => deleteItem(task.id);
 
   const enterEdit = () => {
     setDraft(copyNote(note));
@@ -139,39 +176,79 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     >
 
       {/* ── VIEW ─────────────────────────────────────────────────── */}
+      {/* DESIGN_SPEC.md Note detail: summary, Εργασίες, Άτομα, Θέματα,
+          Απομαγνητοφώνηση, actions. */}
       {mode === "view" && (
         <>
-          <NoteCard
-            note={note}
-            onToggleCalendar={handleToggleCalendar}
-            onCompleteActionItem={completeItem}
-            onDeleteActionItem={deleteItem}
-            onCopy={handleCopy}
-            onShare={handleShare}
-            onSendToUser={handleSendToUser}
-          />
-          <View style={styles.viewActions}>
-            <Pressable
-              testID="note-detail-edit"
-              onPress={enterEdit}
-              style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.editBtnText}>Επεξεργασία</Text>
-            </Pressable>
-            <Pressable
+          {note.summary ? <Text style={styles.summary}>{note.summary}</Text> : null}
+
+          {tasks.length > 0 && (
+            <>
+              <HomeSectionLabel title="Εργασίες" tone="default" />
+              {tasks.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  now={now}
+                  onOpen={openNothing}
+                  onToggle={completeTask}
+                  onDelete={deleteTask}
+                />
+              ))}
+            </>
+          )}
+
+          {note.people.length > 0 && (
+            <>
+              <HomeSectionLabel title="Άτομα" tone="default" />
+              <View style={styles.chips}>
+                {note.people.map((p, i) => (
+                  <Tag key={`pe-${i}`} label={p} variant="person" />
+                ))}
+              </View>
+            </>
+          )}
+
+          {note.topics.length > 0 && (
+            <>
+              <HomeSectionLabel title="Θέματα" tone="default" />
+              <View style={styles.chips}>
+                {note.topics.map((t, i) => (
+                  <Tag key={`to-${i}`} label={t} variant="topic" />
+                ))}
+              </View>
+            </>
+          )}
+
+          {note.transcript ? (
+            <>
+              <CompletedLink
+                label="Απομαγνητοφώνηση"
+                expanded={showTranscript}
+                onPress={() => setShowTranscript((shown) => !shown)}
+              />
+              {showTranscript ? (
+                <Text style={styles.transcript}>{note.transcript}</Text>
+              ) : null}
+            </>
+          ) : null}
+
+          <View style={styles.actions}>
+            <ActionRow label="Αντιγραφή" onPress={handleCopy} />
+            <ActionRow label="Κοινοποίηση" onPress={handleShare} />
+            <ActionRow label="Αποστολή σε…" onPress={handleSendToUser} />
+            <ActionRow testID="note-detail-edit" label="Επεξεργασία" onPress={enterEdit} />
+            <ActionRow
               testID="note-detail-transcript"
+              label="Επεξεργασία κειμένου"
               onPress={enterTranscript}
-              style={({ pressed }) => [styles.regenLink, pressed && styles.pressed]}
-            >
-              <Text style={styles.regenLinkText}>Επεξεργασία κειμένου</Text>
-            </Pressable>
-            <Pressable
+            />
+            <ActionRow
               testID="note-detail-delete"
+              label="Διαγραφή"
+              destructive
               onPress={handleDelete}
-              style={({ pressed }) => [styles.regenLink, pressed && styles.pressed]}
-            >
-              <Text style={styles.deleteLinkText}>Διαγραφή</Text>
-            </Pressable>
+            />
           </View>
         </>
       )}
@@ -295,10 +372,38 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   );
 }
 
+// One full-width hairline action row. Local to this screen — same convention
+// as TagFilterSheet's FilterRow.
+function ActionRow({
+  label,
+  onPress,
+  destructive = false,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  destructive?: boolean;
+  testID?: string;
+}) {
+  return (
+    <PressableScale
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.actionRow}
+      contentStyle={styles.actionContent}
+    >
+      <Text style={destructive ? styles.actionDestructive : styles.actionLabel}>{label}</Text>
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   container: {
-    padding: spacing.base,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.base,
     paddingBottom: spacing.listBottomInset,
   },
   // Same top-anchored float convention as ChatScreen's snackbarFloat — see
@@ -309,36 +414,43 @@ const styles = StyleSheet.create({
     left: spacing.base,
     right: spacing.base,
   },
-  viewActions: {
-    marginTop: spacing.xl,
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  editBtn: {
-    width: "100%",
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  editBtnText: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
+  summary: {
+    ...type.homeBody,
     color: colors.text,
   },
-  regenLink: {
-    paddingVertical: spacing.sm,
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-  regenLinkText: {
-    ...type.meta,
-    color: colors.textMuted,
+  transcript: {
+    ...type.homeBody,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
   },
-  deleteLinkText: {
-    ...type.meta,
-    color: colors.destructive,
-    opacity: 0.6,
+  // The hairlines stay on the unscaled hit areas, as in TaskRow.
+  actions: {
+    marginTop: spacing.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  actionRow: {
+    minHeight: ACTION_MIN_HEIGHT,
+    justifyContent: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  actionContent: {
+    paddingVertical: spacing.md,
+  },
+  actionLabel: {
+    ...type.homeBody,
+    color: colors.text,
+  },
+  actionDestructive: {
+    ...type.button,
+    color: colors.overdue,
   },
   card: {
     backgroundColor: colors.bgCard,

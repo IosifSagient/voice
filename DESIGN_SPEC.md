@@ -165,6 +165,7 @@ Spacing is a 4pt scale: 4, 8, 12, 16, 20, 24. The screen gutter is 24.
 | `capture` | 31 | Capture button, a circle at 62pt |
 | `avatar` | 22 | Avatar, a circle at 44pt |
 | `field` | 22 | Text fields and the controls beside them, at the `field.height` token of 44pt: radius = half the control height |
+| `fieldMultiline` | 16 | Multi-line text fields, which are too tall for half-height. Defined for the note edit increment; not yet in `theme.ts` |
 
 Buttons sharing `activeTab` is a decision made for this spec, because the brief lists no button radius.
 
@@ -385,6 +386,24 @@ The Σημειώσεις tab. It has no bold move of its own and stays quiet.
 
 These use the empty state from section 5. While data loads the list stays empty, with no spinner.
 
+### Note detail
+
+The screen a note opens into, in view mode. Edit and transcript-edit modes are specified with their own increment.
+
+- **Header:** the native header with the back chevron. The title is the note's creation date and time in `title` and `ink` on `paper`: "Σήμερα, 14:30" for today, otherwise a short date such as "1 Νοε, 14:30", with the year only when it differs from the current one. No header buttons.
+- **Layout:** one scrolling column inside the 24 gutter, with no card, ground or shadow. In order:
+  1. **Summary** in `body` and `ink`. Nothing renders when it is empty.
+  2. **Εργασίες:** a section label, then the note's open tasks as TaskRow rows (section 5). The meta line is date · time with no person, since every row shares the note. Tapping a row does nothing; the checkbox completes the task and long press keeps the delete confirmation. Hidden when there are no open tasks.
+  3. **Άτομα** and **Θέματα:** a section label each, then a wrapping row of chips with 8 between them. Chips are `fill` with `chip` text in `ink2`, 32 high, radius `chip`, and look the same for people and topics: the labels carry the difference. Each section is hidden when empty.
+  4. **Απομαγνητοφώνηση:** a disclosure row like "Ολοκληρωμένες" in section 6, without a count. It expands the transcript in place, in `body` and `ink2`. Hidden when there is no transcript.
+  5. **Actions:** full-width rows at least 44 high, each with a `hairline` below it and one above the first: Αντιγραφή, Κοινοποίηση, Αποστολή σε…, Επεξεργασία, Επεξεργασία κειμένου in `body` and `ink`, then Διαγραφή in `button` and `overdue`, which keeps the existing confirmation.
+
+| State | Title | Hint or action |
+|---|---|---|
+| Loading | No message | Empty paper, no spinner |
+| Note no longer exists | "Η σημείωση δεν βρέθηκε" | "Μπορεί να έχει διαγραφεί." |
+| Load failure | "Δεν φορτώθηκε η σημείωση" | Secondary button "Δοκίμασε ξανά". The raw error is logged, never shown |
+
 ---
 
 ## 7. Motion
@@ -542,7 +561,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, and Notes in the "Notes list" subsection of section 6. NoteDetail, Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, and Notes and the note detail view in the "Notes list" and "Note detail" subsections of section 6. Note editing, Chat, Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

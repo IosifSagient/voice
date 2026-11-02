@@ -105,14 +105,6 @@ const recordHeaderOptions = {
   },
 };
 
-// The NoteDetail title gets the serif display treatment; every other header
-// keeps an Inter title.
-const serifHeaderTitleStyle = {
-  fontFamily: type.displaySerif.fontFamily,
-  fontSize: type.displaySerif.fontSize,
-  color: colors.text,
-};
-
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: LINKING_PREFIXES,
   config: LINKING_CONFIG,
@@ -312,7 +304,7 @@ export default function App() {
         <Stack.Screen
           name="NoteDetail"
           component={NoteDetailScreen}
-          options={{ title: "", headerTitleStyle: serifHeaderTitleStyle }}
+          options={{ title: "", headerTitleStyle: type.title }}
         />
         <Stack.Screen
           name="ShareReceive"

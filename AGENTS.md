@@ -269,7 +269,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /hooks      — useRecorder, usePipelineRun, reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useAllTasks, useHomeCompletion,
                 useRefreshOnActive, useNoteActionItems, useNotificationSettings,
-                useAgentChat, useAuth, useAppLock
+                useAgentChat, useAuth, useAppLock, useNote
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale,
@@ -410,7 +410,7 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 98 suites / 992 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 101 suites / 1006 tests passing, 0 failures — ground truth as of
   2026-11-02; a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.

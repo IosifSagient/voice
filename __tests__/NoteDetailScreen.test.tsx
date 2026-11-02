@@ -267,3 +267,32 @@ describe('NoteDetailScreen — transcript edit regenerates summary/tags only', (
     expect(mockRemoveReminder).not.toHaveBeenCalled();
   });
 });
+
+describe('NoteDetailScreen — missing and failed loads', () => {
+  it('shows "not found" for a note that no longer exists', async () => {
+    mockGet.mockResolvedValueOnce(null);
+    const renderer = await renderScreen();
+
+    const text = renderedText(renderer);
+    expect(text).toContain('Η σημείωση δεν βρέθηκε');
+    expect(text).toContain('Μπορεί να έχει διαγραφεί.');
+    expect(renderer.root.findAllByProps({ testID: 'note-detail-edit' })).toHaveLength(0);
+  });
+
+  it('shows the load failure with a retry that recovers into the note', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGet.mockRejectedValueOnce(new Error('db down'));
+    const renderer = await renderScreen();
+
+    const text = renderedText(renderer);
+    expect(text).toContain('Δεν φορτώθηκε η σημείωση');
+    expect(text).not.toContain('db down');
+
+    mockGet.mockResolvedValueOnce(mkNote({ summary: 'Recovered note' }));
+    await act(async () => {
+      renderer.root.findByProps({ accessibilityLabel: 'Δοκίμασε ξανά' }).props.onPress();
+    });
+    expect(renderedText(renderer)).toContain('Recovered note');
+    errorSpy.mockRestore();
+  });
+});

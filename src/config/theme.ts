@@ -126,12 +126,6 @@ export const spacing = {
 // font files, a numeric fontWeight on top causes RN to synthesize a
 // (wrong) weight on Android instead of picking the loaded file.
 export const type = {
-  displaySerif: {
-    fontFamily: "Literata_600SemiBold",
-    fontSize: 30,
-    lineHeight: 36,
-    color: colors.inverseText,
-  },
   titleSerif: {
     fontFamily: "Literata_500Medium",
     fontSize: 22,

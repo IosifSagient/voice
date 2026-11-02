@@ -76,6 +76,19 @@ Shared component (`Snackbar`), used by Home, Notes, NoteDetail and Chat.
 
 ---
 
+## NOTE DETAIL
+
+### Open
+- Push: standard native iOS slide-from-right
+
+### Transcript Disclosure
+- Same as Home's "Ολοκληρωμένες" row: text expands in place, chevron swaps instantly, press scale 0.97
+
+### Action Rows Press
+- `scale`: 0.97 via `PressableScale`, spring back
+
+---
+
 ## TASKS
 
 ### Checkbox Toggle (Pending → Complete)

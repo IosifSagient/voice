@@ -1,6 +1,5 @@
 import {
   formatDate,
-  formatDateTime,
   formatDaySectionTitle,
   formatDueDate,
   formatHomeHeader,
@@ -41,26 +40,6 @@ describe('formatDate', () => {
       const ts = new Date(2023, i, 10).getTime(); // 2023 = cross-year
       expect(formatDate(ts)).toContain(abbr);
     });
-  });
-});
-
-describe('formatDateTime', () => {
-  it('formats hour and minute with zero-padding', () => {
-    // 5 May 2025 09:04 local
-    const ts = new Date(2025, 4, 5, 9, 4).getTime();
-    expect(formatDateTime(ts)).toMatch(/09:04/);
-  });
-
-  it('includes day and Greek month abbreviation', () => {
-    const ts = new Date(2025, 5, 1, 14, 30).getTime(); // 1 June
-    const result = formatDateTime(ts);
-    expect(result).toContain('1 Ιουν');
-    expect(result).toContain('14:30');
-  });
-
-  it('never includes the year', () => {
-    const ts = new Date(2019, 0, 1, 8, 0).getTime();
-    expect(formatDateTime(ts)).not.toMatch(/\d{4}/);
   });
 });
 
