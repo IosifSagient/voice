@@ -1,6 +1,7 @@
-import { View, Text, Pressable, Switch, StyleSheet, Alert, Platform, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, Switch, StyleSheet, Alert, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, type, radii, shadows } from '../config/theme';
+import { HomeSectionLabel } from '../components/HomeSectionLabel';
+import { colors, spacing, type } from '../config/theme';
 import type { CalendarOption } from '../types/calendar';
 
 type Props = {
@@ -21,6 +22,12 @@ type Props = {
   notificationCanAskAgain: boolean;
   onRequestNotificationPermission: () => void;
 };
+
+const ROW_MIN_HEIGHT = 44;
+const CHECKMARK_SIZE = 20;
+const CALENDAR_DOT_SIZE = 10;
+// The existing pressed feedback; PressableScale replaces it in 4b.
+const PRESSED_OPACITY = 0.72;
 
 export function SettingsScreen({
   lockAvailable,
@@ -48,219 +55,239 @@ export function SettingsScreen({
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
       {lockAvailable && (
-        <View style={styles.section}>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Face ID / Κωδικός</Text>
-            <Switch
-              value={lockEnabled}
-              onValueChange={onSetLockEnabled}
-              trackColor={{ false: colors.border, true: colors.accent }}
-            />
+        <>
+          <HomeSectionLabel title="Ασφάλεια" tone="default" />
+          <View style={styles.rows}>
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Face ID / Κωδικός</Text>
+              <Switch
+                value={lockEnabled}
+                onValueChange={onSetLockEnabled}
+                trackColor={{ false: colors.checkRing, true: colors.text }}
+                ios_backgroundColor={colors.checkRing}
+              />
+            </View>
           </View>
-          <Text style={styles.rowHint}>
+          <Text style={styles.hint}>
             Απαιτεί επαλήθευση κατά την επιστροφή στην εφαρμογή.
           </Text>
+        </>
+      )}
+
+      <HomeSectionLabel title="Ημερολόγιο" tone="default" />
+
+      {!calendarLoading && !calendarPermissionGranted && (
+        <>
+          {calendarCanAskAgain ? (
+            <>
+              <View style={styles.rows}>
+                <Pressable
+                  onPress={onRequestCalendarPermission}
+                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                >
+                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>
+                Χρειάζεται για να επιλέξετε πού αποθηκεύονται οι υπενθυμίσεις.
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.rows}>
+                <Pressable
+                  onPress={() => Linking.openSettings()}
+                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                >
+                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>
+                Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχατε επιλέξει
+                «Προσθήκη συμβάντων μόνο», μετράει ως περιορισμένη πρόσβαση.
+              </Text>
+            </>
+          )}
+        </>
+      )}
+
+      {!calendarLoading && calendarPermissionGranted && (
+        <>
+          {calendarRePickNeeded && (
+            <Text style={styles.warning}>
+              Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Επιλέξτε ένα νέο.
+            </Text>
+          )}
+          {calendars.length === 0 ? (
+            <Text style={styles.hint}>
+              Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής.
+            </Text>
+          ) : (
+            <View style={styles.rows}>
+              {calendars.map((cal) => (
+                <Pressable
+                  key={cal.id}
+                  onPress={() => onSelectCalendar(cal.id)}
+                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                >
+                  <View style={styles.calendarRowMain}>
+                    {/* Decorative: the calendar's own colour, not an app colour. */}
+                    <View
+                      testID="calendar-dot"
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={[styles.colorDot, { backgroundColor: cal.color }]}
+                    />
+                    <View style={styles.calendarText}>
+                      <Text style={styles.rowLabel}>{cal.title}</Text>
+                      <Text style={styles.calendarAccount}>{cal.accountName}</Text>
+                    </View>
+                  </View>
+                  {cal.id === selectedCalendarId && (
+                    <Ionicons name="checkmark" size={CHECKMARK_SIZE} color={colors.text} />
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+
+      {Platform.OS === 'ios' && (
+        <Pressable onPress={() => Linking.openURL('app-settings:')}>
+          <Text style={styles.hint}>
+            Δεν βλέπετε το Google Calendar; Προσθέστε τον λογαριασμό Google στις
+            Ρυθμίσεις iOS → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
+          </Text>
+        </Pressable>
+      )}
+
+      <HomeSectionLabel title="Ειδοποιήσεις" tone="default" />
+
+      {!notificationLoading && !notificationPermissionGranted && (
+        <>
+          {notificationCanAskAgain ? (
+            <>
+              <View style={styles.rows}>
+                <Pressable
+                  onPress={onRequestNotificationPermission}
+                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                >
+                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>
+                Χρειάζεται για να λαμβάνετε υπενθυμίσεις για τις προθεσμίες σας.
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.rows}>
+                <Pressable
+                  onPress={() => Linking.openSettings()}
+                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                >
+                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>
+                Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις της συσκευής.
+              </Text>
+            </>
+          )}
+        </>
+      )}
+
+      {!notificationLoading && notificationPermissionGranted && (
+        <View style={styles.rows}>
+          <View style={styles.row}>
+            <Text style={styles.statusText}>Ενεργές</Text>
+          </View>
         </View>
       )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Ημερολόγιο</Text>
-
-        {!calendarLoading && !calendarPermissionGranted && (
-          <>
-            {calendarCanAskAgain ? (
-              <>
-                <Pressable
-                  onPress={onRequestCalendarPermission}
-                  style={({ pressed }) => [styles.row, pressed && styles.btnPressed]}
-                >
-                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
-                </Pressable>
-                <Text style={styles.rowHint}>
-                  Χρειάζεται για να επιλέξετε πού αποθηκεύονται οι υπενθυμίσεις.
-                </Text>
-              </>
-            ) : (
-              <>
-                <Pressable
-                  onPress={() => Linking.openSettings()}
-                  style={({ pressed }) => [styles.row, pressed && styles.btnPressed]}
-                >
-                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
-                </Pressable>
-                <Text style={styles.rowHint}>
-                  Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχατε επιλέξει
-                  «Προσθήκη συμβάντων μόνο», μετράει ως περιορισμένη πρόσβαση.
-                </Text>
-              </>
-            )}
-          </>
-        )}
-
-        {!calendarLoading && calendarPermissionGranted && (
-          <>
-            {calendarRePickNeeded && (
-              <Text style={[styles.rowHint, styles.rowHintWarning]}>
-                Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Επιλέξτε ένα νέο.
-              </Text>
-            )}
-            {calendars.map((cal) => (
-              <Pressable
-                key={cal.id}
-                onPress={() => onSelectCalendar(cal.id)}
-                style={({ pressed }) => [styles.row, pressed && styles.btnPressed]}
-              >
-                <View style={styles.calendarRowMain}>
-                  <View style={[styles.colorDot, { backgroundColor: cal.color }]} />
-                  <View>
-                    <Text style={styles.rowLabel}>{cal.title}</Text>
-                    <Text style={styles.calendarAccount}>{cal.accountName}</Text>
-                  </View>
-                </View>
-                {cal.id === selectedCalendarId && (
-                  <Ionicons name="checkmark" size={20} color={colors.accent} />
-                )}
-              </Pressable>
-            ))}
-          </>
-        )}
-
-        {Platform.OS === 'ios' && (
-          <Pressable onPress={() => Linking.openURL('app-settings:')}>
-            <Text style={styles.rowHint}>
-              Δεν βλέπετε το Google Calendar; Προσθέστε τον λογαριασμό Google στις
-              Ρυθμίσεις iOS → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
-            </Text>
-          </Pressable>
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionLabel}>Ειδοποιήσεις</Text>
-
-        {!notificationLoading && !notificationPermissionGranted && (
-          <>
-            {notificationCanAskAgain ? (
-              <>
-                <Pressable
-                  onPress={onRequestNotificationPermission}
-                  style={({ pressed }) => [styles.row, pressed && styles.btnPressed]}
-                >
-                  <Text style={styles.rowLabel}>Παραχώρηση πρόσβασης</Text>
-                </Pressable>
-                <Text style={styles.rowHint}>
-                  Χρειάζεται για να λαμβάνετε υπενθυμίσεις για τις προθεσμίες σας.
-                </Text>
-              </>
-            ) : (
-              <>
-                <Pressable
-                  onPress={() => Linking.openSettings()}
-                  style={({ pressed }) => [styles.row, pressed && styles.btnPressed]}
-                >
-                  <Text style={styles.rowLabel}>Άνοιγμα Ρυθμίσεων</Text>
-                </Pressable>
-                <Text style={styles.rowHint}>
-                  Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις της συσκευής.
-                </Text>
-              </>
-            )}
-          </>
-        )}
-
-        {!notificationLoading && notificationPermissionGranted && (
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Ενεργές</Text>
-            <View style={styles.statusDot} />
-          </View>
-        )}
-      </View>
-
-      <View style={styles.section}>
+      <View style={[styles.rows, styles.signOutGroup]}>
         <Pressable
           onPress={handleSignOut}
-          style={({ pressed }) => [styles.signOutBtn, pressed && styles.btnPressed]}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         >
           <Text style={styles.signOutText}>Αποσύνδεση</Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
+// The hairlines follow NoteDetail's action rows: one above each group, one
+// below every row.
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: colors.bg,
-    paddingTop: spacing.lg,
   },
-  section: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radii.cardSm,
-    marginHorizontal: spacing.base,
-    marginBottom: spacing.base,
-    paddingHorizontal: spacing.base,
-    ...shadows.light.card,
+  container: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.listBottomInset,
+  },
+  rows: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   row: {
+    minHeight: ROW_MIN_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.base,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
+  rowPressed: { opacity: PRESSED_OPACITY },
   rowLabel: {
-    fontSize: 14,
-    fontFamily: 'Inter_500Medium',
+    ...type.homeBody,
     color: colors.text,
+    flexShrink: 1,
   },
-  rowHint: {
-    ...type.meta,
+  hint: {
+    ...type.homeMeta,
     color: colors.textMuted,
-    paddingBottom: spacing.base,
+    marginTop: spacing.sm,
   },
-  rowHintWarning: {
-    color: colors.destructive,
-  },
-  sectionLabel: {
-    ...type.label,
-    color: colors.textMuted,
-    paddingTop: spacing.base,
+  warning: {
+    ...type.homeMeta,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
   },
   calendarRowMain: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    flexShrink: 1,
+  },
+  calendarText: {
+    flexShrink: 1,
   },
   colorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: radii.full,
+    width: CALENDAR_DOT_SIZE,
+    height: CALENDAR_DOT_SIZE,
+    borderRadius: CALENDAR_DOT_SIZE / 2,
   },
   calendarAccount: {
-    ...type.meta,
+    ...type.homeMeta,
     color: colors.textMuted,
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-    shadowColor: colors.accent,
-    shadowOpacity: 0.5,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 2,
+  statusText: {
+    ...type.homeBody,
+    color: colors.textSecondary,
   },
-  signOutBtn: {
-    paddingVertical: spacing.base,
-    alignItems: 'center',
+  signOutGroup: {
+    marginTop: spacing.xl,
   },
-  btnPressed: { opacity: 0.72 },
   signOutText: {
-    ...type.body,
-    color: colors.destructive,
-    fontFamily: 'Inter_600SemiBold',
+    ...type.button,
+    color: colors.overdue,
   },
 });

@@ -20,6 +20,8 @@ Color appears only for meaning:
 
 Exception: on inverse (ink) screens, inverseError also marks the active recording state.
 
+Exception: Settings shows each device calendar's own colour as a small decorative dot beside its name. It is the calendar's identity, not an app colour, and the name carries the meaning.
+
 Rules:
 
 - No cards for lists.
@@ -115,6 +117,7 @@ Non-text elements, measured against the 3:1 bar of WCAG 1.4.11:
 | `done` fill | `paper` | 3.26 | Pass |
 | White check | `done` | 3.41 | Pass |
 | `checkRing` open ring | `paper` | 3.12 | Pass |
+| `checkRing` switch track, off | `paper` | 3.12 | Pass |
 | `today` dot | `paper` | 1.80 | Decorative: the word "Σήμερα" carries the meaning |
 | `today` dot | `todayFill` | 1.72 | Decorative: the chip text carries the meaning |
 
@@ -467,6 +470,31 @@ The Chat tab: questions about the user's own notes and tasks, answered by the ag
 
 Not built: suggested prompts, a retry button, and task or note rows inside replies (replies are Markdown text).
 
+### Settings
+
+Pushed from the Home avatar. It has no bold move of its own and stays quiet. Items marked **(4b)** land in the next increment; until then they keep their current look and behaviour.
+
+- **Header:** the native header with the back chevron, titled "Ρυθμίσεις" in `title` and `ink` on `paper`, with no shadow.
+- **Layout:** one scrolling column inside the 24 gutter on `paper`, with no card, ground or shadow, and `spacing.listBottomInset` below the last row. Nothing truncates, so at the largest text size the screen scrolls and sign-out stays reachable.
+- **Sections:** in order Ασφάλεια (only when the device has Face ID or a passcode), Ημερολόγιο, Ειδοποιήσεις. Each starts with the section label from section 5, all neutral, then its rows.
+- **Rows:** full-width, at least 44 high, 12 vertical padding, each with a `hairline` below it and one above the first in its group, as NoteDetail's actions. Labels in `body` and `ink`. A row's hint follows the group in `meta` and `muted`, 8 below.
+- **Ασφάλεια:** "Face ID / Κωδικός" with the native `Switch` at the trailing end: track `ink` when on, `checkRing` when off (3.12:1 on `paper`, section 2). No extra haptic.
+- **Ημερολόγιο:**
+  - Without permission: one row, "Παραχώρηση πρόσβασης" while iOS can still ask, otherwise "Άνοιγμα Ρυθμίσεων", which opens the OS settings. Each has its hint.
+  - With permission: one row per writable calendar. The calendar's own colour as a 10pt dot (decorative, hidden from VoiceOver), then its title in `body` and `ink` over its account in `meta` and `muted`. The selected calendar has an Ionicons `checkmark` at 20pt in `ink` at the trailing end, shown and hidden instantly, with no row tint. With no writable calendar, one `meta` line in `muted`: "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής."
+  - When the saved calendar has gone, a `meta` line in `ink2` above the rows asks for a new one. It is guidance, not an error, so it is not red.
+  - iOS only: the Google Calendar help text in `meta` and `muted` closes the section. It still opens the app's settings page **(4b: plain text with new copy)**.
+- **Ειδοποιήσεις:** without permission, the same two rows as Ημερολόγιο with their hints. With permission, one row "Ενεργές" in `body` and `ink2`, with no dot or glow.
+- **Αποσύνδεση:** the last row, 24 below the sections, in `button` and `overdue` and left-aligned, like NoteDetail's Διαγραφή. It keeps the existing confirmation "Αποσύνδεση;" with "Άκυρο" and "Αποσύνδεση".
+- **Press feedback (4b):** rows keep their current 0.72 pressed opacity until they move to the press scale.
+- **Accessibility (4b):** row roles, the switch's label, the selected calendar's state and header roles on the section labels.
+- **Copy (4b):** the strings are unchanged for now, still in the formal register; they move to the informal singular.
+
+| State | Title | Hint or action |
+|---|---|---|
+| Loading | No message | The section label alone, no rows and no spinner |
+| Permission granted, no writable calendar | "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής." | None |
+
 ---
 
 ## 7. Motion
@@ -515,7 +543,7 @@ These borrow the approach only, not the look.
 
 ## 9. Migration notes
 
-Reference counts come from a grep of `src/` and `App.tsx`, excluding `theme.ts` itself. They count `token.name` references and can miss dynamic access.
+Reference counts come from a grep of `src/` and `App.tsx`, excluding `theme.ts` itself. They count `token.name` references and can miss dynamic access. The rows Settings 4a touched were recounted on 2026-11-02; the others are older snapshots.
 
 ### Tokens tests depend on
 
@@ -530,19 +558,19 @@ Keep these until the component and its test change together.
 
 | Current | Refs | Action | New |
 |---|---|---|---|
-| `bg` | 7 | Rename, change value | `paper` |
-| `bgCard` | 19 | Rename, change value | `surface` |
-| `text` | 21 | Rename, change value | `ink` |
-| `textSecondary` | 7 | Rename, change value | `ink2` |
-| `textMuted` | 38 | Rename, change value | `muted` |
+| `bg` | 9 | Rename, change value | `paper` |
+| `bgCard` | 4 | Rename, change value | `surface` |
+| `text` | 41 | Rename, change value | `ink` |
+| `textSecondary` | 23 | Rename, change value | `ink2` |
+| `textMuted` | 18 | Rename, change value | `muted` |
 | `white` | 29 | Stays | Glyphs on `ink` and `done` |
-| `accent` | 34 | Stays, change value | `#16181B` |
-| `border` **(test)** | 20 | Stays, change value | `rgba(0,0,0,0.08)` |
+| `accent` | 9 | Stays, change value | `#16181B` |
+| `border` **(test)** | 12 | Stays, change value | `rgba(0,0,0,0.08)` |
 | `borderLight` | 8 | Remove | `hairline` |
 | `accentVivid` | 14 | Remove | By role: `done` for completion, `ink` otherwise |
 | `accentSoft` | 1 | Remove | `fill` |
 | `accentFaint` | 4 | Remove | Transparent or `fill` |
-| `destructive` | 17 | Remove | `danger` on light, `inverseError` on ink |
+| `destructive` | 2 | Remove | `danger` on light, `inverseError` on ink |
 | `inverseBg` | 3 | Stays, change value | `#16181B` |
 | `inverseText` | Via `type` | Stays, change value | `#FAFAF8` |
 | `inverseTextSecondary` | Via `type` | Remove | `inverseMuted` |
@@ -572,11 +600,11 @@ Added: `fill`, `faint`, `checkRing`, `overdue`, `overdueFill`, `today`, `todayTe
 | `bodyReading` | 0 | Remove: note bodies use `body` |
 | `headline` | 3 | `title` |
 | `bodyLarge` | 3 | `body` |
-| `body` | 18 | `body`, 15/22 becomes 16/24 |
+| `body` | 3 | `body`, 15/22 becomes 16/24 |
 | `bodyMedium`, `subhead`, `footnote` | 0 | Remove |
-| `label` | 8 | `section`: uppercase and tracking removed |
+| `label` | 2 | `section`: uppercase and tracking removed |
 | `caption` | 0 | Remove: it is all-caps |
-| `meta`, `metaLarge` | 33, 3 | `meta` 13/18 |
+| `meta`, `metaLarge` | 12, 2 | `meta` 13/18 |
 | `tabLabel` | 0 | `tabLabel`, `tabLabelActive` |
 | `buttonHero`, `buttonSmall` | 1, 6 | `button` |
 
@@ -592,12 +620,12 @@ Also:
 |---|---|---|
 | `spacing.xs` to `spacing.xl` | 212 total | Stay, matching 4 to 24 |
 | `spacing.xxl`, `spacing.xxxl` | 9, 2 | Outside the new scale: replace with 24 per call site, then remove |
-| `spacing.listBottomInset` | 4 | Stays while NoteDetailScreen and TagFilterSheet use it. Lists under the bar use the scroll clearance |
+| `spacing.listBottomInset` | 3 | Stays while NoteDetailScreen, TagFilterSheet and SettingsScreen use it. Lists under the bar use the scroll clearance |
 | **`radii.pill` = 8** | 15 | **Removed or renamed.** The name now misleads, since pills are 25 or 31. Rename the call sites that need 8, and move real pills to `chip` or `activeTab` |
-| `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 4, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
-| `radii.full` | 14 | Replace with the named circle radii where they apply |
+| `radii.sm`, `radii.lg`, `radii.cardSm`, `radii.cardLg`, `radii.card` | 4, 16, 1, 3, 0 | Outside the new scale: resolve per call site as those screens migrate, and remove `card` now |
+| `radii.full` | 4 | Replace with the named circle radii where they apply |
 | `radii.bubble`, `radii.bubbleTail`, `radii.inputPill` | 0 | Removed in Chat 3b. Messages and the composer use `fieldMultiline` |
-| `shadows.light.card` | 7 | Remove: list rows have no shadow |
+| `shadows.light.card` | 1 | Remove: list rows have no shadow |
 | `shadows.light.button` | 8 | Remove. `motion.ts` reads the button value for `authButtonShadow`, so update it together |
 | `shadows.light.bubbleUser` | 0 | Removed in Chat 3b |
 | `shadows.dark.fab` | 3 | Stays while RecordScreen's button uses it. `fabShadow` was removed with RecordFab |
@@ -624,7 +652,7 @@ The agent's `overdue` filter stays on Europe/Athens, per `AGENTS.md`. Home uses 
 
 ### Screens without a spec here
 
-This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, and Chat, in the "Notes list", "Note detail" and "Chat" subsections of section 6. Settings, Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
+This spec fully defines Home and the shared components, Notes and the note detail view, including its edit modes, Chat and Settings, in the "Notes list", "Note detail", "Chat" and "Settings" subsections of section 6. Record, Auth and Lock have no layout spec yet. Their earlier layout notes described the old green design and are retired. Until each is specified, they get the token mapping above and nothing else.
 
 ---
 

@@ -314,7 +314,7 @@ export default function App() {
         />
         <Stack.Screen
           name="Settings"
-          options={{ title: "Ρυθμίσεις" }}
+          options={{ title: "Ρυθμίσεις", headerTitleStyle: type.title }}
         >
           {() => (
             <SettingsScreen
