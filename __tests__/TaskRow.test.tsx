@@ -3,6 +3,7 @@ import { ActionSheetIOS, Alert, Platform, StyleSheet, Text } from "react-native"
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Ionicons } from "@expo/vector-icons";
 import { PressableScale } from "../src/components/PressableScale";
+import { StarButton } from "../src/components/StarButton";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { TaskRow } from "../src/components/TaskRow";
 import { colors } from "../src/config/theme";
@@ -88,9 +89,11 @@ describe("TaskRow — structure", () => {
     expect(renderer.root.findByType(TaskCheckbox).findAll((n) => n === content)).toHaveLength(0);
   });
 
-  it("draws the divider on the content, so it starts at the text edge", () => {
-    const { content } = render();
-    expect(flat(content.props.style).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+  it("draws the divider on the content wrapper, so it starts at the text edge", () => {
+    const { renderer, content } = render();
+    const wrapper = renderer.root.findByProps({ testID: "task-row-content" });
+    expect(flat(wrapper.props.style).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    expect(flat(content.props.style).borderBottomWidth).toBeUndefined();
   });
 
   it("limits the title to 2 lines", () => {
@@ -393,10 +396,12 @@ describe("TaskRow — calendar accessory", () => {
     expect(label.props.numberOfLines).toBeUndefined();
   });
 
-  it("sits under the meta line inside the row body, which keeps the divider", () => {
+  it("sits under the meta line inside the row body, above the divider", () => {
     const { renderer } = renderWithCalendar(false);
     const body = renderer.root.findByProps({ testID: "task-row-body" });
-    expect(flat(body.props.style).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    const wrapper = renderer.root.findByProps({ testID: "task-row-content" });
+    expect(flat(wrapper.props.style).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    expect(wrapper.findAll((n) => n === body)).toHaveLength(1);
     expect(body.findAllByProps({ testID: "task-calendar" }).length).toBeGreaterThan(0);
     const texts = body.findAllByType(Text).map((t) => t.props.children);
     expect(texts.indexOf("Προσθήκη στο ημερολόγιο")).toBeGreaterThan(texts.indexOf("Να πάρω τον γιατρό"));
@@ -475,16 +480,15 @@ describe("TaskRow — star", () => {
       .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
       .mockImplementation(() => {});
   });
-  // Also undoes the Android test's Platform.OS replacement.
   afterEach(() => jest.restoreAllMocks());
 
-  function renderStar(overrides: Partial<TaskWithContext> = {}, withOpen = true) {
+  function renderStar(overrides: Partial<TaskWithContext> = {}, withOpen = true, withStar = true) {
     const task = mkTask(overrides);
     const handlers = {
       ...(withOpen ? { onOpen: jest.fn() } : {}),
       onToggle: jest.fn(),
       onDelete: jest.fn(),
-      onStar: jest.fn(),
+      ...(withStar ? { onStar: jest.fn() } : {}),
     };
     let renderer!: ReactTestRenderer;
     act(() => {
@@ -495,22 +499,75 @@ describe("TaskRow — star", () => {
           .findAllByType(PressableScale)
           .find((node) => node.props.accessibilityRole === "button")!
       : renderer.root.findByProps({ testID: "task-row-body" });
-    return { renderer, task, body, ...handlers };
+    const buttons = () => renderer.root.findAllByType(StarButton);
+    return { renderer, task, body, buttons, onStar: handlers.onStar, onDelete: handlers.onDelete };
   }
 
-  const sheet = () =>
-    sheetSpy.mock.calls[0] as [
-      { options: string[]; destructiveButtonIndex: number; cancelButtonIndex: number },
-      (index: number) => void,
-    ];
+  const pressable = (button: { findByProps: (p: object) => { props: Record<string, any> } }) =>
+    button.findByProps({ testID: "task-star-button" });
 
-  it("shows a 14pt accent star at the trailing edge, centred on the title's first line", () => {
+  it("shows the star button on an open row with onStar, with or without onOpen", () => {
+    expect(renderStar().buttons()).toHaveLength(1);
+    expect(renderStar({}, false).buttons()).toHaveLength(1);
+  });
+
+  it("shows no star button on a done row, starred or not", () => {
+    expect(renderStar({ status: "done", starred: true }).buttons()).toHaveLength(0);
+    expect(renderStar({ status: "done" }).buttons()).toHaveLength(0);
+  });
+
+  it("shows no star button without onStar", () => {
+    expect(renderStar({ starred: true }, true, false).buttons()).toHaveLength(0);
+  });
+
+  it("no longer draws the inline star after the title", () => {
     const { renderer } = renderStar({ starred: true });
-    const star = renderer.root.findByProps({ testID: "task-star" });
-    const icon = star.findByType(Ionicons);
-    expect(icon.props).toMatchObject({ name: "star", size: 14, color: colors.accent });
-    expect(flat(star.props.style).height).toBe(flat(renderer.root.findAllByType(Text)[0].props.style).lineHeight);
-    expect(flat(renderer.root.findAllByType(Text)[0].props.style).flex).toBe(1);
+    expect(renderer.root.findAllByProps({ testID: "task-star" })).toHaveLength(0);
+  });
+
+  it("unstarred: outline star in textMuted, «Προσθήκη αστεριού», not selected", () => {
+    const { buttons } = renderStar();
+    const button = pressable(buttons()[0]);
+    expect(button.props.accessibilityRole).toBe("button");
+    expect(button.props.accessibilityLabel).toBe("Προσθήκη αστεριού");
+    expect(button.props.accessibilityState).toEqual({ selected: false });
+    expect(buttons()[0].findByType(Ionicons).props).toMatchObject({
+      name: "star-outline",
+      color: colors.textMuted,
+    });
+  });
+
+  it("starred: filled star in accent, «Αφαίρεση αστεριού», selected", () => {
+    const { buttons } = renderStar({ starred: true });
+    const button = pressable(buttons()[0]);
+    expect(button.props.accessibilityLabel).toBe("Αφαίρεση αστεριού");
+    expect(button.props.accessibilityState).toEqual({ selected: true });
+    expect(buttons()[0].findByType(Ionicons).props).toMatchObject({ name: "star", color: colors.accent });
+  });
+
+  it("has a 44pt target and an 18pt icon", () => {
+    const { buttons } = renderStar();
+    expect(flat(pressable(buttons()[0]).props.style)).toMatchObject({ width: 44, height: 44 });
+    expect(buttons()[0].findByType(Ionicons).props.size).toBe(18);
+  });
+
+  it("tapping it calls onStar with the task, and nothing else", () => {
+    const { buttons, task, onStar, onDelete } = renderStar({ starred: true });
+    act(() => pressable(buttons()[0]).props.onPress());
+    expect(onStar).toHaveBeenCalledTimes(1);
+    expect(onStar).toHaveBeenCalledWith(task);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("is a sibling of the body, never inside it, and sits inside the divider wrapper", () => {
+    for (const withOpen of [true, false]) {
+      const { renderer, body, buttons } = renderStar({}, withOpen);
+      expect(body.findAllByType(StarButton)).toHaveLength(0);
+      const wrapper = renderer.root.findByProps({ testID: "task-row-content" });
+      expect(wrapper.findAllByType(StarButton)).toHaveLength(1);
+      expect(buttons()[0].findAll((n) => n === body)).toHaveLength(0);
+    }
   });
 
   it("adds «, με αστέρι» to the row label, before the meta", () => {
@@ -518,76 +575,38 @@ describe("TaskRow — star", () => {
     expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό, με αστέρι, 5 Νοε");
   });
 
-  it("shows no star and no suffix on an unstarred row", () => {
-    const { renderer, body } = renderStar();
-    expect(renderer.root.findAllByProps({ testID: "task-star" })).toHaveLength(0);
+  it("adds no suffix on an unstarred row", () => {
+    const { body } = renderStar();
     expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό");
   });
 
-  it("long press opens the sheet: Προσθήκη αστεριού, Διαγραφή (destructive), Άκυρο", () => {
-    const { body, task, onStar, onDelete } = renderStar();
-    act(() => body.props.onLongPress());
-
-    const [options, choose] = sheet();
-    expect(options).toEqual({
-      options: ["Προσθήκη αστεριού", "Διαγραφή", "Άκυρο"],
-      destructiveButtonIndex: 1,
-      cancelButtonIndex: 2,
-    });
-    expect(alertSpy).not.toHaveBeenCalled();
-
-    act(() => choose(0));
-    expect(onStar).toHaveBeenCalledWith(task);
-    expect(onDelete).not.toHaveBeenCalled();
-  });
-
-  it("reads «Αφαίρεση αστεριού» on a starred row", () => {
-    const { body } = renderStar({ starred: true });
-    act(() => body.props.onLongPress());
-    expect(sheet()[0].options[0]).toBe("Αφαίρεση αστεριού");
-  });
-
-  it("Διαγραφή leads on to the existing confirmation, and Άκυρο does nothing", () => {
-    const { body, task, onStar, onDelete } = renderStar();
-    act(() => body.props.onLongPress());
-    const [, choose] = sheet();
-
-    act(() => choose(2));
-    expect(alertSpy).not.toHaveBeenCalled();
-    expect(onStar).not.toHaveBeenCalled();
-
-    act(() => choose(1));
-    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
-    const buttons = alertSpy.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
-    act(() => buttons.find((b) => b.style === "destructive")!.onPress!());
-    expect(onDelete).toHaveBeenCalledWith(task);
-  });
-
-  it("opens the same menu from a body without onOpen (NoteDetail)", () => {
-    const { body } = renderStar({}, false);
-    act(() => body.props.onLongPress());
-    expect(sheet()[0].options).toEqual(["Προσθήκη αστεριού", "Διαγραφή", "Άκυρο"]);
-  });
-
-  it("uses an Alert with the same buttons on Android", () => {
-    jest.replaceProperty(Platform, "OS", "android");
-    const { body, task, onStar } = renderStar({ starred: true });
+  it.each<[string, Partial<TaskWithContext>, boolean]>([
+    ["open, with onOpen", {}, true],
+    ["open, starred, with onOpen", { starred: true }, true],
+    ["open, without onOpen (NoteDetail)", {}, false],
+    ["done", { status: "done", starred: true }, true],
+  ])("long press on %s goes straight to the delete confirmation", (_name, overrides, withOpen) => {
+    const { body, task, onStar, onDelete } = renderStar(overrides, withOpen);
     act(() => body.props.onLongPress());
 
     expect(sheetSpy).not.toHaveBeenCalled();
-    const [title, , buttons] = alertSpy.mock.calls[0] as [
-      string,
-      undefined,
-      { text: string; style?: string; onPress?: () => void }[],
-    ];
-    expect(title).toBe(task.text);
-    expect(buttons.map((b) => [b.text, b.style])).toEqual([
-      ["Αφαίρεση αστεριού", undefined],
-      ["Διαγραφή", "destructive"],
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
+    const confirm = alertSpy.mock.calls[0][2] as { text: string; style?: string; onPress?: () => void }[];
+    expect(confirm.map((b) => [b.text, b.style])).toEqual([
       ["Άκυρο", "cancel"],
+      ["Διαγραφή", "destructive"],
     ]);
-    act(() => buttons[0].onPress!());
-    expect(onStar).toHaveBeenCalledWith(task);
+    act(() => confirm[1].onPress!());
+    expect(onDelete).toHaveBeenCalledWith(task);
+    expect(onStar).not.toHaveBeenCalled();
+  });
+
+  it("long press shows the confirmation, not a menu, on Android too", () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const { body } = renderStar();
+    act(() => body.props.onLongPress());
+    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
   });
 
   it("orders the accessibility actions star, delete, calendar, and star calls onStar", () => {
@@ -624,15 +643,9 @@ describe("TaskRow — star", () => {
     expect(body.props.accessibilityActions[0]).toEqual({ name: "star", label: "Αφαίρεση αστεριού" });
   });
 
-  it("a done row shows no star, has no star action, and long press goes straight to the confirmation", () => {
-    const { renderer, body, onStar } = renderStar({ status: "done", starred: true });
-    expect(renderer.root.findAllByProps({ testID: "task-star" })).toHaveLength(0);
+  it("a done row has no star action and no suffix", () => {
+    const { body } = renderStar({ status: "done", starred: true });
     expect(body.props.accessibilityLabel).toBe("Να πάρω τον γιατρό");
     expect(body.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
-
-    act(() => body.props.onLongPress());
-    expect(sheetSpy).not.toHaveBeenCalled();
-    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
-    expect(onStar).not.toHaveBeenCalled();
   });
 });

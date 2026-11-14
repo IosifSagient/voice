@@ -1,9 +1,10 @@
 import { memo, useEffect, useRef } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { PressableScale } from "./PressableScale";
+import { StarButton, STAR_TARGET_OVERHANG } from "./StarButton";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { duration, easing, taskDeleteScale } from "../config/motion";
 import { colors, radii, spacing, taskCheckbox, type } from "../config/theme";
@@ -21,7 +22,7 @@ type Props = {
   onOpen?: (task: TaskWithContext) => void;
   onToggle: (task: TaskWithContext) => void;
   onDelete: (task: TaskWithContext) => void;
-  // With it, an open row's long-press opens a star and delete menu.
+  // With it, an open row has a star button on its right edge.
   onStar?: (task: TaskWithContext) => void;
   // A calendar chip under the meta line, with a matching accessibility action.
   calendar?: { inCalendar: boolean; onToggle: () => void };
@@ -39,7 +40,6 @@ const CHIP_HEIGHT = 32;
 const CHIP_HIT_SLOP = (taskCheckbox.hitTarget - CHIP_HEIGHT) / 2;
 const CHIP_ICON_SIZE = 14;
 const CHROME_MAX_FONT_SCALE = 1.3;
-const STAR_ICON_SIZE = 14;
 const DELETE_ACTION = { name: "delete", label: "Διαγραφή" };
 
 // DESIGN_SPEC.md section 5. The checkbox and content are siblings: an accessible
@@ -66,7 +66,7 @@ export const TaskRow = memo(function TaskRow({
   const checked = !emptying && (done || completing);
   const collapsed = phase === "collapsing" || phase === "deleting";
   const deleting = phase === "deleting";
-  // A done row has no star and keeps the plain delete confirmation.
+  // A done row has no star button and no «με αστέρι» in its label.
   const starred = !done && task.starred;
   const canStar = !done && onStar !== undefined;
 
@@ -109,33 +109,6 @@ export const TaskRow = memo(function TaskRow({
 
   const starLabel = task.starred ? "Αφαίρεση αστεριού" : "Προσθήκη αστεριού";
 
-  // Διαγραφή leads on to the same confirmation as before.
-  const openMenu = () => {
-    if (!canStar) {
-      confirmDelete();
-      return;
-    }
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [starLabel, "Διαγραφή", "Άκυρο"],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
-        },
-        (buttonIndex) => {
-          if (buttonIndex === 0) onStar(task);
-          else if (buttonIndex === 1) confirmDelete();
-        },
-      );
-      return;
-    }
-    Alert.alert(task.text, undefined, [
-      { text: starLabel, onPress: () => onStar(task) },
-      { text: "Διαγραφή", style: "destructive", onPress: confirmDelete },
-      { text: "Άκυρο", style: "cancel" },
-    ]);
-  };
-
   // The chip says where the task is; the row's action says what it will do.
   const chipText = calendar?.inCalendar ? "Στο ημερολόγιο" : "Προσθήκη στο ημερολόγιο";
   const calendarAction = calendar?.inCalendar
@@ -157,16 +130,9 @@ export const TaskRow = memo(function TaskRow({
   const accessibilityLabel = meta ? `${title}, ${meta}` : title;
   const text = (
     <>
-      <View style={styles.titleRow}>
-        <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
-          {task.text}
-        </Text>
-        {starred ? (
-          <View testID="task-star" style={styles.star}>
-            <Ionicons name="star" size={STAR_ICON_SIZE} color={colors.accent} />
-          </View>
-        ) : null}
-      </View>
+      <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
+        {task.text}
+      </Text>
       {meta ? (
         <View style={styles.metaRow}>
           {dueToday ? <View testID="task-today-dot" style={styles.todayDot} /> : null}
@@ -212,8 +178,8 @@ export const TaskRow = memo(function TaskRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
       onPress={() => onOpen(task)}
-      onLongPress={openMenu}
-      style={styles.content}
+      onLongPress={confirmDelete}
+      style={styles.body}
       contentStyle={styles.text}
     >
       {text}
@@ -224,8 +190,8 @@ export const TaskRow = memo(function TaskRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
-      onLongPress={openMenu}
-      style={styles.content}
+      onLongPress={confirmDelete}
+      style={styles.body}
     >
       <View style={styles.text}>{text}</View>
     </Pressable>
@@ -246,14 +212,21 @@ export const TaskRow = memo(function TaskRow({
             onPress={() => onToggle(task)}
           />
         </View>
-        {body}
+        <View testID="task-row-content" style={styles.content}>
+          {body}
+          {canStar ? (
+            <View style={styles.starColumn}>
+              <StarButton starred={task.starred} label={starLabel} onPress={() => onStar?.(task)} />
+            </View>
+          ) : null}
+        </View>
       </View>
     </Animated.View>
   );
 });
 
 const styles = StyleSheet.create({
-  // Only while folding: at rest it would clip the checkbox's overhanging target.
+  // Only while folding: at rest it would clip the checkbox's and star's overhanging targets.
   clip: {
     overflow: "hidden",
   },
@@ -265,11 +238,22 @@ const styles = StyleSheet.create({
     marginLeft: -TARGET_OVERHANG,
     marginTop: VERTICAL_PADDING + (TITLE_LINE_HEIGHT - taskCheckbox.hitTarget) / 2,
   },
+  // Holds the divider, so it runs under the body and the star column alike.
   content: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
     marginLeft: spacing.md - TARGET_OVERHANG,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+  },
+  body: {
+    flex: 1,
+  },
+  // Centred on the title's first line, like the checkbox; the target overhangs the gutter.
+  starColumn: {
+    marginTop: VERTICAL_PADDING + (TITLE_LINE_HEIGHT - taskCheckbox.hitTarget) / 2,
+    marginRight: -STAR_TARGET_OVERHANG,
   },
   text: {
     paddingVertical: VERTICAL_PADDING,
@@ -295,20 +279,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     flexShrink: 1,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
   title: {
     ...type.task,
     color: colors.text,
-    flex: 1,
-  },
-  // At the trailing edge, centred on the title's first line, however many lines it wraps to.
-  star: {
-    height: TITLE_LINE_HEIGHT,
-    justifyContent: "center",
-    marginLeft: spacing.sm,
   },
   titleDone: {
     color: colors.faint,

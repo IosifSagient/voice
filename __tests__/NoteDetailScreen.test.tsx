@@ -488,12 +488,14 @@ describe('NoteDetailScreen — star', () => {
       mkNote({ action_items: [{ id: 'a1', text: 'Call the plumber', due_date: null, status: 'open' }] }),
     );
     const renderer = await renderScreen();
-    expect(renderer.root.findAllByProps({ testID: 'task-star' })).toHaveLength(0);
+    const starButton = () => renderer.root.findByProps({ testID: 'task-star-button', accessibilityRole: 'button' });
+    expect(starButton().props.accessibilityState).toEqual({ selected: false });
 
-    await act(async () => rowOf(renderer, 'a1').props.onStar(rowOf(renderer, 'a1').props.task));
+    await act(async () => starButton().props.onPress());
 
     expect(notesRepository.setStarred).toHaveBeenCalledWith('a1', true);
-    expect(renderer.root.findAllByProps({ testID: 'task-star' }).length).toBeGreaterThan(0);
+    expect(starButton().props.accessibilityState).toEqual({ selected: true });
+    expect(starButton().props.accessibilityLabel).toBe('Αφαίρεση αστεριού');
     expect(renderer.root.findByProps({ testID: 'task-row-body' }).props.accessibilityLabel).toBe(
       'Call the plumber, με αστέρι',
     );

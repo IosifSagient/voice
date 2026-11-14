@@ -217,13 +217,13 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 ─────────────────────────────
 ```
 
-- **Anatomy:** checkbox, title, one meta line, hairline divider, and a star on a starred open task. There is no card, ground or shadow.
-- **Sizes:** 12 vertical padding, 12 between checkbox and text, `StyleSheet.hairlineWidth` divider. The divider starts at the text edge.
+- **Anatomy:** checkbox, title, one meta line, hairline divider, and a star button at the right edge of an open row. There is no card, ground or shadow.
+- **Sizes:** 12 vertical padding, 12 between checkbox and text, `StyleSheet.hairlineWidth` divider. The divider starts at the text edge and runs under the star column to the right gutter, with no gap.
 - **Checkbox:** a 22pt circle with a 1.5pt stroke, inside a 44pt touch target.
 - **Title:** `task` in `text`, at most 2 lines.
 - **Meta line:** `meta` in `textMuted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
-- **Star:** a starred open task has a 14pt Ionicons `star` in `accent` at the trailing end of the title, centred on its first line, 8 from the title. A completed row shows none. VoiceOver reads the row as "title, με αστέρι, meta".
-- **Press:** tapping the row opens `NoteDetail`. Long press on an open row opens an action sheet: "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", "Διαγραφή" (destructive, leading to the existing delete confirmation) and "Άκυρο". On Android it is an alert with the same buttons. Long press on a completed row keeps the plain delete confirmation. The star toggle fires a light haptic.
+- **Star:** an open row has a star button at its right edge, beside the text rather than inside the row's pressable, centred on the title's first line. A 44pt target with an 18pt Ionicons icon that sits on the right gutter: `star` in `accent` when starred, `star-outline` in `textMuted` when not. Tapping it toggles the star, with a light haptic. It is a button labelled "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", selected when starred. A completed row has none. VoiceOver reads the row as "title, με αστέρι, meta".
+- **Press:** tapping the row opens `NoteDetail`. Long press on any row, open or completed, goes straight to the delete confirmation. There is no long-press menu.
 - **Accessibility actions:** in order, the star action ("Προσθήκη αστεριού" or "Αφαίρεση αστεριού", open rows only), "Διαγραφή", and "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο" where the row has a calendar chip.
 
 | State | Checkbox | Title | Meta |
@@ -438,7 +438,7 @@ The screen a note opens into. View mode comes first; edit and transcript-edit mo
 - **Layout:** one scrolling column inside the 24 gutter, with no card, ground or shadow. In order:
   1. **Summary** in `body` and `text`. Nothing renders when it is empty.
   2. **Εργασίες:** a section label, then the note's open tasks as TaskRow rows (section 5). The meta line is date · time with no person, since every row shares the note. Hidden when there are no open tasks.
-     - **Not pressable:** the row body has nowhere to open, so it has no button role and no press scale. The checkbox, the long-press menu (star and delete) and the accessibility actions work as on Home, and a starred task shows its star.
+     - **Not pressable:** the row body has nowhere to open, so it has no button role and no press scale. The checkbox, the star button, long press (delete confirmation) and the accessibility actions work as on Home.
      - **Completion:** the same sequence, undo and reduced-motion behaviour as Home (section 7). The row stays until its collapse ends; Αναίρεση brings it back in place.
      - **Calendar:** a task with a due date has a chip under its meta line, at the text edge with 4 above: `fill` ground, radius `chip`, 32 high with its target stretched to 44, an Ionicons icon at 14pt and `chip` text, both in `textSecondary`. It reads "Προσθήκη στο ημερολόγιο" with `calendar-outline`, or "Στο ημερολόγιο" with `calendar` once added, and VoiceOver hears it as selected. Its text uses the 1.3 multiplier and may wrap to the full width, never truncating. The row also has an accessibility action, "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο". Home's rows have no calendar chip.
   3. **Άτομα** and **Θέματα:** a section label each, then a wrapping row of chips with 8 between them. Chips are `fill` with `chip` text in `textSecondary`, 32 high, radius `chip`, and look the same for people and topics: the labels carry the difference. Each section is hidden when empty.

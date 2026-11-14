@@ -499,6 +499,17 @@ describe("HomeScreen — starred", () => {
     expect(mockHook.star).toHaveBeenLastCalledWith(mockHook.openTasks[3], true);
   });
 
+  it("the row's star button toggles the star through useAllTasks", async () => {
+    const renderer = await render();
+    const button = rowOf(renderer, "none").findByProps({
+      testID: "task-star-button",
+      accessibilityRole: "button",
+    });
+    expect(button.props.accessibilityState).toEqual({ selected: false });
+    await act(async () => button.props.onPress());
+    expect(mockHook.star).toHaveBeenLastCalledWith(mockHook.openTasks[3], true);
+  });
+
   it("shows «Το αστέρι δεν αποθηκεύτηκε» when the write fails", async () => {
     mockHook.star.mockResolvedValueOnce(false);
     const renderer = await render();

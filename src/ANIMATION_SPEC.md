@@ -152,10 +152,13 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 - Rows below follow the collapsing height
 
 ### Star Toggle
-- Long press: the native action sheet (iOS) or alert (Android), no custom animation
-- The star appears or goes instantly, and the row moves between «Με αστέρι» and its date section instantly: Home has no list layout animation
+- Tap the star button at the row's right edge. It has no press scale and no toggle animation: the icon swaps between outline and filled instantly
+- The row moves between «Με αστέρι» and its date section instantly: Home has no list layout animation
 - Light haptic on the toggle
 - Reduced motion: nothing changes, there is no motion to remove
+
+### Long Press
+- Goes straight to the delete confirmation, the native alert, with no menu step and no custom animation
 
 ---
 
