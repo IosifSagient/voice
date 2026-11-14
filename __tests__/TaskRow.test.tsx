@@ -650,3 +650,60 @@ describe("TaskRow — star", () => {
     expect(body.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
   });
 });
+
+describe("TaskRow — move actions and long press", () => {
+  function renderMove(props: Partial<React.ComponentProps<typeof TaskRow>> = {}) {
+    const task = mkTask({ starred: true });
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        React.createElement(TaskRow, {
+          task,
+          now: NOW,
+          onOpen: jest.fn(),
+          onToggle: jest.fn(),
+          onDelete: jest.fn(),
+          onStar: jest.fn(),
+          ...props,
+        }),
+      );
+    });
+    return renderer.root
+      .findAllByType(PressableScale)
+      .find((node) => node.props.accessibilityRole === "button")!;
+  }
+
+  it("offers «Μετακίνηση πάνω» and «Μετακίνηση κάτω» after the star action, and each calls its handler", () => {
+    const up = jest.fn();
+    const down = jest.fn();
+    const body = renderMove({ move: { up, down } });
+    expect(body.props.accessibilityActions).toEqual([
+      { name: "star", label: "Αφαίρεση αστεριού" },
+      { name: "moveUp", label: "Μετακίνηση πάνω" },
+      { name: "moveDown", label: "Μετακίνηση κάτω" },
+      { name: "delete", label: "Διαγραφή" },
+    ]);
+    act(() => body.props.onAccessibilityAction({ nativeEvent: { actionName: "moveUp" } }));
+    expect(up).toHaveBeenCalledTimes(1);
+    act(() => body.props.onAccessibilityAction({ nativeEvent: { actionName: "moveDown" } }));
+    expect(down).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out a move the row can't make", () => {
+    const names = (body: ReturnType<typeof renderMove>) =>
+      body.props.accessibilityActions.map((a: { name: string }) => a.name);
+    expect(names(renderMove({ move: { down: jest.fn() } }))).toEqual(["star", "moveDown", "delete"]);
+    expect(names(renderMove({ move: { up: jest.fn() } }))).toEqual(["star", "moveUp", "delete"]);
+    expect(names(renderMove())).toEqual(["star", "delete"]);
+  });
+
+  it("has no long press when a parent gesture owns it, and keeps the delete action", () => {
+    const body = renderMove({ longPress: false });
+    expect(body.props.onLongPress).toBeUndefined();
+    expect(body.props.accessibilityActions.map((a: { name: string }) => a.name)).toContain("delete");
+  });
+
+  it("keeps the long press by default", () => {
+    expect(typeof renderMove().props.onLongPress).toBe("function");
+  });
+});

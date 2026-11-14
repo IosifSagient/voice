@@ -501,6 +501,25 @@ describe('NoteDetailScreen — star', () => {
     );
   });
 
+  it('keeps long press for a starred row and offers no move actions', async () => {
+    mockGet.mockResolvedValueOnce(
+      mkNote({
+        action_items: [
+          { id: 'a1', text: 'Call the plumber', due_date: null, status: 'open', starred: true },
+          { id: 'a2', text: 'Pay the bill', due_date: null, status: 'open', starred: true },
+        ],
+      }),
+    );
+    const renderer = await renderScreen();
+    for (const body of renderer.root.findAllByProps({ testID: 'task-row-body' }).filter((n) => n.props.onLongPress)) {
+      const names = body.props.accessibilityActions.map((a: { name: string }) => a.name);
+      expect(names).not.toContain('moveUp');
+      expect(names).not.toContain('moveDown');
+    }
+    expect(renderer.root.findAllByProps({ testID: 'task-row-body' }).filter((n) => n.props.onLongPress).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({ testID: 'starred-row' })).toHaveLength(0);
+  });
+
   it('reads a stored star from the note', async () => {
     mockGet.mockResolvedValueOnce(
       mkNote({

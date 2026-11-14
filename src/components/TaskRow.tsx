@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AccessibilityActionEvent, LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +8,7 @@ import { StarButton, STAR_TARGET_OVERHANG } from "./StarButton";
 import { TaskCheckbox } from "./TaskCheckbox";
 import { duration, easing, taskDeleteScale } from "../config/motion";
 import { colors, radii, spacing, taskCheckbox, type } from "../config/theme";
+import { confirmTaskDelete } from "../lib/confirmTaskDelete";
 import { toLocalDateString } from "../lib/localDate";
 import { formatTaskMeta, formatTaskMetaParts } from "../lib/taskMeta";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
@@ -26,6 +27,11 @@ type Props = {
   onStar?: (task: TaskWithContext) => void;
   // A calendar chip under the meta line, with a matching accessibility action.
   calendar?: { inCalendar: boolean; onToggle: () => void };
+  // False when a parent gesture owns the long press (Home's starred rows, whose
+  // hold lifts the row for a drag). Defaults to the delete confirmation.
+  longPress?: boolean;
+  // VoiceOver «Μετακίνηση πάνω» / «Μετακίνηση κάτω», each only where the row can move.
+  move?: { up?: () => void; down?: () => void };
 };
 
 const SEPARATOR = " · ";
@@ -53,6 +59,8 @@ export const TaskRow = memo(function TaskRow({
   onDelete,
   onStar,
   calendar,
+  longPress = true,
+  move,
 }: Props) {
   const done = task.status === "done";
   const today = toLocalDateString(now);
@@ -100,12 +108,7 @@ export const TaskRow = memo(function TaskRow({
     measuredHeight.value = event.nativeEvent.layout.height;
   };
 
-  const confirmDelete = () => {
-    Alert.alert("Διαγραφή εργασίας;", undefined, [
-      { text: "Άκυρο", style: "cancel" },
-      { text: "Διαγραφή", style: "destructive", onPress: () => onDelete(task) },
-    ]);
-  };
+  const confirmDelete = () => confirmTaskDelete(() => onDelete(task));
 
   const starLabel = task.starred ? "Αφαίρεση αστεριού" : "Προσθήκη αστεριού";
 
@@ -116,12 +119,16 @@ export const TaskRow = memo(function TaskRow({
     : "Προσθήκη στο ημερολόγιο";
   const accessibilityActions = [
     ...(canStar ? [{ name: "star", label: starLabel }] : []),
+    ...(move?.up ? [{ name: "moveUp", label: "Μετακίνηση πάνω" }] : []),
+    ...(move?.down ? [{ name: "moveDown", label: "Μετακίνηση κάτω" }] : []),
     DELETE_ACTION,
     ...(calendar ? [{ name: "calendar", label: calendarAction }] : []),
   ];
 
   const handleAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === "star") onStar?.(task);
+    else if (event.nativeEvent.actionName === "moveUp") move?.up?.();
+    else if (event.nativeEvent.actionName === "moveDown") move?.down?.();
     else if (event.nativeEvent.actionName === "delete") confirmDelete();
     else if (event.nativeEvent.actionName === "calendar") calendar?.onToggle();
   };
@@ -178,7 +185,7 @@ export const TaskRow = memo(function TaskRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
       onPress={() => onOpen(task)}
-      onLongPress={confirmDelete}
+      onLongPress={longPress ? confirmDelete : undefined}
       style={styles.body}
       contentStyle={styles.text}
     >
@@ -190,7 +197,7 @@ export const TaskRow = memo(function TaskRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
-      onLongPress={confirmDelete}
+      onLongPress={longPress ? confirmDelete : undefined}
       style={styles.body}
     >
       <View style={styles.text}>{text}</View>

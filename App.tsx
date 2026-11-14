@@ -7,6 +7,7 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProviderCompat } from "@react-navigation/elements";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   createBottomTabNavigator,
@@ -295,12 +296,15 @@ export function PipelineMessageHost() {
 }
 
 // Above every branch below, so a note run outlives Record, the lock screen
-// and the signed-out screen.
+// and the signed-out screen. The gesture root wraps everything, so any screen's
+// gesture (Home's starred drag) can recognise touches.
 export default function App() {
   return (
-    <PipelineRunProvider>
-      <AppRoot />
-    </PipelineRunProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <PipelineRunProvider>
+        <AppRoot />
+      </PipelineRunProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -445,6 +449,9 @@ function AppRoot() {
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
   splash: {
     flex: 1,
     backgroundColor: colors.inverseBg,

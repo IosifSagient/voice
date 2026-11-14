@@ -15,6 +15,7 @@ import { HomeEmptyState } from "../components/HomeEmptyState";
 import { HomeHeader } from "../components/HomeHeader";
 import { HomeSectionLabel } from "../components/HomeSectionLabel";
 import { Snackbar } from "../components/Snackbar";
+import { StarredTaskBlock } from "../components/StarredTaskBlock";
 import { TaskRow } from "../components/TaskRow";
 import { colors, floatingBar, spacing } from "../config/theme";
 import { avatarInitial } from "../lib/avatarInitial";
@@ -32,6 +33,7 @@ type Props = CompositeScreenProps<
 };
 
 const COMPLETED_KEY = "completed";
+const STARRED_KEY = "starred";
 // A narrower window than the list's default, so expanding a long completed list
 // doesn't mount every row at once.
 const INITIAL_NUM_TO_RENDER = 12;
@@ -51,17 +53,40 @@ export function HomeScreen({ navigation, email }: Props) {
     remove,
     dismiss,
     star,
+    reorderStarred,
   } = useAllTasks();
-  const { phaseOf, isCompleting, onToggle, onDelete, onStar, undo, snackbar, dismissSnackbar } =
-    useHomeCompletion({ complete, reopen, remove, dismiss, star });
+  const {
+    phaseOf,
+    isCompleting,
+    onToggle,
+    onDelete,
+    onStar,
+    onReorderStarred,
+    onDragLift,
+    undo,
+    snackbar,
+    dismissSnackbar,
+  } = useHomeCompletion({ complete, reopen, remove, dismiss, star, reorderStarred });
   const insets = useSafeAreaInsets();
   const { scrollClearance, undoBottom } = useFloatingBarLayout();
   const [mountedAt] = useState(() => new Date());
   const [completedExpanded, setCompletedExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // A starred row is lifted: the list holds still until it drops.
+  const [dragging, setDragging] = useState(false);
   const now = loadedAt ?? mountedAt;
 
-  const openSections = useMemo(() => groupHomeTasks(openTasks, now), [openTasks, now]);
+  // «Με αστέρι» is drawn above the sections by StarredTaskBlock, so its rows can
+  // be dragged; the other sections stay in the SectionList.
+  const grouped = useMemo(() => groupHomeTasks(openTasks, now), [openTasks, now]);
+  const starredTasks = useMemo(
+    () => grouped.find((section) => section.key === STARRED_KEY)?.data ?? [],
+    [grouped],
+  );
+  const openSections = useMemo(
+    () => grouped.filter((section) => section.key !== STARRED_KEY),
+    [grouped],
+  );
   const dueCounts = useMemo(() => countDueBuckets(openTasks, now), [openTasks, now]);
 
   // A completing task is already in doneTasks while its open row is still showing.
@@ -156,6 +181,7 @@ export function HomeScreen({ navigation, email }: Props) {
         maxToRenderPerBatch={MAX_TO_RENDER_PER_BATCH}
         windowSize={WINDOW_SIZE}
         stickySectionHeadersEnabled={false}
+        scrollEnabled={!dragging}
         contentContainerStyle={[styles.content, { paddingBottom: scrollClearance }]}
         scrollIndicatorInsets={{ bottom: scrollClearance }}
         refreshControl={
@@ -181,6 +207,18 @@ export function HomeScreen({ navigation, email }: Props) {
               totalCount={openTasks.length}
             />
             {emptyState}
+            <StarredTaskBlock
+              tasks={starredTasks}
+              now={now}
+              phaseOf={phaseOf}
+              onOpen={handleOpen}
+              onToggle={onToggle}
+              onDelete={onDelete}
+              onStar={onStar}
+              onReorder={onReorderStarred}
+              onLift={onDragLift}
+              onDragActiveChange={setDragging}
+            />
           </>
         }
         extraData={phaseOf}

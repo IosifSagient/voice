@@ -1,11 +1,14 @@
 import * as React from "react";
-import { RefreshControl, SectionList, StyleSheet, Text } from "react-native";
+import { Alert, RefreshControl, SectionList, StyleSheet, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AvatarButton } from "../src/components/AvatarButton";
 import { CompletedLink } from "../src/components/CompletedLink";
 import { HomeSectionLabel } from "../src/components/HomeSectionLabel";
+import { DraggableStarredRow } from "../src/components/DraggableStarredRow";
 import { Snackbar } from "../src/components/Snackbar";
+import { StarredTaskBlock } from "../src/components/StarredTaskBlock";
 import { SummaryChips } from "../src/components/SummaryChips";
+import { PressableScale } from "../src/components/PressableScale";
 import { TaskCheckbox } from "../src/components/TaskCheckbox";
 import { HomeScreen } from "../src/screens/HomeScreen";
 import type { TaskWithContext } from "../src/types/tasks";
@@ -35,6 +38,7 @@ const mockHook = {
   remove: jest.fn(async () => true),
   dismiss: jest.fn(),
   star: jest.fn(async () => true),
+  reorderStarred: jest.fn(async (_ids: string[]) => true),
 };
 jest.mock("../src/hooks/useAllTasks", () => ({ useAllTasks: () => mockHook }));
 
@@ -468,10 +472,15 @@ describe("HomeScreen — starred", () => {
 
   it("puts «Με αστέρι» above Εκπρόθεσμες, its tasks only there", async () => {
     const renderer = await render();
+    // The block is the list header now, so the sections no longer include it.
     expect(sectionsOf(renderer).map((s) => [s.key, s.title, s.data.map((t) => t.id)])).toEqual([
-      ["starred", "Με αστέρι", ["late", "today"]],
       ["overdue", "Εκπρόθεσμες", ["late-plain"]],
       ["undated", "Χωρίς ημερομηνία", ["none"]],
+    ]);
+    const block = renderer.root.findByProps({ testID: "starred-block" });
+    expect(block.findAllByType(DraggableStarredRow).map((row) => row.props.task.id)).toEqual([
+      "late",
+      "today",
     ]);
     expect(renderer.root.findAllByType(HomeSectionLabel)[0].props).toEqual({
       title: "Με αστέρι",
@@ -517,6 +526,124 @@ describe("HomeScreen — starred", () => {
     await act(async () => rowOf(renderer, "none").props.onStar(mockHook.openTasks[3]));
     const snackbar = renderer.root.findByType(Snackbar).props;
     expect([snackbar.visible, snackbar.message]).toEqual([true, "Το αστέρι δεν αποθηκεύτηκε"]);
+  });
+});
+
+describe("HomeScreen — starred drag", () => {
+  beforeEach(() => {
+    mockHook.openTasks = [
+      mkTask("late", "2026-11-01", { starred: true }),
+      mkTask("today", "2026-11-03", { starred: true }),
+      mkTask("plain", "2026-11-03"),
+    ];
+  });
+
+  // The row body (TaskRow's PressableScale), which carries the long press and the actions.
+  const bodyOf = (renderer: ReactTestRenderer, id: string) =>
+    renderer.root
+      .findAllByType(PressableScale)
+      .find((n) => n.props.accessibilityRole === "button" && n.props.accessibilityLabel?.startsWith(`Task ${id}`))!;
+  const actionNames = (renderer: ReactTestRenderer, id: string) =>
+    bodyOf(renderer, id).props.accessibilityActions.map((a: { name: string }) => a.name);
+  const dragRow = (renderer: ReactTestRenderer, id: string) =>
+    renderer.root.findAllByType(DraggableStarredRow).find((row) => row.props.task.id === id)!;
+  const list = (renderer: ReactTestRenderer) => renderer.root.findByType(SectionList).props;
+
+  it("draws the block in the list header, above the first section, with its label first", async () => {
+    const renderer = await render();
+    const header = list(renderer).ListHeaderComponent as React.ReactElement<{ children: React.ReactNode }>;
+    const inHeader = React.Children.toArray(header.props.children) as React.ReactElement[];
+    expect(inHeader.filter((child) => child.type === StarredTaskBlock)).toHaveLength(1);
+    expect(renderer.root.findAllByType(HomeSectionLabel).map((l) => l.props.title)).toEqual([
+      "Με αστέρι",
+      "Σήμερα",
+    ]);
+  });
+
+  it("draws no block and no label when nothing is starred", async () => {
+    mockHook.openTasks = [mkTask("plain", "2026-11-03")];
+    const renderer = await render();
+    expect(renderer.root.findAllByProps({ testID: "starred-block" })).toHaveLength(0);
+    expect(renderer.root.findAllByType(HomeSectionLabel).map((l) => l.props.title)).toEqual(["Σήμερα"]);
+  });
+
+  it("keeps Completed as the last section, with the list window unchanged", async () => {
+    mockHook.doneTasks = [mkTask("d", null, { status: "done" })];
+    const renderer = await render();
+    const props = list(renderer);
+    expect(props.sections.map((s: { key: string }) => s.key)).toEqual(["today", "completed"]);
+    expect([props.initialNumToRender, props.maxToRenderPerBatch, props.windowSize]).toEqual([12, 8, 7]);
+    expect(typeof props.extraData).toBe("function");
+  });
+
+  it("gives starred rows move actions at the right edges and no long press; other rows keep theirs", async () => {
+    const renderer = await render();
+    expect(actionNames(renderer, "late")).toEqual(["star", "moveDown", "delete"]);
+    expect(actionNames(renderer, "today")).toEqual(["star", "moveUp", "delete"]);
+    expect(bodyOf(renderer, "late").props.onLongPress).toBeUndefined();
+
+    expect(actionNames(renderer, "plain")).toEqual(["star", "delete"]);
+    expect(typeof bodyOf(renderer, "plain").props.onLongPress).toBe("function");
+  });
+
+  it("«Μετακίνηση κάτω» and «Μετακίνηση πάνω» write the new order", async () => {
+    const renderer = await render();
+    await act(async () =>
+      bodyOf(renderer, "late").props.onAccessibilityAction({ nativeEvent: { actionName: "moveDown" } }),
+    );
+    expect(mockHook.reorderStarred).toHaveBeenLastCalledWith(["today", "late"]);
+
+    await act(async () =>
+      bodyOf(renderer, "today").props.onAccessibilityAction({ nativeEvent: { actionName: "moveUp" } }),
+    );
+    expect(mockHook.reorderStarred).toHaveBeenCalledTimes(2);
+    expect(mockHook.reorderStarred).toHaveBeenLastCalledWith(["today", "late"]);
+  });
+
+  it("a drop writes the moved order, and a drop in place writes nothing", async () => {
+    const renderer = await render();
+    await act(async () => dragRow(renderer, "late").props.onDrop(0, 0));
+    expect(mockHook.reorderStarred).not.toHaveBeenCalled();
+
+    await act(async () => dragRow(renderer, "late").props.onDrop(0, 1));
+    expect(mockHook.reorderStarred).toHaveBeenCalledWith(["today", "late"]);
+  });
+
+  it("shows «Η σειρά δεν αποθηκεύτηκε» when the write fails", async () => {
+    mockHook.reorderStarred.mockResolvedValueOnce(false);
+    const renderer = await render();
+    await act(async () => dragRow(renderer, "today").props.onDrop(1, 0));
+    const snackbar = renderer.root.findByType(Snackbar).props;
+    expect([snackbar.visible, snackbar.message]).toEqual([true, "Η σειρά δεν αποθηκεύτηκε"]);
+  });
+
+  it("holds the list still from the lift until the drop, with a haptic on the lift", async () => {
+    const haptic = jest.requireMock("expo-haptics").impactAsync as jest.Mock;
+    const renderer = await render();
+    expect(list(renderer).scrollEnabled).toBe(true);
+
+    await act(async () => dragRow(renderer, "late").props.onLift(0));
+    expect(list(renderer).scrollEnabled).toBe(false);
+    expect(haptic).toHaveBeenCalledWith("light");
+    expect(dragRow(renderer, "today").props.enabled).toBe(false);
+
+    await act(async () => dragRow(renderer, "late").props.onDrop(0, 0));
+    expect(list(renderer).scrollEnabled).toBe(true);
+    expect(dragRow(renderer, "today").props.enabled).toBe(true);
+  });
+
+  it("a lifted row released in place asks «Διαγραφή εργασίας;», and Διαγραφή deletes it", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const renderer = await render();
+    await act(async () => dragRow(renderer, "late").props.onLift(0));
+    await act(async () => dragRow(renderer, "late").props.onReleaseInPlace(mockHook.openTasks[0]));
+
+    expect(list(renderer).scrollEnabled).toBe(true);
+    expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
+    const buttons = alertSpy.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+    await act(async () => buttons.find((b) => b.style === "destructive")!.onPress!());
+    expect(mockHook.remove).toHaveBeenCalledWith(mockHook.openTasks[0]);
+    alertSpy.mockRestore();
   });
 });
 

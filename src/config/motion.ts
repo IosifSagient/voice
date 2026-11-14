@@ -45,6 +45,20 @@ export const duration = {
   thinkingDotStagger: 200, // delay between the three dots
   thinkingPulse: 500, // each half of the container's 1000ms opacity pulse
   clarificationStagger: 100, // per-row delay offset on clarification entry
+
+  // ANIMATION_SPEC.md TASKS > Starred Drag.
+  starredLift: 150, // held row scales up and its shadow fades in
+  starredShift: 200, // the other starred rows sliding to make space
+  starredDrop: 200, // released row settling into its new slot
+} as const;
+
+// ANIMATION_SPEC.md TASKS > Starred Drag: hold time before a starred row lifts
+// (ms), how far a lifted row may move and still count as released in place (pt),
+// and the lifted row's scale.
+export const starredDrag = {
+  holdMs: 400,
+  tapSlop: 8,
+  liftScale: 1.03,
 } as const;
 
 // ANIMATION_SPEC.md TASKS > Task Row Deletion.

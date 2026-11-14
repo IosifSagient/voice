@@ -143,7 +143,7 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 - **600ms, or when the write resolves if later**: undo snackbar appears, collapse starts
 - **Reduced motion**: every visual step above is instant; the haptic still fires
 
-### Task Card Swipe (deferred: needs gesture-handler)
+### Task Card Swipe (deferred: gesture-handler is installed since the starred drag, but swipe is not built)
 - Swipe left: reveals red "Delete" action, spring snap
 - Swipe right: reveals green "Complete" action
 
@@ -159,6 +159,16 @@ The App Lock screen (DESIGN_SPEC.md section 6, Lock). It has no animation of its
 
 ### Long Press
 - Goes straight to the delete confirmation, the native alert, with no menu step and no custom animation
+- Except a starred row on Home, where the hold lifts the row instead: see Starred Drag
+
+### Starred Drag
+Home's «Με αστέρι» rows only (`DraggableStarredRow`, tokens in `config/motion.ts`). Unstarred rows, completed rows and NoteDetail have no drag.
+- **Hold**: `starredDrag.holdMs` (400ms) without moving more than about 10pt. Moving sooner scrolls the list as usual
+- **Lift**: light haptic; the row scales to `starredDrag.liftScale` (1.03) and the `shadows.floating` shadow fades in, `duration.starredLift` (150ms), `easing.out`. It draws above the other rows on the screen's `bg` ground. The list stops scrolling until the drop
+- **Drag**: the row follows the finger vertically. The other starred rows slide by the lifted row's height to open its new place, `duration.starredShift` (200ms), `easing.out`. The place changes when the row's middle passes a neighbour's middle; rows keep their measured heights, so a two-line row takes a longer move to pass. The row can't leave the starred block: past either end it stays first or last
+- **Drop**: the row settles into its new place, `duration.starredDrop` (200ms), `easing.out`; the new order shows at once and is saved. A drop in its old place saves nothing. A failed save puts the old order back with «Η σειρά δεν αποθηκεύτηκε» in the snackbar
+- **Release in place**: lifted and released within `starredDrag.tapSlop` (8pt): the row drops back at once and the delete confirmation opens
+- **Reduced motion**: no scale and no shadow on the lift, and the other rows and the drop jump to their places. The haptic and the scroll lock stay
 
 ---
 

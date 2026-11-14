@@ -52,6 +52,7 @@ const actions = {
   remove: jest.fn<Promise<boolean>, [TaskWithContext]>(),
   dismiss: jest.fn<void, [string]>(),
   star: jest.fn<Promise<boolean>, [TaskWithContext, boolean]>(),
+  reorderStarred: jest.fn<Promise<boolean>, [string[]]>(),
 };
 
 const haptic = Haptics.impactAsync as jest.Mock;
@@ -584,5 +585,40 @@ describe("star", () => {
     expect(hook.phaseOf("a")).toBe("reversing");
     await press(task);
     expect(actions.star).toHaveBeenCalledWith(task, true);
+  });
+});
+
+describe("onReorderStarred", () => {
+  const reorder = (ids: string[], from: number, to: number) =>
+    act(async () => hook.onReorderStarred(ids, from, to));
+
+  it("writes the block's new order", async () => {
+    actions.reorderStarred.mockResolvedValue(true);
+    await reorder(["a", "b", "c"], 2, 0);
+    expect(actions.reorderStarred).toHaveBeenCalledWith(["c", "a", "b"]);
+    expect(hook.snackbar.visible).toBe(false);
+  });
+
+  it("writes nothing when the row lands where it started", async () => {
+    await reorder(["a", "b", "c"], 1, 1);
+    expect(actions.reorderStarred).not.toHaveBeenCalled();
+  });
+
+  it("shows «Η σειρά δεν αποθηκεύτηκε» when the write fails", async () => {
+    actions.reorderStarred.mockResolvedValue(false);
+    await reorder(["a", "b"], 0, 1);
+    expect(actions.reorderStarred).toHaveBeenCalledWith(["b", "a"]);
+    expect([hook.snackbar.visible, hook.snackbar.message, hook.snackbar.actionLabel]).toEqual([
+      true,
+      "Η σειρά δεν αποθηκεύτηκε",
+      undefined,
+    ]);
+  });
+});
+
+describe("onDragLift", () => {
+  it("fires a light haptic", () => {
+    act(() => hook.onDragLift());
+    expect(haptic).toHaveBeenCalledWith("light");
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import * as Haptics from "expo-haptics";
 import { duration } from "../config/motion";
+import { moveItem } from "../lib/starredReorder";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 import type { TaskPhase, TaskWithContext } from "../types/tasks";
 
@@ -11,6 +12,8 @@ type Actions = {
   remove: (task: TaskWithContext) => Promise<boolean>;
   dismiss: (id: string) => void;
   star: (task: TaskWithContext, starred: boolean) => Promise<boolean>;
+  // Home only: NoteDetail has no manual order.
+  reorderStarred?: (ids: string[]) => Promise<boolean>;
 };
 
 export type HomeSnackbar = {
@@ -37,11 +40,12 @@ const COPY = {
   undoFailed: "Η αναίρεση απέτυχε",
   deleteFailed: "Η διαγραφή απέτυχε",
   starFailed: "Το αστέρι δεν αποθηκεύτηκε",
+  reorderFailed: "Η σειρά δεν αποθηκεύτηκε",
 } as const;
 
 // Home's completion and delete timelines (ANIMATION_SPEC.md TASKS). Everything is
 // timed here in JS: the row and checkbox only draw the phase they're given.
-export function useHomeCompletion({ complete, reopen, remove, dismiss, star }: Actions) {
+export function useHomeCompletion({ complete, reopen, remove, dismiss, star, reorderStarred }: Actions) {
   const reducedMotion = useReducedMotionPreference();
   const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
   const [snackbar, setSnackbar] = useState<HomeSnackbar>({
@@ -299,6 +303,28 @@ export function useHomeCompletion({ complete, reopen, remove, dismiss, star }: A
     [star, showSnackbar],
   );
 
+  // «Με αστέρι»'s drag and its VoiceOver move actions: `ids` is the block's
+  // order on screen, and the row at `from` goes to `to`. No move, no write. The
+  // data hook shows the new order at once and puts the old one back on failure.
+  const onReorderStarred = useCallback(
+    async (ids: string[], from: number, to: number) => {
+      if (!reorderStarred) return;
+      const next = moveItem(ids, from, to);
+      if (next === ids) return;
+      const ok = await reorderStarred(next);
+      if (!mounted.current) return;
+      if (!ok) showSnackbar(COPY.reorderFailed);
+    },
+    [reorderStarred, showSnackbar],
+  );
+
+  // A starred row lifting for a drag (ANIMATION_SPEC.md TASKS, Starred Drag).
+  const onDragLift = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch((e) => {
+      console.error("[useHomeCompletion:onDragLift] haptic failed", e);
+    });
+  }, []);
+
   const phaseOf = useCallback((id: string): TaskPhase => phases[id] ?? "idle", [phases]);
 
   // These rows are in doneTasks but still showing as open.
@@ -315,5 +341,16 @@ export function useHomeCompletion({ complete, reopen, remove, dismiss, star }: A
     [phases],
   );
 
-  return { phaseOf, isCompleting, onToggle, onDelete, onStar, undo, snackbar, dismissSnackbar };
+  return {
+    phaseOf,
+    isCompleting,
+    onToggle,
+    onDelete,
+    onStar,
+    onReorderStarred,
+    onDragLift,
+    undo,
+    snackbar,
+    dismissSnackbar,
+  };
 }

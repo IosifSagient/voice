@@ -62,6 +62,10 @@ what a skill says:
 - expo-calendar — device calendar reminders for action items.
 - expo-notifications — local push reminders for action items (see Notifications below).
 - expo-local-authentication + expo-secure-store — app-lock (biometric/PIN gate).
+- react-native-gesture-handler ~2.28 — Home's starred-row drag (`DraggableStarredRow`).
+  `GestureHandlerRootView` wraps the app in App.tsx, and its Jest setup file is in
+  package.json's `setupFiles`. A native module: it shipped in Tasks 12c and needs a dev
+  build that includes it.
 - `@supabase/supabase-js` — auth session + the OpenAI proxy's auth token. No note
   data is stored in Supabase; it is not a second data layer.
 - OpenAI: `gpt-4o-transcribe` (STT), `gpt-4o-mini` (extraction + agent).
@@ -293,6 +297,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale, StarButton,
+                StarredTaskBlock («Με αστέρι» drawn as Home's list header, with
+                its drag state), DraggableStarredRow (one starred row's hold,
+                drag and drop gesture),
                 RecordLevelMeter (Record's level bar),
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),
@@ -314,7 +321,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
                 useKeyboardVisible.ts, avatarInitial.ts,
                 markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads),
-                authErrorMessage.ts (Auth's Greek error text, mapped from the error's code)
+                authErrorMessage.ts (Auth's Greek error text, mapped from the error's code),
+                starredReorder.ts (pure drag math for «Με αστέρι», worklets),
+                confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
@@ -372,8 +381,13 @@ Hard invariants — a violation is a BUG, not a style choice:
   (declared in `types/tasks.ts`, so hooks and components can share it), JS timers, the
   haptic, VoiceOver announcements and the snackbar state, with no navigation or db imports.
   Its `onStar` adds the star toggle's haptic and failure snackbar, and ignores a row that is
-  mid-completion or mid-delete. TaskRow and TaskCheckbox only draw the phase they're given
-  and hold no timers.
+  mid-completion or mid-delete. Its `onReorderStarred(ids, from, to)` writes the moved order
+  through `useAllTasks.reorderStarred` (nothing when the order is unchanged) and shows the
+  reorder failure snackbar; `onDragLift` is the lift's haptic. Both serve Home's «Με αστέρι»
+  drag and its VoiceOver move actions. TaskRow and TaskCheckbox only draw the phase they're
+  given and hold no timers. TaskRow's `longPress={false}` hands its long press to a parent
+  gesture (only `DraggableStarredRow` does this), and `move` adds the «Μετακίνηση πάνω» /
+  «Μετακίνηση κάτω» actions; every other row keeps long press = delete confirmation.
 - Chat's VoiceOver: ChatScreen announces each new assistant turn (the error turn
   included) once, through `markdownToPlainText`, by comparing the message count with
   the last one it saw: never on mount, on a re-render or for a user message. ChatBubble

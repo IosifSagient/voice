@@ -224,7 +224,8 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 - **Meta line:** `meta` in `textMuted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
 - **Star:** an open row has a star button at its right edge, beside the text rather than inside the row's pressable, centred on the title's first line. A 44pt target with an 18pt Ionicons icon that sits on the right gutter: `star` in `accent` when starred, `star-outline` in `textMuted` when not. Tapping it toggles the star, with a light haptic. It is a button labelled "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", selected when starred. A new star puts the task at the top of «Με αστέρι» (section 6, Grouping). A completed row has none. VoiceOver reads the row as "title, με αστέρι, meta".
 - **Press:** tapping the row opens `NoteDetail`. Long press on any row, open or completed, goes straight to the delete confirmation. There is no long-press menu.
-- **Accessibility actions:** in order, the star action ("Προσθήκη αστεριού" or "Αφαίρεση αστεριού", open rows only), "Διαγραφή", and "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο" where the row has a calendar chip.
+- **Starred rows on Home:** hold lifts the row, moving drags it within «Με αστέρι», and releasing without moving opens the same delete confirmation (section 6, Manual order; ANIMATION_SPEC.md TASKS, Starred Drag). Everything else on the row works as on any row.
+- **Accessibility actions:** in order, the star action ("Προσθήκη αστεριού" or "Αφαίρεση αστεριού", open rows only), "Μετακίνηση πάνω" and "Μετακίνηση κάτω" (starred rows on Home only, each left out at the block's top or bottom edge), "Διαγραφή", and "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο" where the row has a calendar chip.
 
 | State | Checkbox | Title | Meta |
 |---|---|---|---|
@@ -367,6 +368,8 @@ Sections appear in this order, and an empty section is not rendered.
   - Unstarring clears the position, so starring it again puts it back at the top.
   - Completing, undoing and reopening leave the position alone, so Αναίρεση returns the task to its place.
   - Stars made before manual order existed have no position and keep showing by date, below the positioned ones.
+  - **Reordering:** hold a starred row to lift it, then drag it to a new place in the block. Release without moving for the delete confirmation instead. The drag stays inside «Με αστέρι» and the list doesn't scroll during it. VoiceOver users move a row with "Μετακίνηση πάνω" and "Μετακίνηση κάτω". A drop in its old place saves nothing; a failed save puts the old order back with the snackbar "Η σειρά δεν αποθηκεύτηκε".
+  - «Με αστέρι» is drawn above the other sections as the list's header rather than as a list section, so it isn't virtualized. It looks the same as the other sections: the same label, rows and dividers.
 - The week runs Monday to Sunday.
 - On Saturday and Sunday no day sections appear.
 - **Overdue uses device-local time.** It is a day boundary, compared with `toLocalDateString`. A timed task from earlier today stays in Σήμερα rather than turning overdue.
@@ -396,6 +399,7 @@ Copy uses the informal singular throughout and calls these items "εργασίε
 | Reopen failure | Snackbar "Η αναίρεση απέτυχε" | The row stays completed |
 | Delete failure | Snackbar "Η διαγραφή απέτυχε" | The row stays |
 | Star failure | Snackbar "Το αστέρι δεν αποθηκεύτηκε" | The star returns to what it was |
+| Reorder failure | Snackbar "Η σειρά δεν αποθηκεύτηκε" | «Με αστέρι» returns to its old order |
 | Undo success | VoiceOver announces "Η ολοκλήρωση αναιρέθηκε" | No snackbar |
 | Refresh failure with a list showing | No message | The list stays |
 | Row delete confirmation | "Διαγραφή εργασίας;" | Existing buttons: Άκυρο, Διαγραφή |

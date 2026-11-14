@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { removeReminder } from '../services/calendar';
 import { cancelReminder } from '../services/notifications';
 import { notesRepository } from '../services/notesRepository';
@@ -53,9 +53,12 @@ export function useAllTasks() {
   const generation = useRef(0);
 
   // The rows on screen, so star and reorderStarred can work out the new order
-  // and the one to put back from what the user saw.
+  // and the one to put back from what the user saw. Synced after each commit,
+  // as useRefreshOnActive does: a tap only lands once those rows are drawn.
   const latest = useRef(state);
-  latest.current = state;
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
 
   // Deleted rows waiting for dismiss, which also takes these out of doneTasks.
   // A completed row has to stay there.
