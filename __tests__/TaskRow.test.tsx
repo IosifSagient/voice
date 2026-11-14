@@ -51,6 +51,7 @@ function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: "Never shown",
     notePeople: [],
     ...overrides,

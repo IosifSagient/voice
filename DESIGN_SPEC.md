@@ -212,7 +212,7 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 ### TaskRow
 
 ```
-(o)  Να πάρω τον γιατρό
+(o)  Να πάρω τον γιατρό      ☆
      ● Σήμερα · Μαρία · 14:30
 ─────────────────────────────
 ```
@@ -222,7 +222,7 @@ All touch targets are at least 44pt. Components stay presentational per the `AGE
 - **Checkbox:** a 22pt circle with a 1.5pt stroke, inside a 44pt touch target.
 - **Title:** `task` in `text`, at most 2 lines.
 - **Meta line:** `meta` in `textMuted`, 1 line, in the order date · person · time. The person is the note's first person. Missing parts are omitted along with their separator, and the line is dropped if nothing remains. Nothing is guessed or backfilled, including from the note summary.
-- **Star:** an open row has a star button at its right edge, beside the text rather than inside the row's pressable, centred on the title's first line. A 44pt target with an 18pt Ionicons icon that sits on the right gutter: `star` in `accent` when starred, `star-outline` in `textMuted` when not. Tapping it toggles the star, with a light haptic. It is a button labelled "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", selected when starred. A completed row has none. VoiceOver reads the row as "title, με αστέρι, meta".
+- **Star:** an open row has a star button at its right edge, beside the text rather than inside the row's pressable, centred on the title's first line. A 44pt target with an 18pt Ionicons icon that sits on the right gutter: `star` in `accent` when starred, `star-outline` in `textMuted` when not. Tapping it toggles the star, with a light haptic. It is a button labelled "Προσθήκη αστεριού" or "Αφαίρεση αστεριού", selected when starred. A new star puts the task at the top of «Με αστέρι» (section 6, Grouping). A completed row has none. VoiceOver reads the row as "title, με αστέρι, meta".
 - **Press:** tapping the row opens `NoteDetail`. Long press on any row, open or completed, goes straight to the delete confirmation. There is no long-press menu.
 - **Accessibility actions:** in order, the star action ("Προσθήκη αστεριού" or "Αφαίρεση αστεριού", open rows only), "Διαγραφή", and "Προσθήκη στο ημερολόγιο" or "Αφαίρεση από το ημερολόγιο" where the row has a calendar chip.
 
@@ -353,7 +353,7 @@ Sections appear in this order, and an empty section is not rendered.
 
 | Section | Contents | Order within |
 |---|---|---|
-| Με αστέρι | Open and starred, whatever the date | Date ascending, timed by time before all-day on a day, undated last, then created first |
+| Με αστέρι | Open and starred, whatever the date | Manual order first, then tasks with no manual position by date ascending, timed by time before all-day on a day, undated last, then created first |
 | Εκπρόθεσμες | Open, `due_date` before today | Oldest first |
 | Σήμερα | Open, due today | Timed by time, then all-day |
 | Αύριο | Open, due tomorrow | Timed by time, then all-day |
@@ -362,6 +362,11 @@ Sections appear in this order, and an empty section is not rendered.
 | Χωρίς ημερομηνία | Open, no `due_date` | Newest first |
 
 - A starred task appears only in «Με αστέρι», never in its date section too. Completing it moves it to Ολοκληρωμένες as usual, and Αναίρεση brings it back to «Με αστέρι».
+- **Manual order in «Με αστέρι»:** each starred task may have a stored position (`action_items.sort_order`). Tasks with one come first, lowest first; tasks without one follow in the date order above, which also breaks a tie between equal positions.
+  - Starring a task puts it at the top: one above the lowest position, or 0 when no starred task has one.
+  - Unstarring clears the position, so starring it again puts it back at the top.
+  - Completing, undoing and reopening leave the position alone, so Αναίρεση returns the task to its place.
+  - Stars made before manual order existed have no position and keep showing by date, below the positioned ones.
 - The week runs Monday to Sunday.
 - On Saturday and Sunday no day sections appear.
 - **Overdue uses device-local time.** It is a day boundary, compared with `toLocalDateString`. A timed task from earlier today stays in Σήμερα rather than turning overdue.

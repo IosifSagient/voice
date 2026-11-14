@@ -12,6 +12,7 @@ import {
   setActionCalendarEvent,
   setActionNotificationId,
   setActionItemStarred,
+  reorderStarredActionItems,
   getActionItemsFiltered,
   getNotesByDateRange,
   getNotesByTag,
@@ -25,7 +26,7 @@ import {
 } from "../db";
 import type { Note, ReminderIds, UpdateNoteDiff } from "../types/note";
 import type { ExtractedNote } from "./extraction";
-import type { TaskWithContext, TaskWithDueDate } from "../types/tasks";
+import type { StarredReorderResult, TaskWithContext, TaskWithDueDate } from "../types/tasks";
 import type { LiteralSearchResult } from "../types/agent";
 import { scheduleWidgetSync } from "./widgetSync";
 
@@ -64,6 +65,9 @@ export const notesRepository = {
   // No widget sync: a star doesn't change the open-task set, and the widget ignores it.
   setStarred: (actionItemId: string, starred: boolean): Promise<void> =>
     setActionItemStarred(actionItemId, starred),
+  // No widget sync, for the same reason: the widget ignores the starred order.
+  reorderStarred: (ids: string[]): Promise<StarredReorderResult> =>
+    reorderStarredActionItems(ids),
   getActionItems: (filter: {
     status?: string;
     dueBefore?: string;

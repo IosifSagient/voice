@@ -13,6 +13,7 @@ jest.mock('../src/services/notesRepository', () => ({
     getAllDoneTasks: jest.fn(),
     deleteActionItem: jest.fn(),
     setStarred: jest.fn(),
+    reorderStarred: jest.fn(),
   },
 }));
 
@@ -43,6 +44,7 @@ const mockCompleteTask = completeTask as jest.Mock;
 const mockReopenTask = reopenTask as jest.Mock;
 const mockDelete = notesRepository.deleteActionItem as jest.Mock;
 const mockSetStarred = notesRepository.setStarred as jest.Mock;
+const mockReorder = notesRepository.reorderStarred as jest.Mock;
 const mockRemoveReminder = removeReminder as jest.Mock;
 const mockCancelReminder = cancelReminder as jest.Mock;
 
@@ -59,6 +61,7 @@ function mkTask(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,
@@ -579,5 +582,150 @@ describe('useAllTasks — star', () => {
     });
 
     expect(getResult().openTasks).toEqual([mkTask({ id: 'back', starred: true })]);
+  });
+});
+
+describe('useAllTasks — star positions', () => {
+  const orders = (tasks: TaskWithContext[]) => tasks.map((t) => [t.id, t.starred, t.sortOrder]);
+
+  it('puts a new star one above the top of the block, before the write lands', async () => {
+    mockGetOpen.mockResolvedValue([
+      mkTask({ id: 'a', starred: true, sortOrder: 3 }),
+      mkTask({ id: 'b', starred: true, sortOrder: 0 }),
+      mkTask({ id: 'c', starred: true }),
+      mkTask({ id: 'x' }),
+    ]);
+    const write = deferred<void>();
+    mockSetStarred.mockReturnValue(write.promise);
+    const { getResult } = await renderUseAllTasks();
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = getResult().star(mkTask({ id: 'x' }), true);
+    });
+    expect(getResult().openTasks.find((t) => t.id === 'x')).toMatchObject({ starred: true, sortOrder: -1 });
+
+    await act(async () => {
+      write.resolve();
+      await pending;
+    });
+    expect(getResult().openTasks.find((t) => t.id === 'x')?.sortOrder).toBe(-1);
+  });
+
+  it('puts a new star at 0 when no other star has a position', async () => {
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'a', starred: true }), mkTask({ id: 'x' })]);
+    mockSetStarred.mockResolvedValue(undefined);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().star(mkTask({ id: 'x' }), true);
+    });
+    expect(orders(getResult().openTasks)).toEqual([
+      ['a', true, null],
+      ['x', true, 0],
+    ]);
+  });
+
+  it('clears the position on unstar', async () => {
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'a', starred: true, sortOrder: 2 })]);
+    mockSetStarred.mockResolvedValue(undefined);
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().star(mkTask({ id: 'a', starred: true, sortOrder: 2 }), false);
+    });
+    expect(orders(getResult().openTasks)).toEqual([['a', false, null]]);
+  });
+
+  it('puts back both the star and the old position when the write fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetOpen.mockResolvedValue([mkTask({ id: 'a', starred: true, sortOrder: 4 })]);
+    mockSetStarred.mockRejectedValue(new Error('db'));
+    const { getResult } = await renderUseAllTasks();
+
+    await act(async () => {
+      await getResult().star(mkTask({ id: 'a', starred: true, sortOrder: 4 }), false);
+    });
+    expect(orders(getResult().openTasks)).toEqual([['a', true, 4]]);
+    errorSpy.mockRestore();
+  });
+});
+
+describe('useAllTasks — reorderStarred', () => {
+  const positions = (tasks: TaskWithContext[]) => tasks.map((t) => [t.id, t.sortOrder]);
+  const LOADED = [
+    mkTask({ id: 'a', starred: true, sortOrder: 0 }),
+    mkTask({ id: 'b', starred: true, sortOrder: 1 }),
+    mkTask({ id: 'c', starred: true }),
+    mkTask({ id: 'plain' }),
+  ];
+
+  it('numbers the open starred ids 0..n-1 before the write lands, skipping the rest, then resolves true', async () => {
+    mockGetOpen.mockResolvedValue(LOADED);
+    const write = deferred<{ updated: string[]; ignored: string[] }>();
+    mockReorder.mockReturnValue(write.promise);
+    const { getResult } = await renderUseAllTasks();
+
+    let pending!: Promise<boolean>;
+    act(() => {
+      pending = getResult().reorderStarred(['c', 'plain', 'a', 'b']);
+    });
+    expect(mockReorder).toHaveBeenCalledWith(['c', 'plain', 'a', 'b']);
+    expect(positions(getResult().openTasks)).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['c', 0],
+      ['plain', null],
+    ]);
+
+    let ok!: boolean;
+    await act(async () => {
+      write.resolve({ updated: ['c', 'a', 'b'], ignored: ['plain'] });
+      ok = await pending;
+    });
+    expect(ok).toBe(true);
+    expect(mockGetOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the old positions back, logs and resolves false when the write fails', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetOpen.mockResolvedValue(LOADED);
+    mockReorder.mockRejectedValue(new Error('db'));
+    const { getResult } = await renderUseAllTasks();
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().reorderStarred(['c', 'b', 'a']);
+    });
+
+    expect(ok).toBe(false);
+    expect(positions(getResult().openTasks)).toEqual(positions(LOADED));
+    expect(errorSpy).toHaveBeenCalledWith('[useAllTasks:reorderStarred] write failed', expect.any(Error));
+    errorSpy.mockRestore();
+  });
+
+  it("doesn't let a load already in flight undo the new order", async () => {
+    mockGetOpen.mockResolvedValue(LOADED);
+    mockReorder.mockResolvedValue({ updated: ['b', 'a'], ignored: [] });
+    const { getResult } = await renderUseAllTasks();
+
+    const inFlight = deferred<TaskWithContext[]>();
+    mockGetOpen.mockReturnValue(inFlight.promise);
+    let refreshing!: Promise<void>;
+    act(() => {
+      refreshing = getResult().refresh();
+    });
+    await act(async () => {
+      await getResult().reorderStarred(['b', 'a']);
+    });
+    await act(async () => {
+      inFlight.resolve(LOADED);
+      await refreshing;
+    });
+
+    expect(positions(getResult().openTasks).slice(0, 2)).toEqual([
+      ['a', 1],
+      ['b', 0],
+    ]);
   });
 });

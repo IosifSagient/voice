@@ -89,6 +89,7 @@ function mkTask(id: string, overrides: Partial<TaskWithContext> = {}): TaskWithC
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,

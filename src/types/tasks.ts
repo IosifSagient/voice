@@ -10,9 +10,19 @@ export type TaskWithContext = {
   notificationId: string | null;
   createdAt: number;
   starred: boolean;
+  // Manual position in «Με αστέρι», lowest first. Null until a star or a reorder
+  // sets it, and cleared by unstarring (DESIGN_SPEC.md section 6, Grouping).
+  sortOrder: number | null;
   // parent note context
   noteSummary: string;
   notePeople: string[];
+};
+
+// What reorderStarredActionItems wrote: `updated` in the order given, and the
+// ids it skipped because they weren't open and starred.
+export type StarredReorderResult = {
+  updated: string[];
+  ignored: string[];
 };
 
 // TaskWithContext narrowed to rows that are guaranteed to have a due date

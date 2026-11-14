@@ -53,6 +53,7 @@ function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithC
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: "",
     notePeople: [],
     ...overrides,

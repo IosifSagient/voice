@@ -7,6 +7,7 @@ import {
   setActionCalendarEvent,
   setActionNotificationId,
   setActionItemStarred,
+  reorderStarredActionItems,
   reopenActionItem,
   deleteActionItem,
 } from "./actionItems";
@@ -36,6 +37,7 @@ export {
   setActionCalendarEvent,
   setActionNotificationId,
   setActionItemStarred,
+  reorderStarredActionItems,
   reopenActionItem,
   deleteActionItem,
 };

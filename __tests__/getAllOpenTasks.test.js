@@ -109,6 +109,7 @@ describe("getAllOpenTasks — contents", () => {
       notificationId: null,
       createdAt: 5,
       starred: false,
+      sortOrder: null,
       noteSummary: "Note summary",
       notePeople: ["Μαρία"],
     });
@@ -185,6 +186,7 @@ describe("getAllDoneTasks", () => {
       notificationId: null,
       createdAt: 5,
       starred: false,
+      sortOrder: null,
       noteSummary: "Note summary",
       notePeople: ["Μαρία"],
     });

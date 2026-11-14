@@ -15,6 +15,15 @@ type State = {
   error: string | null;
 };
 
+// Where a newly starred task goes: one above the top of «Με αστέρι», or 0 when
+// no other open starred task has a position (the rule setActionItemStarred applies).
+function topStarredOrder(openTasks: TaskWithContext[], id: string): number {
+  const orders = openTasks
+    .filter((t) => t.id !== id && t.starred && t.sortOrder !== null)
+    .map((t) => t.sortOrder as number);
+  return orders.length === 0 ? 0 : Math.min(...orders) - 1;
+}
+
 // getAllDoneTasks' order: created_at DESC, id DESC.
 function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWithContext[] {
   const index = doneTasks.findIndex(
@@ -27,7 +36,7 @@ function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWi
 }
 
 // Home's data hook: both uncapped task lists, plus complete, reopen, remove,
-// dismiss and star. complete and remove leave the row in place so the screen can animate
+// dismiss, star and reorderStarred. complete and remove leave the row in place so the screen can animate
 // it away, and dismiss is what takes it out. A refresh in that gap may remove the
 // row early, which is accepted.
 export function useAllTasks() {
@@ -42,6 +51,11 @@ export function useAllTasks() {
   // Bumped by every load, so a slow load that was overtaken drops its result
   // and can't overwrite newer data (same approach as services/widgetSync.ts).
   const generation = useRef(0);
+
+  // The rows on screen, so star and reorderStarred can work out the new order
+  // and the one to put back from what the user saw.
+  const latest = useRef(state);
+  latest.current = state;
 
   // Deleted rows waiting for dismiss, which also takes these out of doneTasks.
   // A completed row has to stay there.
@@ -131,27 +145,74 @@ export function useAllTasks() {
   }, []);
 
   // Shows the new star at once and puts the old one back if the write fails.
-  // Bumping the generation drops a load already in flight, which may have read
-  // the task before this write.
+  // A new star goes to the top of «Με αστέρι» and an unstar clears the position,
+  // as the write does. Bumping the generation drops a load already in flight,
+  // which may have read the task before this write.
   const star = useCallback(async (task: TaskWithContext, starred: boolean): Promise<boolean> => {
-    const apply = (value: boolean) =>
+    const shown = [...latest.current.openTasks, ...latest.current.doneTasks].find(
+      (t) => t.id === task.id,
+    );
+    const before = { starred: shown?.starred ?? task.starred, sortOrder: shown?.sortOrder ?? null };
+    const after = {
+      starred,
+      sortOrder: !starred
+        ? null
+        : before.starred
+          ? before.sortOrder
+          : topStarredOrder(latest.current.openTasks, task.id),
+    };
+    const apply = (value: { starred: boolean; sortOrder: number | null }) =>
       setState((s) => ({
         ...s,
-        openTasks: s.openTasks.map((t) => (t.id === task.id ? { ...t, starred: value } : t)),
-        doneTasks: s.doneTasks.map((t) => (t.id === task.id ? { ...t, starred: value } : t)),
+        openTasks: s.openTasks.map((t) => (t.id === task.id ? { ...t, ...value } : t)),
+        doneTasks: s.doneTasks.map((t) => (t.id === task.id ? { ...t, ...value } : t)),
       }));
     generation.current++;
-    apply(starred);
+    apply(after);
     try {
       await notesRepository.setStarred(task.id, starred);
       return true;
     } catch (e) {
       console.error('[useAllTasks:star] write failed', e);
       generation.current++;
-      apply(!starred);
+      apply(before);
       return false;
     }
   }, []);
 
-  return { ...state, refresh, complete, reopen, remove, dismiss, star };
+  // «Με αστέρι»'s manual order: `ids` top first. Shows it at once, numbering the
+  // open starred ids 0..n-1 as the write does, and puts the old positions back
+  // if the write fails. Nothing calls it yet: the drag arrives in 12c.
+  const reorderStarred = useCallback(async (ids: string[]): Promise<boolean> => {
+    const starredOpen = new Set(
+      latest.current.openTasks.filter((t) => t.starred).map((t) => t.id),
+    );
+    const next = new Map<string, number>();
+    for (const id of ids) {
+      if (starredOpen.has(id) && !next.has(id)) next.set(id, next.size);
+    }
+    const before = new Map(
+      latest.current.openTasks.filter((t) => next.has(t.id)).map((t) => [t.id, t.sortOrder]),
+    );
+    const apply = (orders: Map<string, number | null>) =>
+      setState((s) => ({
+        ...s,
+        openTasks: s.openTasks.map((t) =>
+          orders.has(t.id) ? { ...t, sortOrder: orders.get(t.id) ?? null } : t,
+        ),
+      }));
+    generation.current++;
+    apply(next);
+    try {
+      await notesRepository.reorderStarred(ids);
+      return true;
+    } catch (e) {
+      console.error('[useAllTasks:reorderStarred] write failed', e);
+      generation.current++;
+      apply(before);
+      return false;
+    }
+  }, []);
+
+  return { ...state, refresh, complete, reopen, remove, dismiss, star, reorderStarred };
 }

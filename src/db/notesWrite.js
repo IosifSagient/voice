@@ -213,10 +213,11 @@ export async function updateNote(note) {
           match.id,
         );
       } else {
-        // The star rides along with the draft item, so an edited title keeps it.
+        // The star and its place in «Με αστέρι» ride along with the draft item,
+        // so an edited title keeps both.
         await db.runAsync(
-          `INSERT INTO action_items (id, note_id, text, due_date, due_time, all_day, status, created_at, starred)
-           VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
+          `INSERT INTO action_items (id, note_id, text, due_date, due_time, all_day, status, created_at, starred, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
           uuid(),
           note.id,
           item.text ?? "",
@@ -225,6 +226,7 @@ export async function updateNote(note) {
           allDay,
           now,
           item.starred ? 1 : 0,
+          item.starred && Number.isFinite(item.sort_order) ? item.sort_order : null,
         );
       }
     }

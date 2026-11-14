@@ -44,6 +44,7 @@ function mkItem(overrides: Partial<TaskWithContext> = {}): TaskWithContext {
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: 'summary',
     notePeople: [],
     ...overrides,

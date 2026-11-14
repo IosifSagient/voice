@@ -17,6 +17,7 @@ function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithC
     notificationId: null,
     createdAt: 0,
     starred: false,
+    sortOrder: null,
     noteSummary: "",
     notePeople: [],
     ...overrides,
@@ -340,6 +341,53 @@ describe("groupHomeTasks — starred", () => {
 
   it("is absent when nothing is starred", () => {
     expect(keys(FORTNIGHT, now)).not.toContain("starred");
+  });
+});
+
+describe("groupHomeTasks — starred order", () => {
+  const now = new Date(2026, 10, 3, 10); // Tuesday 3 November 2026
+  const starredIds = (tasks: TaskWithContext[]) =>
+    groupHomeTasks(tasks, now)[0].data.map((t) => t.id);
+
+  it("puts positioned tasks first, ascending, negative included", () => {
+    expect(
+      starredIds([
+        mkTask("a", "2026-11-01", { starred: true, sortOrder: 2 }),
+        mkTask("b", "2026-11-03", { starred: true, sortOrder: -1 }),
+        mkTask("c", null, { starred: true, sortOrder: 0 }),
+      ]),
+    ).toEqual(["b", "c", "a"]);
+  });
+
+  it("puts tasks without a position after them, in the query's date order", () => {
+    expect(
+      starredIds([
+        mkTask("dated-early", "2026-11-01", { starred: true }),
+        mkTask("dated-late", "2026-11-20", { starred: true }),
+        mkTask("manual", "2026-11-25", { starred: true, sortOrder: 5 }),
+        mkTask("undated", null, { starred: true }),
+      ]),
+    ).toEqual(["manual", "dated-early", "dated-late", "undated"]);
+  });
+
+  it("breaks a tie between equal positions by the query's order", () => {
+    expect(
+      starredIds([
+        mkTask("first", "2026-11-01", { starred: true, sortOrder: 0 }),
+        mkTask("second", "2026-11-05", { starred: true, sortOrder: 0 }),
+        mkTask("top", "2026-11-09", { starred: true, sortOrder: -1 }),
+      ]),
+    ).toEqual(["top", "first", "second"]);
+  });
+
+  it("leaves every other section as it was, whatever an unstarred task's sortOrder", () => {
+    const plain = FORTNIGHT.map((t, i) => ({ ...t, sortOrder: FORTNIGHT.length - i }));
+    expect(groupHomeTasks(plain, now)).toEqual(
+      groupHomeTasks(plain.map((t) => ({ ...t, sortOrder: null })), now).map((section) => ({
+        ...section,
+        data: section.data.map((t) => plain.find((p) => p.id === t.id)),
+      })),
+    );
   });
 });
 

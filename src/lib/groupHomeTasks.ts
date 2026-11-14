@@ -12,7 +12,8 @@ export type HomeSection = {
 // Groups getAllOpenTasks' rows into Home's sections (DESIGN_SPEC.md section 6),
 // keeping that query's order inside each one. Undated is the exception: the
 // query has it oldest first, and the spec wants newest first. A starred task
-// shows only in «Με αστέρι», first, in the query's order.
+// shows only in «Με αστέρι», first: by sortOrder ascending, then the tasks with
+// none in the query's order. The query's order also breaks sortOrder ties.
 //
 // Overdue is a day boundary, so a timed task from earlier today stays in Σήμερα.
 // The week runs Monday to Sunday. Dates come from local Date-constructor
@@ -53,7 +54,7 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   }));
 
   const sections: HomeSection[] = [
-    { key: "starred", title: "Με αστέρι", tone: "default", data: starred },
+    { key: "starred", title: "Με αστέρι", tone: "default", data: byStarredOrder(starred) },
     { key: "overdue", title: "Εκπρόθεσμες", tone: "overdue", data: overdue },
     { key: "today", title: "Σήμερα", tone: "default", data: dueToday },
     { key: "tomorrow", title: "Αύριο", tone: "default", data: dueTomorrow },
@@ -63,6 +64,23 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   ];
 
   return sections.filter((section) => section.data.length > 0);
+}
+
+// Explicit index tie-break rather than relying on sort stability.
+function byStarredOrder(tasks: TaskWithContext[]): TaskWithContext[] {
+  return tasks
+    .map((task, index) => ({ task, index }))
+    .sort((a, b) => {
+      const x = a.task.sortOrder;
+      const y = b.task.sortOrder;
+      if (x !== y) {
+        if (x === null) return 1;
+        if (y === null) return -1;
+        return x - y;
+      }
+      return a.index - b.index;
+    })
+    .map(({ task }) => task);
 }
 
 // The summary chips' counts. A starred task still counts: it is out of its

@@ -42,6 +42,7 @@ describe("noteTasks", () => {
       notificationId: "notif-1",
       createdAt: 0,
       starred: false,
+      sortOrder: null,
       noteSummary: "Συνάντηση με τη Μαρία",
       notePeople: [],
     });

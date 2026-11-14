@@ -125,7 +125,7 @@ export async function getTasksWithDueDates() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred, a.sort_order,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id
@@ -144,6 +144,7 @@ export async function getTasksWithDueDates() {
     notificationId: r.notification_id ?? null,
     createdAt: r.created_at,
     starred: r.starred === 1,
+    sortOrder: r.sort_order ?? null,
     noteSummary: r.note_summary ?? "",
     notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
   }));
@@ -164,6 +165,7 @@ function toTaskWithContext(r) {
     notificationId: r.notification_id ?? null,
     createdAt: r.created_at,
     starred: r.starred === 1,
+    sortOrder: r.sort_order ?? null,
     noteSummary: r.note_summary ?? "",
     notePeople: safeParseArray(r.people_json, r.note_id, "people_json"),
   };
@@ -178,7 +180,7 @@ export async function getAllOpenTasks() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred, a.sort_order,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id
@@ -197,7 +199,7 @@ export async function getAllDoneTasks() {
   const db = await getDb();
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
-       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred,
+       a.calendar_event_id, a.notification_id, a.created_at, a.note_id, a.starred, a.sort_order,
        n.summary AS note_summary, n.people_json
      FROM action_items a
      JOIN notes n ON a.note_id = n.id

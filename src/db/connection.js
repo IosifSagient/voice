@@ -57,6 +57,7 @@ export async function migrate(db) {
     "ALTER TABLE action_items ADD COLUMN notification_id TEXT",
     "ALTER TABLE action_items ADD COLUMN short_title TEXT",
     "ALTER TABLE action_items ADD COLUMN starred INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE action_items ADD COLUMN sort_order INTEGER",
   ];
   for (const sql of migrations) {
     try {

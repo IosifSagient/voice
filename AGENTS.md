@@ -146,7 +146,8 @@ barrel; do not add a second data layer.
 - `notesWrite.js` — `saveNote`, `updateNote`, `deleteNote` — also responsible for
   keeping `notes_fts` in sync on every write.
 - `actionItems.js` — `completeActionItem`, `setActionCalendarEvent`,
-  `setActionNotificationId`, `setActionItemStarred`, `reopenActionItem`, `deleteActionItem`.
+  `setActionNotificationId`, `setActionItemStarred`, `reorderStarredActionItems`,
+  `reopenActionItem`, `deleteActionItem`.
 - `agentQueries.js` — `getActionItemsFiltered`, `getTasksWithDueDates`,
   `getAllOpenTasks`, `getAllDoneTasks`, `countOpenActionItems`,
   `getOpenActionItemsForWidget`. `getAllOpenTasks` / `getAllDoneTasks` are the uncapped
@@ -291,7 +292,7 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 useAgentChat, useAuth, useAppLock, useNote
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
-                HomeEmptyState, Snackbar, PressableScale,
+                HomeEmptyState, Snackbar, PressableScale, StarButton,
                 RecordLevelMeter (Record's level bar),
                 FloatingTabBar, CaptureButton (presentational; `MainTabBar` in
                 App.tsx is the only navigation-aware piece of the bar),

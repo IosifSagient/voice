@@ -22,6 +22,7 @@ export function noteTasks(note: Note): TaskWithContext[] {
             notificationId: item.notification_id ?? null,
             createdAt: 0,
             starred: item.starred ?? false,
+            sortOrder: item.sort_order ?? null,
             noteSummary: note.summary,
             notePeople: [],
           },
