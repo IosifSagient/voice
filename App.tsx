@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View, ActivityIndicator } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, View, ActivityIndicator } from "react-native";
 import {
   CommonActions,
   NavigationContainer,
@@ -98,23 +98,45 @@ const sharedHeaderOptions = {
   headerShadowVisible: false,
 };
 
+// Android, root stack only: any headerBackground makes native-stack's header
+// translucent, and Android then lays the screen out from y=0, under the header
+// and the status bar. A header color keeps it opaque. The tabs' JS header is
+// unaffected and keeps sharedHeaderOptions; iOS keeps the objects below.
+const { headerBackground: _translucentOnAndroid, ...opaqueHeaderOptions } =
+  sharedHeaderOptions;
+const isAndroid = Platform.OS === "android";
+
 // Root stack only: Main has no title, so iOS would otherwise label the back
 // button "Main" on every pushed screen.
-const rootStackOptions = {
-  ...sharedHeaderOptions,
-  headerBackButtonDisplayMode: "minimal" as const,
-};
+export const rootStackOptions = isAndroid
+  ? {
+      ...opaqueHeaderOptions,
+      headerStyle: { backgroundColor: colors.bg },
+      headerBackButtonDisplayMode: "minimal" as const,
+    }
+  : {
+      ...sharedHeaderOptions,
+      headerBackButtonDisplayMode: "minimal" as const,
+    };
 
 // Record is an inverse (ink) screen, so its header matches the ground below it.
 // Its title lives in the screen body, so the header's is empty.
-const recordHeaderOptions = {
-  title: "",
-  headerBackground: () => <View style={styles.recordHeaderBackground} />,
-  headerTintColor: colors.inverseText,
-  headerShadowVisible: false,
-  // The long-press back menu would pop Record past its unsaved-take guard.
-  headerBackButtonMenuEnabled: false,
-};
+export const recordHeaderOptions = isAndroid
+  ? {
+      title: "",
+      headerStyle: { backgroundColor: colors.inverseBg },
+      headerTintColor: colors.inverseText,
+      headerShadowVisible: false,
+      headerBackButtonMenuEnabled: false,
+    }
+  : {
+      title: "",
+      headerBackground: () => <View style={styles.recordHeaderBackground} />,
+      headerTintColor: colors.inverseText,
+      headerShadowVisible: false,
+      // The long-press back menu would pop Record past its unsaved-take guard.
+      headerBackButtonMenuEnabled: false,
+    };
 
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: LINKING_PREFIXES,

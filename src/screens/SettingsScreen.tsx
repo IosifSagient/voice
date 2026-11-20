@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { HomeSectionLabel } from '../components/HomeSectionLabel';
 import { PressableScale } from '../components/PressableScale';
 import { colors, spacing, type } from '../config/theme';
+import { openSettingsLabel } from '../lib/openSettingsLabel';
 import type { CalendarOption } from '../types/calendar';
 
 type Props = {
@@ -46,6 +47,8 @@ export function SettingsScreen({
   notificationCanAskAgain,
   onRequestNotificationPermission,
 }: Props) {
+  const settingsLabel = openSettingsLabel();
+
   function handleSignOut() {
     Alert.alert('Αποσύνδεση;', undefined, [
       { text: 'Άκυρο', style: 'cancel' },
@@ -97,8 +100,8 @@ export function SettingsScreen({
             <>
               <View style={styles.rows}>
                 <ActionRow
-                  label="Άνοιγμα Ρυθμίσεων iPhone"
-                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για το ημερολόγιο"
+                  label={settingsLabel}
+                  accessibilityLabel={`${settingsLabel} για το ημερολόγιο`}
                   onPress={() => Linking.openSettings()}
                 />
               </View>
@@ -194,13 +197,15 @@ export function SettingsScreen({
             <>
               <View style={styles.rows}>
                 <ActionRow
-                  label="Άνοιγμα Ρυθμίσεων iPhone"
-                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για τις ειδοποιήσεις"
+                  label={settingsLabel}
+                  accessibilityLabel={`${settingsLabel} για τις ειδοποιήσεις`}
                   onPress={() => Linking.openSettings()}
                 />
               </View>
               <Text style={styles.hint}>
-                Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.
+                {Platform.OS === 'android'
+                  ? 'Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις.'
+                  : 'Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.'}
               </Text>
             </>
           )}

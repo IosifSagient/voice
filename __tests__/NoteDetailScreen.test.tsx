@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { NoteDetailScreen } from '../src/screens/NoteDetailScreen';
 import { PressableScale } from '../src/components/PressableScale';
@@ -528,5 +528,30 @@ describe('NoteDetailScreen — star', () => {
     );
     const renderer = await renderScreen();
     expect(rowOf(renderer, 'a1').props.task.starred).toBe(true);
+  });
+});
+
+// automaticallyAdjustKeyboardInsets is iOS-only: Android alone wraps the
+// ScrollView in a padding KeyboardAvoidingView; iOS keeps the bare ScrollView.
+describe('NoteDetailScreen — keyboard handling per platform', () => {
+  it('Android: the ScrollView sits in a padding KeyboardAvoidingView', async () => {
+    const restoreOS = jest.replaceProperty(Platform, 'OS', 'android').restore;
+    try {
+      mockGet.mockResolvedValue(mkNote());
+      const renderer = await renderScreen();
+      const avoiding = renderer.root.findAllByType(KeyboardAvoidingView);
+      expect(avoiding).toHaveLength(1);
+      expect(avoiding[0].props.behavior).toBe('padding');
+      expect(avoiding[0].findAllByType(ScrollView)).toHaveLength(1);
+    } finally {
+      restoreOS();
+    }
+  });
+
+  it('iOS: no KeyboardAvoidingView; the ScrollView keeps automaticallyAdjustKeyboardInsets', async () => {
+    mockGet.mockResolvedValue(mkNote());
+    const renderer = await renderScreen();
+    expect(renderer.root.findAllByType(KeyboardAvoidingView)).toHaveLength(0);
+    expect(renderer.root.findByType(ScrollView).props.automaticallyAdjustKeyboardInsets).toBe(true);
   });
 });

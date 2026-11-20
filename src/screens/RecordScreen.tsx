@@ -10,8 +10,8 @@ import {
   ActivityIndicator,
   TextInput,
   KeyboardAvoidingView,
-  Platform,
   Linking,
+  Platform,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -43,6 +43,7 @@ import {
 } from "../config/motion";
 import { MAX_TAKE_MS, TAKE_WARNING_MS } from "../config/recording";
 import { formatElapsed } from "../lib/dateFormat";
+import { openSettingsLabel } from "../lib/openSettingsLabel";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 
 const CHROME_MAX_FONT_SCALE = 1.3;
@@ -365,7 +366,9 @@ export function RecordScreen({ navigation }: Props) {
     status === "permission"
       ? canAskAgain
         ? "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις."
-        : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone."
+        : Platform.OS === "android"
+          ? "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις."
+          : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone."
       : status === "startError"
         ? startError
         : status === "error"
@@ -389,7 +392,7 @@ export function RecordScreen({ navigation }: Props) {
       {isFocused && <StatusBar style="light" />}
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         keyboardVerticalOffset={headerHeight}
       >
         <Text style={styles.title} accessibilityRole="header">
@@ -530,7 +533,7 @@ export function RecordScreen({ navigation }: Props) {
                 <ActionButton
                   testID="record-permission-action"
                   variant="inverseSecondary"
-                  label={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων iPhone"}
+                  label={canAskAgain ? "Παραχώρηση πρόσβασης" : openSettingsLabel()}
                   onPress={canAskAgain ? requestPermission : () => Linking.openSettings()}
                   style={styles.bottomAction}
                 />

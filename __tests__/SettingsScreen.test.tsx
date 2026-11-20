@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { SettingsScreen } from "../src/screens/SettingsScreen";
@@ -436,5 +436,59 @@ describe("SettingsScreen copy", () => {
       expect(text).not.toContain(formal);
     }
     expect(allStrings()).not.toContain("Άνοιγμα Ρυθμίσεων");
+  });
+});
+
+// Android has no «Ρυθμίσεις iPhone»: the row names the system settings plainly.
+describe("SettingsScreen on Android", () => {
+  let restoreOS: () => void;
+  beforeEach(() => {
+    restoreOS = jest.replaceProperty(Platform, "OS", "android").restore;
+  });
+  afterEach(() => restoreOS());
+
+  const determined = () =>
+    render({
+      calendarPermissionGranted: false,
+      calendarCanAskAgain: false,
+      notificationPermissionGranted: false,
+      notificationCanAskAgain: false,
+    }).root;
+
+  it("labels the open-settings rows «Άνοιγμα Ρυθμίσεων», without iPhone", () => {
+    const root = determined();
+    expect(pressablesWith(root, "Άνοιγμα Ρυθμίσεων")).toHaveLength(2);
+    expect(pressablesWith(root, "Άνοιγμα Ρυθμίσεων iPhone")).toHaveLength(0);
+    for (const label of [
+      "Άνοιγμα Ρυθμίσεων για το ημερολόγιο",
+      "Άνοιγμα Ρυθμίσεων για τις ειδοποιήσεις",
+    ]) {
+      const rows = buttonLabelled(root, label);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].props.accessibilityRole).toBe("button");
+    }
+  });
+
+  it("words the notifications hint without iPhone", () => {
+    const strings = allStrings();
+    expect(strings).toContain("Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις.");
+    expect(strings).not.toContain("Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.");
+  });
+
+  it("still opens the system settings from both rows", () => {
+    // An earlier test's spy may still be installed, so start from zero calls.
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    openSettings.mockClear();
+    try {
+      const rows = pressablesWith(determined(), "Άνοιγμα Ρυθμίσεων");
+      for (const row of rows) {
+        act(() => {
+          row.props.onPress();
+        });
+      }
+      expect(openSettings).toHaveBeenCalledTimes(2);
+    } finally {
+      openSettings.mockRestore();
+    }
   });
 });

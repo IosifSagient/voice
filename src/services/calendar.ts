@@ -66,33 +66,35 @@ async function resolveDefaultCalendarId(cache: boolean): Promise<string | null> 
     return cal.id;
   }
 
-  // Android — find any calendar that allows modification
+  // Android — the account's primary calendar if it's writable and shown, then
+  // any writable calendar that's shown. A hidden calendar would take the event
+  // and never display it, so it's never picked by default.
   const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
-  const writable = calendars.find((c) => c.allowsModifications);
+  const shownWritable = calendars.filter(
+    (c) => c.allowsModifications && c.isVisible !== false
+  );
+  const writable = shownWritable.find((c) => c.isPrimary) ?? shownWritable[0];
   if (writable) {
     if (cache) cachedCalendarId = writable.id;
     return writable.id;
   }
 
-  // Fallback: create a local VoiceNote calendar
+  // Fallback: create a local Ask Lisa calendar. Found again by id, never by name.
+  // Android takes the source as given: getSourcesAsync exists only on iOS.
   try {
-    const sources = await Calendar.getSourcesAsync();
-    const local = sources.find(
-      (s) => s.type === Calendar.SourceType.LOCAL || s.type === ('local' as string)
-    );
     const id = await Calendar.createCalendarAsync({
-      title: 'VoiceNote',
+      title: 'Ask Lisa',
       color: colors.calendarColor,
       entityType: Calendar.EntityTypes.EVENT,
-      sourceId: local?.id,
-      source: local ?? { isLocalAccount: true, name: 'VoiceNote', type: Calendar.SourceType.LOCAL },
-      name: 'voicenote',
+      source: { isLocalAccount: true, name: 'Ask Lisa', type: Calendar.SourceType.LOCAL },
+      name: 'asklisa',
       ownerAccount: 'personal',
       accessLevel: Calendar.CalendarAccessLevel.OWNER,
     });
     if (cache) cachedCalendarId = id;
     return id;
-  } catch {
+  } catch (err) {
+    console.error('[calendar:resolveDefaultCalendarId] could not create the local calendar', err);
     return null;
   }
 }

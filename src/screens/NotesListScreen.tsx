@@ -4,6 +4,7 @@ import {
   Alert,
   ActionSheetIOS,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
 } from "react-native";
@@ -181,6 +182,21 @@ export function NotesListScreen({ navigation }: Props) {
     };
     if (action !== "menu") {
       run(action);
+      return;
+    }
+    // Android has no action sheet, and its Alert holds at most three buttons:
+    // Back or a tap outside stands in for Άκυρο. No title, like the iOS sheet.
+    if (Platform.OS === "android") {
+      Alert.alert(
+        "",
+        undefined,
+        [
+          { text: "Αντιγραφή", onPress: () => run("copy") },
+          { text: "Κοινοποίηση", onPress: () => run("share") },
+          { text: "Διαγραφή", style: "destructive", onPress: () => run("delete") },
+        ],
+        { cancelable: true, onDismiss: () => setPendingAction(null) },
+      );
       return;
     }
     ActionSheetIOS.showActionSheetWithOptions(

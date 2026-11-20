@@ -6,7 +6,6 @@ import {
   FlatList,
   TextInput,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Alert,
 } from "react-native";
@@ -160,7 +159,7 @@ export function ChatScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView
       style={styles.kav}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       // The input keeps its chatDock margin at all times, so subtracting it here
       // lands the input exactly on the keyboard, with no keyboard state.
       keyboardVerticalOffset={headerHeight - chatDock}

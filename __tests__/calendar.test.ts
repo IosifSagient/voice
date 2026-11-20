@@ -1,5 +1,6 @@
 import * as Calendar from 'expo-calendar';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import {
   getPermissionStatus,
   listWritableCalendars,
@@ -135,4 +136,81 @@ test('a stale preferred calendar falls back without clearing the preference, and
   expect(eventId2).toBe('event-2');
   expect(mockCreateEvent).toHaveBeenNthCalledWith(2, 'cal-B', expect.anything());
   expect(isPreferredCalendarStale()).toBe(false);
+});
+
+// Android path of resolveDefaultCalendarId (below the iOS early return). No
+// preference is set, so every addReminder() resolves the default calendar.
+describe('addReminder on Android — default calendar', () => {
+  const mockGetSources = Calendar.getSourcesAsync as jest.Mock;
+  const mockCreateCalendar = Calendar.createCalendarAsync as jest.Mock;
+  let restoreOS: () => void;
+
+  beforeEach(() => {
+    restoreOS = jest.replaceProperty(Platform, 'OS', 'android').restore;
+    mockGetItem.mockResolvedValue(null);
+    mockCreateEvent.mockResolvedValue('event-1');
+  });
+  afterEach(() => restoreOS());
+
+  const add = () => addReminder({ text: 'x', due_date: '2026-07-10', all_day: true });
+
+  test('picks the visible, writable primary calendar over an earlier writable one', async () => {
+    mockGetCalendars.mockResolvedValueOnce([
+      { id: 'holidays', allowsModifications: false, isVisible: true, isPrimary: false },
+      { id: 'shared', allowsModifications: true, isVisible: true, isPrimary: false },
+      { id: 'primary', allowsModifications: true, isVisible: true, isPrimary: true },
+    ]);
+
+    await expect(add()).resolves.toBe('event-1');
+    expect(mockCreateEvent).toHaveBeenCalledWith('primary', expect.anything());
+    expect(mockGetDefaultCalendar).not.toHaveBeenCalled();
+  });
+
+  test('skips a hidden primary and takes the first visible writable calendar', async () => {
+    mockGetCalendars.mockResolvedValueOnce([
+      { id: 'hidden-primary', allowsModifications: true, isVisible: false, isPrimary: true },
+      { id: 'read-only', allowsModifications: false, isVisible: true, isPrimary: false },
+      { id: 'visible', allowsModifications: true, isVisible: true, isPrimary: false },
+    ]);
+
+    await expect(add()).resolves.toBe('event-1');
+    expect(mockCreateEvent).toHaveBeenCalledWith('visible', expect.anything());
+  });
+
+  test('with no visible writable calendar, creates the local Ask Lisa calendar without getSourcesAsync', async () => {
+    mockGetCalendars.mockResolvedValueOnce([
+      { id: 'read-only', allowsModifications: false, isVisible: true },
+      { id: 'hidden', allowsModifications: true, isVisible: false },
+    ]);
+    mockCreateCalendar.mockResolvedValueOnce('local-cal');
+
+    await expect(add()).resolves.toBe('event-1');
+    expect(mockGetSources).not.toHaveBeenCalled();
+    expect(mockCreateCalendar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Ask Lisa',
+        source: { isLocalAccount: true, name: 'Ask Lisa', type: 'local' },
+      }),
+    );
+    expect(mockCreateCalendar.mock.calls[0][0]).not.toHaveProperty('sourceId');
+    expect(mockCreateEvent).toHaveBeenCalledWith('local-cal', expect.anything());
+  });
+
+  test('a failed local calendar creation is logged with its tag and adds no event', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const failure = new Error('provider refused');
+      mockGetCalendars.mockResolvedValueOnce([]);
+      mockCreateCalendar.mockRejectedValueOnce(failure);
+
+      await expect(add()).resolves.toBeNull();
+      expect(mockCreateEvent).not.toHaveBeenCalled();
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        '[calendar:resolveDefaultCalendarId] could not create the local calendar',
+        failure,
+      );
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });

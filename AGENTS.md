@@ -323,7 +323,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads),
                 authErrorMessage.ts (Auth's Greek error text, mapped from the error's code),
                 starredReorder.ts (pure drag math for «Με αστέρι», worklets),
-                confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation)
+                confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation),
+                openSettingsLabel.ts (the open-settings button's text, per platform)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
@@ -496,8 +497,8 @@ Known deferred:
   no timeline set.
 - `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
   — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 119 suites / 1401 tests passing, 0 failures — ground truth as of
-  2026-11-02 (after Feature 11a); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 124 suites / 1489 tests passing, 0 failures — ground truth as of
+  2026-11-20 (after Android step 3); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 - `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no

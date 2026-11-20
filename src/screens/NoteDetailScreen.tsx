@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -7,6 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
 import { notesRepository } from "../services/notesRepository";
@@ -53,6 +56,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   const [showTranscript, setShowTranscript] = useState(false);
   const [snackbarSource, setSnackbarSource] = useState<SnackbarSource>("task");
   const insets = useSafeAreaInsets();
+  // Read on every platform (a hook can't be conditional); used only on Android.
+  const headerHeight = useHeaderHeight();
 
   const timestamp = note?.timestamp;
   useEffect(() => {
@@ -203,8 +208,25 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     );
   };
 
+  // automaticallyAdjustKeyboardInsets is iOS-only, and an edge-to-edge Android
+  // window doesn't resize for the keyboard. Android alone gets the avoiding
+  // view; iOS keeps the bare ScrollView.
+  const avoidKeyboardOnAndroid = (scroll: ReactElement) =>
+    Platform.OS === "android" ? (
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior="padding"
+        keyboardVerticalOffset={headerHeight}
+      >
+        {scroll}
+      </KeyboardAvoidingView>
+    ) : (
+      scroll
+    );
+
   return (
     <View style={styles.screen}>
+    {avoidKeyboardOnAndroid(
     <ScrollView
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -399,7 +421,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
           </View>
         </>
       )}
-    </ScrollView>
+    </ScrollView>,
+    )}
     <View
       testID="note-detail-snackbar"
       pointerEvents="box-none"
@@ -460,6 +483,7 @@ function ActionRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  keyboardAvoid: { flex: 1 },
   container: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.base,

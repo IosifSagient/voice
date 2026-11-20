@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import {
   AccessibilityInfo,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -77,7 +76,7 @@ function AuthForm() {
       <StatusBar style="light" />
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"

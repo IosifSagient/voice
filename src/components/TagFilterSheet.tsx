@@ -7,7 +7,6 @@ import {
   TextInput,
   ScrollView,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -71,7 +70,7 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
           (an absolutely-positioned panel would ignore that padding). */}
       <KeyboardAvoidingView
         style={styles.overlay}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         <Pressable
           style={styles.backdrop}

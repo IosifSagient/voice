@@ -8,7 +8,7 @@ import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
 import { getPermissionStatus, ensurePermission, scheduleReminder, cancelReminder } from '../src/services/notifications';
 import type { Note } from '../src/types/note';
-import { AccessibilityInfo, ActivityIndicator, Alert, AppState, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text } from 'react-native';
 import { deleteRecording } from '../src/services/recordingFiles';
 import { PressableScale } from '../src/components/PressableScale';
 import { NoteCard } from '../src/components/NoteCard';
@@ -1712,5 +1712,49 @@ describe('RecordScreen — recorder limits and feedback (6c)', () => {
       expect(renderer.root.findByType(RecordLevelMeter).props.reducedMotion).toBe(true);
       mockReducedMotion = false;
     });
+  });
+});
+
+// Android has no «Ρυθμίσεις iPhone»: the open-settings button names it plainly.
+describe('RecordScreen — open-settings label on Android', () => {
+  it('reads «Άνοιγμα Ρυθμίσεων» and opens the system settings', async () => {
+    const restoreOS = jest.replaceProperty(Platform, 'OS', 'android').restore;
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    openSettings.mockClear();
+    try {
+      setRecorderState({ permissionGranted: false, canAskAgain: false });
+      const renderer = await renderScreen();
+
+      expect(renderer.root.findAllByProps({ accessibilityLabel: 'Άνοιγμα Ρυθμίσεων iPhone' })).toHaveLength(0);
+      const action = renderer.root.findByProps({ testID: 'record-permission-action' });
+      expect(action.props.label).toBe('Άνοιγμα Ρυθμίσεων');
+      await act(async () => {
+        action.props.onPress();
+      });
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(mockRequestPermission).not.toHaveBeenCalled();
+    } finally {
+      openSettings.mockRestore();
+      restoreOS();
+    }
+  });
+
+  it('words the denied-permission explanation without iPhone', async () => {
+    const restoreOS = jest.replaceProperty(Platform, 'OS', 'android').restore;
+    try {
+      setRecorderState({ permissionGranted: false, canAskAgain: false });
+      const renderer = await renderScreen();
+      const status = renderer.root
+        .findByProps({ testID: 'record-status' })
+        .findAllByType(Text)
+        .flatMap((node) => React.Children.toArray(node.props.children))
+        .filter((child): child is string => typeof child === 'string')
+        .join('');
+      expect(status).toBe(
+        'Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις.'
+      );
+    } finally {
+      restoreOS();
+    }
   });
 });

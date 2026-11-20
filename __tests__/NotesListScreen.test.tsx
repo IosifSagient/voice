@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { Alert, ActionSheetIOS } from 'react-native';
+import { Alert, ActionSheetIOS, Platform } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { NotesListScreen } from '../src/screens/NotesListScreen';
+import * as noteActionsModule from '../src/hooks/useNoteActions';
 import { notesRepository } from '../src/services/notesRepository';
 import { removeReminder } from '../src/services/calendar';
 import { cancelReminder } from '../src/services/notifications';
@@ -436,5 +437,85 @@ describe('NotesListScreen — long-press delete cleans up child reminders', () =
 
     expect(mockRemoveReminder).not.toHaveBeenCalled();
     expect(mockCancelReminder).not.toHaveBeenCalled();
+  });
+});
+
+// Android has no ActionSheetManager: the long-press menu is an Alert with the
+// sheet's three actions, and Back or a tap outside stands in for Άκυρο.
+describe('NotesListScreen — long-press menu on Android', () => {
+  type MenuButton = { text: string; style?: string; onPress?: () => void };
+  type MenuOptions = { cancelable?: boolean; onDismiss?: () => void };
+
+  let restoreOS: () => void;
+  beforeEach(() => {
+    restoreOS = jest.replaceProperty(Platform, 'OS', 'android').restore;
+  });
+  afterEach(() => restoreOS());
+
+  async function openMenu(renderer: ReactTestRenderer) {
+    await act(async () => {
+      renderer.root.findByProps({ testID: 'notes-list-row' }).props.onLongPress();
+    });
+    const [title, message, buttons, options] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+    return {
+      title,
+      message,
+      buttons: buttons as MenuButton[],
+      options: options as MenuOptions,
+    };
+  }
+
+  it('opens an Alert with Αντιγραφή, Κοινοποίηση, Διαγραφή in order, not the action sheet', async () => {
+    mockListAll.mockResolvedValue([mkNote({ id: 'n1' })]);
+    const renderer = await renderScreen();
+
+    const menu = await openMenu(renderer);
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(actionSheetSpy).not.toHaveBeenCalled();
+    expect(menu.title).toBe('');
+    expect(menu.message).toBeUndefined();
+    expect(menu.buttons.map((b) => b.text)).toEqual(['Αντιγραφή', 'Κοινοποίηση', 'Διαγραφή']);
+    expect(menu.options.cancelable).toBe(true);
+  });
+
+  it('Διαγραφή opens the «Διαγραφή σημείωσης;» confirmation and deletes only once confirmed', async () => {
+    mockListAll.mockResolvedValue([mkNote({ id: 'n1' })]);
+    const renderer = await renderScreen();
+
+    const menu = await openMenu(renderer);
+    await act(async () => {
+      menu.buttons.find((b) => b.text === 'Διαγραφή')?.onPress?.();
+    });
+
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+    expect(alertSpy.mock.calls[1][0]).toBe('Διαγραφή σημείωσης;');
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    await confirmDelete();
+    expect(mockDelete).toHaveBeenCalledWith('n1');
+  });
+
+  it('onDismiss clears the pending action, as Άκυρο does on iOS', async () => {
+    const note = mkNote({ id: 'n1' });
+    mockListAll.mockResolvedValue([note]);
+    // Call-through spy: the screen hands the pending action's note to this hook.
+    const noteActionsSpy = jest.spyOn(noteActionsModule, 'useNoteActions');
+    try {
+      const renderer = await renderScreen();
+
+      const menu = await openMenu(renderer);
+      expect(noteActionsSpy).toHaveBeenLastCalledWith(note);
+
+      await act(async () => {
+        menu.options.onDismiss?.();
+      });
+
+      expect(noteActionsSpy).toHaveBeenLastCalledWith(null);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(mockDelete).not.toHaveBeenCalled();
+    } finally {
+      noteActionsSpy.mockRestore();
+    }
   });
 });
