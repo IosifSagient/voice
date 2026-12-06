@@ -24,18 +24,13 @@ import { AnimatedSearchInput } from "../components/AnimatedSearchInput";
 import { TagFilterButton } from "../components/TagFilterButton";
 import { TagFilterSheet } from "../components/TagFilterSheet";
 import { Snackbar } from "../components/Snackbar";
-import { duration } from "../config/motion";
 import { useFloatingBarLayout } from "../lib/floatingBar";
 import { groupNotesByDate } from "../lib/groupNotesByDate";
+import { planNoteEntry } from "../lib/noteEntryPlan";
 import { deriveTagChips, noteMatchesChip } from "../lib/noteTags";
 import type { Note } from "../types/note";
 import type { TagChip } from "../types/tags";
 import { colors, spacing } from "../config/theme";
-
-// How many rows, counted from the top, take part in the initial-mount /
-// pull-to-refresh stagger (ANIMATION_SPEC.md NOTES > Note Rows — Staggered
-// Entry). The spec gives no count; 8 is about one screenful.
-const STAGGERED_CARD_COUNT = 8;
 
 // What a row asked for: the long-press menu, or one of its entries directly
 // (a VoiceOver action).
@@ -88,26 +83,14 @@ export function NotesListScreen({ navigation }: Props) {
   const entryTokenRef = useRef(0);
 
   const computeEntryPlan = (newNotes: Note[], forceRestagger: boolean) => {
-    const plan = new Map<string, number>();
-    if (forceRestagger || !hasMountedRef.current) {
-      // Initial mount, or an explicit pull-to-refresh: stagger the first
-      // STAGGERED_CARD_COUNT cards regardless of whether their ids were
-      // already seen.
-      newNotes.slice(0, STAGGERED_CARD_COUNT).forEach((n, i) => {
-        plan.set(n.id, i * duration.cardEntryStagger);
-      });
-    } else {
-      // Incremental update (search-as-you-type, focus refetch): only a
-      // note id that has never appeared before gets an entrance, and it
-      // gets one with no stagger — a single new card, not a re-stagger of
-      // the whole list.
-      for (const n of newNotes) {
-        if (!seenNoteIdsRef.current.has(n.id)) plan.set(n.id, 0);
-      }
-    }
-    for (const n of newNotes) seenNoteIdsRef.current.add(n.id);
+    const { delays, seen } = planNoteEntry(
+      newNotes,
+      seenNoteIdsRef.current,
+      forceRestagger || !hasMountedRef.current,
+    );
+    seenNoteIdsRef.current = seen;
     hasMountedRef.current = true;
-    entryPlanRef.current = plan;
+    entryPlanRef.current = delays;
     entryTokenRef.current += 1;
   };
 
