@@ -62,7 +62,10 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint && npm test -- --silent",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },
   "jest": {
     "preset": "jest-expo",

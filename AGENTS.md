@@ -13,13 +13,56 @@ extract structured note (`gpt-4o-mini`, JSON) → `saveNote()` → render note c
 All OpenAI calls go through a Supabase Edge Function proxy (`src/services/openaiClient.ts`),
 authenticated with the user's Supabase session token — the OpenAI key is never on-device.
 
+## Commands
+
+```bash
+npm run start:dev   # Metro for the DEV build (sets APP_VARIANT=development), see the dev-build skill
+npm run check       # typecheck + lint + tests: run before every commit; the pre-push hook and CI run it
+npm test            # jest only
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint
+```
+
+`npm install` sets `core.hooksPath` to `.githooks/`, whose `pre-push` hook refuses a push when
+`npm run check` fails (`git push --no-verify` for emergencies only; CI still runs).
+
+## Workflow
+
+- **One branch per change** (`feature/…`, `fix/…`, `chore/…`, `refactor/…`), never commit straight to
+  `main`. Commit freely on the branch, one commit per plan step, with a message that says what and
+  why. The owner merges after device verification. CI (`.github/workflows/ci.yml`) runs
+  `npm run check` on every pull request and on `main`.
+- **Risky changes: spec → plan → tests → review.** Risky = db schema or stored data, reminders /
+  notifications / calendar, the note pipeline, auth / app-lock, share and deep links, the widget
+  contract, anything that could lose or corrupt a user's saved notes. Normal features: steps 1–2,
+  then implement. Typos and small fixes: skip.
+  1. `/new-spec <name>` creates `specs/NNN-name.md` from `specs/_TEMPLATE.md`; the owner writes goal,
+     constraints, out of scope, acceptance criteria. (Optional: `/review-spec-draft`.)
+  2. `/plan-spec specs/NNN-…md` writes the plan into the spec and **stops**; the owner approves.
+  3. `/implement-spec specs/NNN-…md`: tests first, then code, one commit per step.
+  4. `/review-spec specs/NNN-…md`: `spec-checker`, `adversary` and `security-reviewer`
+     (`.claude/agents/`, this app's versions) review in parallel and report; the owner decides what
+     to fix.
+- If a spec exists for the task, it is the source of truth. Don't invent behaviour: add to
+  "Open questions".
+- The spec skills live in the owner's global `~/.claude/skills/`; the reviewer agents in
+  `.claude/agents/` are this app's own and override the global ones.
+
 ## Installed skills
 
-Skills in `.claude/skills/` are advisory. AGENTS.md, `src/ANIMATION_SPEC.md`,
-`DESIGN_SPEC.md`, and the current task prompt always override them. Regardless of
-what a skill says:
+Project skills (written for this repo, kept up to date with it):
 
-- Never commit. The developer commits after device verification.
+- `add-feature`: build bottom-up through the layers, with the definition of done
+- `db-change`: schema changes, `user_version` gates, FTS sync, migration tests
+- `testing`: where tests go, db/hook/render test patterns, what every change covers
+- `reminders`: notifications, calendar, widget and the single completion path
+- `dev-build`: the DEV/PREVIEW/PROD variants and when a new dev build is needed
+- `release`: version, EAS build and submit
+
+Vendored skills (`.claude/skills/VENDORED.md`, do not edit) and all skills are advisory.
+AGENTS.md, `src/ANIMATION_SPEC.md`, `DESIGN_SPEC.md`, and the current task prompt always
+override them. Regardless of what a skill says:
+
 - Never install or propose packages unless the task prompt asks.
 - Never write files outside the task prompt's declared scope. Design decisions go
   into `DESIGN_SPEC.md`, not `MOBILE-DESIGN.md`, `design-baseline.json`, or new theme
@@ -472,7 +515,7 @@ Definition of done — every feature checks:
 - [ ] Every new file lives in ONE layer, with no upward imports.
 - [ ] Types end-to-end, no `any` in the pipeline.
 - [ ] Reuses the existing error-handling pattern — doesn't invent a new one.
-- [ ] Test suite (`npm test`) is green.
+- [ ] `npm run check` (typecheck + lint + tests) is green.
 - [ ] No dead code or leftover scaffolding from the attempt.
 
 ## Testing
@@ -495,8 +538,8 @@ Known deferred:
 - `react-test-renderer` (used by every render test) is deprecated as of React 19;
   the eventual migration target is `@testing-library/react-native` — not started,
   no timeline set.
-- `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
-  — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
+- `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
+  `npm run typecheck` reports 0 errors. Any error is a regression.
 - `npx jest` baseline: 124 suites / 1489 tests passing, 0 failures — ground truth as of
   2026-11-20 (after Android step 3); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
