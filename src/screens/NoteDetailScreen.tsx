@@ -12,8 +12,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
-import { notesRepository } from "../services/notesRepository";
-import { applyReminderDiff } from "../hooks/reminderDiff";
 import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { useNote } from "../hooks/useNote";
@@ -21,6 +19,7 @@ import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
+import { useSaveNote } from "../hooks/useSaveNote";
 import { ActionButton } from "../components/ActionButton";
 import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
@@ -96,6 +95,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     dismissSnackbar: dismissCopySnackbar,
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
+  const { saveNote } = useSaveNote(setNote);
 
   // One snackbar, so a new message replaces the one showing. Replacing an undo
   // also drops its target, so a stale Αναίρεση can't fire later.
@@ -142,9 +142,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
 
   const saveEdit = async () => {
     if (!draft) return;
-    const diff = await notesRepository.save(draft);
-    await applyReminderDiff(diff, draft.id);
-    setNote(draft);
+    // A failed write keeps the draft open, so nothing typed is lost.
+    if (!(await saveNote(draft))) return;
     setDraft(null);
     setMode("view");
   };

@@ -236,6 +236,62 @@ describe("NoteDetailScreen — saveEdit applies the reminder diff", () => {
   });
 });
 
+describe("NoteDetailScreen — saveEdit failures", () => {
+  const consoleErrorSpy = jest.spyOn(console, "error");
+
+  beforeEach(() => {
+    consoleErrorSpy.mockImplementation(() => {});
+  });
+
+  afterAll(() => {
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("stays in edit mode, touches no reminder and logs when the save fails", async () => {
+    mockGet.mockResolvedValue(mkNote());
+    mockSave.mockRejectedValue(new Error("disk full"));
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-edit" }).props.onPress();
+    });
+    await act(async () => {
+      await renderer.root.findByProps({ testID: "note-detail-save" }).props.onPress();
+    });
+
+    expect(renderedText(renderer)).toContain("Αποθήκευση");
+    expect(mockRemoveReminder).not.toHaveBeenCalled();
+    expect(mockCancelReminder).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      "[useSaveNote:saveNote] save failed",
+      expect.any(Error),
+    );
+  });
+
+  it("returns to view mode when the note saved but a reminder update failed", async () => {
+    mockGet.mockResolvedValue(mkNote());
+    mockSave.mockResolvedValue({
+      removed: [{ calendarEventId: "cal-1", notificationId: null }],
+      changed: [],
+    });
+    mockRemoveReminder.mockRejectedValueOnce(new Error("calendar gone"));
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-edit" }).props.onPress();
+    });
+    await act(async () => {
+      await renderer.root.findByProps({ testID: "note-detail-save" }).props.onPress();
+    });
+
+    expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      "[useSaveNote:saveNote] reminders failed",
+      expect.any(Error),
+    );
+  });
+});
+
 describe("NoteDetailScreen — transcript edit regenerates summary/tags only", () => {
   it("does not touch existing action items or their reminders on a transcript-only save", async () => {
     const existingActionItems = [
