@@ -16,8 +16,8 @@ export type Note = {
   timestamp: number;
   summary: string;
   people: string[];
-  topics: string[];       // general subjects/entities mentioned (includes organizations)
-  decisions: string[];    // kept for old notes; new extractions produce []
+  topics: string[]; // general subjects/entities mentioned (includes organizations)
+  decisions: string[]; // kept for old notes; new extractions produce []
   action_items: ActionItem[];
   transcript: string;
   openActionCount?: number;
@@ -36,7 +36,7 @@ export type ReminderIds = {
 // action item's reminders across an edit-save.
 export type UpdateNoteDiff = {
   removed: ReminderIds[];
-  changed: Array<ReminderIds & { id: string; item: ActionItem }>;
+  changed: (ReminderIds & { id: string; item: ActionItem })[];
 };
 
 // One row of the notes list's flat FlatList data array, after grouping notes
@@ -44,8 +44,7 @@ export type UpdateNoteDiff = {
 // note, so renderItem/keyExtractor can switch on `type` without touching db/
 // or service types.
 export type NoteListItem =
-  | { type: "header"; key: string; label: string }
-  | { type: "note"; key: string; note: Note };
+  { type: "header"; key: string; label: string } | { type: "note"; key: string; note: Note };
 
 // Deep-copies a Note so edits to the draft never mutate the displayed note.
 // Lists every field explicitly so TypeScript flags a missing copy if Note gains a field.

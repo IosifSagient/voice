@@ -52,13 +52,7 @@ export function FollowUpRow({ item, task, now, onToggleCalendar, onComplete, onD
       accessible={false}
       onLongPress={onDelete ? handleLongPress : undefined}
     >
-      {onComplete ? (
-        <Pressable
-          style={styles.checkbox}
-          onPress={onComplete}
-          hitSlop={8}
-        />
-      ) : null}
+      {onComplete ? <Pressable style={styles.checkbox} onPress={onComplete} hitSlop={8} /> : null}
       <View style={styles.textCol}>
         <Text style={styles.action}>{item.text}</Text>
         {meta && (meta.date || meta.rest) ? (

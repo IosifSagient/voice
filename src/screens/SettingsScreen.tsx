@@ -1,9 +1,10 @@
-import { View, Text, ScrollView, Switch, StyleSheet, Alert, Platform, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { HomeSectionLabel } from '../components/HomeSectionLabel';
-import { PressableScale } from '../components/PressableScale';
-import { colors, spacing, type } from '../config/theme';
-import type { CalendarOption } from '../types/calendar';
+import { View, Text, ScrollView, Switch, StyleSheet, Alert, Platform, Linking } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { HomeSectionLabel } from "../components/HomeSectionLabel";
+import { PressableScale } from "../components/PressableScale";
+import { colors, spacing, type } from "../config/theme";
+import { openSettingsLabel } from "../lib/openSettingsLabel";
+import type { CalendarOption } from "../types/calendar";
 
 type Props = {
   lockAvailable: boolean;
@@ -46,10 +47,12 @@ export function SettingsScreen({
   notificationCanAskAgain,
   onRequestNotificationPermission,
 }: Props) {
+  const settingsLabel = openSettingsLabel();
+
   function handleSignOut() {
-    Alert.alert('Αποσύνδεση;', undefined, [
-      { text: 'Άκυρο', style: 'cancel' },
-      { text: 'Αποσύνδεση', style: 'destructive', onPress: onSignOut },
+    Alert.alert("Αποσύνδεση;", undefined, [
+      { text: "Άκυρο", style: "cancel" },
+      { text: "Αποσύνδεση", style: "destructive", onPress: onSignOut },
     ]);
   }
 
@@ -70,9 +73,7 @@ export function SettingsScreen({
               />
             </View>
           </View>
-          <Text style={styles.hint}>
-            Απαιτεί επαλήθευση κατά την επιστροφή στην εφαρμογή.
-          </Text>
+          <Text style={styles.hint}>Απαιτεί επαλήθευση κατά την επιστροφή στην εφαρμογή.</Text>
         </>
       )}
 
@@ -97,14 +98,14 @@ export function SettingsScreen({
             <>
               <View style={styles.rows}>
                 <ActionRow
-                  label="Άνοιγμα Ρυθμίσεων iPhone"
-                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για το ημερολόγιο"
+                  label={settingsLabel}
+                  accessibilityLabel={`${settingsLabel} για το ημερολόγιο`}
                   onPress={() => Linking.openSettings()}
                 />
               </View>
               <Text style={styles.hint}>
-                Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχες επιλέξει
-                «Προσθήκη συμβάντων μόνο», μετράει ως περιορισμένη πρόσβαση.
+                Η επιλογή ημερολογίου απαιτεί πλήρη πρόσβαση. Αν είχες επιλέξει «Προσθήκη συμβάντων
+                μόνο», μετράει ως περιορισμένη πρόσβαση.
               </Text>
             </>
           )}
@@ -119,9 +120,7 @@ export function SettingsScreen({
             </Text>
           )}
           {calendars.length === 0 ? (
-            <Text style={styles.hint}>
-              Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής.
-            </Text>
+            <Text style={styles.hint}>Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής.</Text>
           ) : (
             <View style={styles.rows}>
               {calendars.map((cal) => {
@@ -166,10 +165,10 @@ export function SettingsScreen({
         </>
       )}
 
-      {Platform.OS === 'ios' && (
+      {Platform.OS === "ios" && (
         <Text style={styles.hint}>
-          Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις
-          Ρυθμίσεις iPhone → Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
+          Δεν βλέπεις το Google Calendar; Πρόσθεσε τον λογαριασμό Google στις Ρυθμίσεις iPhone →
+          Εφαρμογές → Ημερολόγιο → Λογαριασμοί.
         </Text>
       )}
 
@@ -194,13 +193,15 @@ export function SettingsScreen({
             <>
               <View style={styles.rows}>
                 <ActionRow
-                  label="Άνοιγμα Ρυθμίσεων iPhone"
-                  accessibilityLabel="Άνοιγμα Ρυθμίσεων iPhone για τις ειδοποιήσεις"
+                  label={settingsLabel}
+                  accessibilityLabel={`${settingsLabel} για τις ειδοποιήσεις`}
                   onPress={() => Linking.openSettings()}
                 />
               </View>
               <Text style={styles.hint}>
-                Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.
+                {Platform.OS === "android"
+                  ? "Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις."
+                  : "Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone."}
               </Text>
             </>
           )}
@@ -266,14 +267,14 @@ const styles = StyleSheet.create({
   },
   rowTarget: {
     minHeight: ROW_MIN_HEIGHT,
-    justifyContent: 'center',
+    justifyContent: "center",
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   rowContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: spacing.md,
     paddingVertical: spacing.md,
   },
@@ -293,8 +294,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   calendarRowMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
     flexShrink: 1,
   },

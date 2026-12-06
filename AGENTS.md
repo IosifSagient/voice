@@ -13,13 +13,57 @@ extract structured note (`gpt-4o-mini`, JSON) → `saveNote()` → render note c
 All OpenAI calls go through a Supabase Edge Function proxy (`src/services/openaiClient.ts`),
 authenticated with the user's Supabase session token — the OpenAI key is never on-device.
 
+## Commands
+
+```bash
+npm run start:dev   # Metro for the DEV build (sets APP_VARIANT=development), see the dev-build skill
+npm run check       # typecheck + lint + format check + tests: before every commit; pre-push hook and CI run it
+npm run format      # Prettier, rewrites files
+npm test            # jest only
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint, fails on any warning
+```
+
+`npm install` sets `core.hooksPath` to `.githooks/`, whose `pre-push` hook refuses a push when
+`npm run check` fails (`git push --no-verify` for emergencies only; CI still runs).
+
+## Workflow
+
+- **One branch per change** (`feature/…`, `fix/…`, `chore/…`, `refactor/…`), never commit straight to
+  `main`. Commit freely on the branch, one commit per plan step, with a message that says what and
+  why. The owner merges after device verification. CI (`.github/workflows/ci.yml`) runs
+  `npm run check` on every pull request and on `main`.
+- **Risky changes: spec → plan → tests → review.** Risky = db schema or stored data, reminders /
+  notifications / calendar, the note pipeline, auth / app-lock, share and deep links, the widget
+  contract, anything that could lose or corrupt a user's saved notes. Normal features: steps 1–2,
+  then implement. Typos and small fixes: skip.
+  1. `/new-spec <name>` creates `specs/NNN-name.md` from `specs/_TEMPLATE.md`; the owner writes goal,
+     constraints, out of scope, acceptance criteria. (Optional: `/review-spec-draft`.)
+  2. `/plan-spec specs/NNN-…md` writes the plan into the spec and **stops**; the owner approves.
+  3. `/implement-spec specs/NNN-…md`: tests first, then code, one commit per step.
+  4. `/review-spec specs/NNN-…md`: `spec-checker`, `adversary` and `security-reviewer`
+     (`.claude/agents/`, this app's versions) review in parallel and report; the owner decides what
+     to fix.
+- If a spec exists for the task, it is the source of truth. Don't invent behaviour: add to
+  "Open questions".
+- The spec skills live in the owner's global `~/.claude/skills/`; the reviewer agents in
+  `.claude/agents/` are this app's own and override the global ones.
+
 ## Installed skills
 
-Skills in `.claude/skills/` are advisory. AGENTS.md, `src/ANIMATION_SPEC.md`,
-`DESIGN_SPEC.md`, and the current task prompt always override them. Regardless of
-what a skill says:
+Project skills (written for this repo, kept up to date with it):
 
-- Never commit. The developer commits after device verification.
+- `add-feature`: build bottom-up through the layers, with the definition of done
+- `db-change`: schema changes, `user_version` gates, FTS sync, migration tests
+- `testing`: where tests go, db/hook/render test patterns, what every change covers
+- `reminders`: notifications, calendar, widget and the single completion path
+- `dev-build`: the DEV/PREVIEW/PROD variants and when a new dev build is needed
+- `release`: version, EAS build and submit
+
+Vendored skills (`.claude/skills/VENDORED.md`, do not edit) and all skills are advisory.
+AGENTS.md, `src/ANIMATION_SPEC.md`, `DESIGN_SPEC.md`, and the current task prompt always
+override them. Regardless of what a skill says:
+
 - Never install or propose packages unless the task prompt asks.
 - Never write files outside the task prompt's declared scope. Design decisions go
   into `DESIGN_SPEC.md`, not `MOBILE-DESIGN.md`, `design-baseline.json`, or new theme
@@ -141,8 +185,9 @@ barrel; do not add a second data layer.
 
 - `connection.js` — schema (`notes`, `action_items`, `notes_fts`), `migrate()`,
   `backfill()`, `getDb()` / `initDb()`.
-- `shared.js` — pure helpers: `parseDueDate`, `normalizeAndDedupeNames`, `stemKey`,
-  `canonicalizeTopics`, `hydrateNote`.
+- `shared.js` — row helpers: `parseDueDate`, `hydrateNote`. The tag-key helpers
+  (`normalizeAndDedupeNames`, `stemKey`, `canonicalizeTopics`) are pure and live in
+  `lib/tagKeys.ts`, shared with the notes-list filter.
 - `fts.js` — `searchNotes`, `searchNotesInRange` (FTS5 query build + execute),
   `searchNotesLiteral` (substring fallback behind the agent's clarification path).
 - `notesRead.js` — `getNote`, `getRecentNotes`, `getNotesByDateRange`,
@@ -182,7 +227,7 @@ read it.
    delete+insert the FTS row alongside the base-table write.
 2. **Topic tag lookup** (`getNotesByTag('topic', value)`) — no SQL LIKE/FTS
    involved. Fetches candidate notes, then matches in JS via `stemKey`
-   (`db/shared.js`): every stemmed word of the query must be a subset of the
+   (`lib/tagKeys.ts`): every stemmed word of the query must be a subset of the
    stemmed word set of a stored topic tag.
 3. **Person tag lookup** (`getNotesByTag('person', value)`) — raw SQL
    `LIKE '%"key":"<value-key>"%'` against `people_normalized_json`. Depends on
@@ -192,10 +237,10 @@ read it.
 
 Each note stores people twice: `people_json` (display strings, honorifics stripped)
 and `people_normalized_json` — an array of `{key, display}` objects, where `key` is
-the accent-free/lowercase/final-sigma-folded dedup key (`src/normalizeName.ts`) and
+the accent-free/lowercase/final-sigma-folded dedup key (`src/lib/normalizeName.ts`) and
 `display` is the cleaned name shown in the UI. The person-tag LIKE match above
 **depends on `key` serializing as the first field of the object.** Both the write
-site (`normalizeAndDedupeNames` in `db/shared.js`) and the read site
+site (`normalizeAndDedupeNames` in `lib/tagKeys.ts`) and the read site
 (`getNotesByTag` in `db/notesRead.js`) carry a comment noting this — do not reorder
 those fields without checking both.
 
@@ -274,9 +319,10 @@ never a separate flag or `NODE_ENV` check.
 write fails and never reject; failures after the write are logged.
 
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
-`scheduleReminder` / `cancelReminder` are called only from hooks or screens
+`scheduleReminder` / `cancelReminder` are called only from hooks
 (`useNotificationSettings`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
-`PipelineRunProvider`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
+`PipelineRunProvider`, `useDeleteNote`, `src/hooks/reminderDiff.ts`, which `useSaveNote` and
+`useRegenerateSummary` run after a save) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
 `calendar_event_id`) so the *caller* can cancel the device-side reminder; `db/`
@@ -293,7 +339,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 of it), reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useAllTasks, useHomeCompletion,
                 useRefreshOnActive, useNoteActionItems, useNotificationSettings,
-                useAgentChat, useAuth, useAppLock, useNote
+                useAgentChat, useAuth, useAppLock, useNote, useNotesList (the Notes
+                list's notes, chip snapshot, load/search/refresh and entry plan),
+                useSaveNote (NoteDetail's edit save + reminder diff)
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale, StarButton,
@@ -317,18 +365,20 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 tasks.ts, calendar.ts, navigation.ts, pipeline.ts (PipelinePhase,
                 RetryableRun, PipelineMessage)
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
-                greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
+                greekStem.ts (stemGreekTerm), normalizeName.ts (honorific stripping +
+                name dedup key), tagKeys.ts (stemKey, normalizeAndDedupeNames,
+                canonicalizeTopics), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
                 useKeyboardVisible.ts, avatarInitial.ts,
                 markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads),
                 authErrorMessage.ts (Auth's Greek error text, mapped from the error's code),
                 starredReorder.ts (pure drag math for «Με αστέρι», worklets),
-                confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation)
+                confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation),
+                openSettingsLabel.ts (the open-settings button's text, per platform),
+                noteEntryPlan.ts (which Notes rows animate in, and their stagger)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
-  normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
-                     db/notesRead.js)
   /db         — expo-sqlite persistence, split by responsibility (see Persistence
                 above); import ONLY via "../db"
 ```
@@ -352,9 +402,13 @@ NEVER from a layer above. Layers, top to bottom:
   screens
   hooks             components
   services
-  lib
-  config   types   db/     ← foundation, import nothing upward
+  db/
+  lib               ← helpers: import only config, types and other lib files
+  config   types    ← foundation, import nothing from /src
 ```
+
+The import directions (and "db/ only through its barrel") are enforced by
+`import/no-restricted-paths` in `eslint.config.js`; `npm run check` fails on a violation.
 
 Hard invariants — a violation is a BUG, not a style choice:
 
@@ -366,7 +420,9 @@ Hard invariants — a violation is a BUG, not a style choice:
   They import `services`, `types`, `config` — NEVER a component or screen.
 - `services` NEVER import a hook, component, or screen. They orchestrate lib + db/
   and return typed results, framework-agnostic.
-- `config` / `types` / `db/` import nothing else from /src (`db/` may use types).
+- `db/` imports only `config`, `types` and pure `lib` helpers (text normalization,
+  stemming, tag keys). `lib` NEVER imports `db/`, a service, a hook, a component or a
+  screen; `config` / `types` import nothing else from /src.
 - Never use `useBottomTabBarHeight`: the custom tab bar doesn't report its height, so
   it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,
@@ -431,7 +487,8 @@ Hard invariants — a violation is a BUG, not a style choice:
   screen would unmount the recorder); the next background after it ends does. Nothing
   else may defer the lock.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
-  modal open) — anything touching the pipeline belongs in a hook.
+  modal open) — anything touching the pipeline belongs in a hook. A screen NEVER imports a
+  service or `db/` (not even the barrel): its data comes through hooks, and lint enforces it.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
   `expo-calendar` equivalents) is HOOKS-ONLY — see Notifications above.
 - notesRepository's six task-affecting write methods (`create`, `save`, `delete`,
@@ -445,6 +502,56 @@ v1 in `src/types/widget.ts` is a cross-language contract with
 `targets/widget/WidgetSnapshot.swift`.
 
 If you spot a violation, fix it; don't preserve it.
+
+## Code style
+
+Formatting is Prettier's job (`.prettierrc.json`: width 100, double quotes, semicolons, trailing
+commas); `npm run format` fixes it and `npm run check` refuses unformatted code. Lint runs with
+`--max-warnings 0`. Don't hand-format and don't argue with either tool: if a rule is wrong for a
+case, disable it on that line with a comment saying why.
+
+**Naming**
+- Components and screens: `PascalCase.tsx`, one exported component per file, named after the file.
+  Hooks: `useThing.ts(x)`. Everything else: `camelCase.ts`.
+- Named exports only, no `export default`.
+- Booleans read as questions (`isRecording`, `hasMessages`, `canSave`); handlers are `handleX`
+  inside a component and `onX` as props.
+- Module constants `UPPER_SNAKE_CASE`; UI strings shown to the user are Greek, everything in code
+  (identifiers, comments, logs) is English.
+
+**Types**
+- `type`, not `interface`. A component's props are a local `type Props`.
+- No `any`. Use `unknown` and narrow; a cast needs a comment saying why it's safe.
+- `T[]`, not `Array<T>`. `import type` for type-only imports.
+
+**Components and screens**
+- `export function Name(props: Props)`, not arrow-function components.
+- File order: imports → constants → `type Props` → the component → small private subcomponents →
+  `StyleSheet.create` at the bottom. Values from `theme.ts` only.
+- A screen reads like a table of contents: hooks at the top, handlers, then JSX. When a screen grows
+  past ~300 lines, move logic into a hook and repeated JSX into a component, not into helper
+  functions inside the screen file.
+- Keep JSX shallow: a conditional block of more than a few lines becomes a named component.
+- `useCallback`/`useMemo` only where identity matters (props of memoized children, effect deps,
+  list `renderItem`); don't wrap everything.
+
+**Functions**
+- One job per function, named for what it does. Prefer early returns to nested `if`s.
+- Pure logic (formatting, grouping, parsing, date math) lives in `lib/` as plain functions with a
+  test, not inside a component or hook.
+- No magic numbers or strings: timings, limits and keys are named constants in `config/` (or at
+  the top of the file when only that file uses them).
+
+**Errors and logs**
+- `console.error("[module:function] what failed", err)` on every caught error. The module is the
+  file name, the function the enclosing function or handler.
+- `console.log` only behind `__DEV__`. Never log transcripts, note text, names or tokens outside
+  `__DEV__`.
+- Never swallow an error silently: log it, or comment why ignoring it is correct.
+
+**Comments**
+- Explain *why* (a constraint, a platform bug, a decision), never *what* the next line does.
+  Delete a comment that only restates the code.
 
 ## Adding a feature (build bottom-up)
 
@@ -471,7 +578,7 @@ Definition of done — every feature checks:
 - [ ] Every new file lives in ONE layer, with no upward imports.
 - [ ] Types end-to-end, no `any` in the pipeline.
 - [ ] Reuses the existing error-handling pattern — doesn't invent a new one.
-- [ ] Test suite (`npm test`) is green.
+- [ ] `npm run check` (typecheck + lint + tests) is green.
 - [ ] No dead code or leftover scaffolding from the attempt.
 
 ## Testing
@@ -494,14 +601,12 @@ Known deferred:
 - `react-test-renderer` (used by every render test) is deprecated as of React 19;
   the eventual migration target is `@testing-library/react-native` — not started,
   no timeline set.
-- `tsc --noEmit` has 6 expected errors, all in `supabase/functions/openai-proxy/index.ts`
-  — a Deno-runtime file not covered by this project's tsconfig; not a regression signal.
-- `npx jest` baseline: 119 suites / 1401 tests passing, 0 failures — ground truth as of
-  2026-11-02 (after Feature 11a); a future run producing a different count signals drift to investigate.
+- `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
+  `npm run typecheck` reports 0 errors. Any error is a regression.
+- `npx jest` baseline: 129 suites / 1527 tests passing, 0 failures — ground truth as of
+  2026-12-06 (after spec 001, notes data hooks); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
-- `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no
-  dedicated screen-level test.
 
 ## Rules — DO NOT
 

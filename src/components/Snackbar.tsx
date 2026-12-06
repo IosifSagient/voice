@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, Pressable, StyleSheet } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { colors, spacing, type, radii, snackbar } from "../config/theme";
 import { duration, easing } from "../config/motion";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";

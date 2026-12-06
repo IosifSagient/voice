@@ -6,7 +6,6 @@ import {
   FlatList,
   TextInput,
   KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Alert,
 } from "react-native";
@@ -116,15 +115,18 @@ export function ChatScreen({ navigation }: Props) {
     });
   }, [navigation, hasMessages, confirmNewConversation]);
 
-  const handleSelectCandidate = (candidate: LiteralMatchCandidate) => {
-    send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
-  };
-  const handleNoneOfThese = () => {
+  const handleSelectCandidate = useCallback(
+    (candidate: LiteralMatchCandidate) => {
+      send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
+    },
+    [send],
+  );
+  const handleNoneOfThese = useCallback(() => {
     send("Καμία από αυτές.");
-  };
-  const handleRetryDifferently = () => {
+  }, [send]);
+  const handleRetryDifferently = useCallback(() => {
     inputRef.current?.focus();
-  };
+  }, []);
 
   const handleSend = () => {
     const text = input.trim();
@@ -154,13 +156,13 @@ export function ChatScreen({ navigation }: Props) {
         )}
       </View>
     ),
-    [handleSelectCandidate, handleNoneOfThese, handleRetryDifferently, onLongPress, markAppeared]
+    [handleSelectCandidate, handleNoneOfThese, handleRetryDifferently, onLongPress, markAppeared],
   );
 
   return (
     <KeyboardAvoidingView
       style={styles.kav}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       // The input keeps its chatDock margin at all times, so subtracting it here
       // lands the input exactly on the keyboard, with no keyboard state.
       keyboardVerticalOffset={headerHeight - chatDock}
@@ -174,9 +176,7 @@ export function ChatScreen({ navigation }: Props) {
         keyExtractor={(_, i) => String(i)}
         contentContainerStyle={[styles.list, !hasMessages && styles.listEmpty]}
         // Scroll (ANIMATION_SPEC.md CHAT): a jump under reduced motion.
-        onContentSizeChange={() =>
-          listRef.current?.scrollToEnd({ animated: !reducedMotion })
-        }
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: !reducedMotion })}
         onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
         ItemSeparatorComponent={MessageGap}
         ListEmptyComponent={

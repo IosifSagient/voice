@@ -22,7 +22,13 @@ function mkNote(overrides: Partial<Note> = {}): Note {
     topics: [],
     decisions: [],
     action_items: [
-      { id: "a1", text: "Τηλέφωνο στον Νίκο", due_date: "2026-11-04", due_time: "10:00", all_day: false },
+      {
+        id: "a1",
+        text: "Τηλέφωνο στον Νίκο",
+        due_date: "2026-11-04",
+        due_time: "10:00",
+        all_day: false,
+      },
       { id: "a2", text: "Προσφορά στην Ελένη", due_date: "2026-11-06" },
     ],
     ...overrides,
@@ -32,7 +38,9 @@ function mkNote(overrides: Partial<Note> = {}): Note {
 function render(note: Note = mkNote()) {
   let renderer!: ReactTestRenderer;
   act(() => {
-    renderer = create(React.createElement(NoteCard, { note, now: NOW, onToggleCalendar: jest.fn() }));
+    renderer = create(
+      React.createElement(NoteCard, { note, now: NOW, onToggleCalendar: jest.fn() }),
+    );
   });
   return renderer;
 }
@@ -123,14 +131,21 @@ describe("NoteCard — accessibility and press feedback (Record 5c)", () => {
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(
-        React.createElement(NoteCard, { note: mkNote(), now: NOW, onToggleCalendar: jest.fn(), onOpen }),
+        React.createElement(NoteCard, {
+          note: mkNote(),
+          now: NOW,
+          onToggleCalendar: jest.fn(),
+          onOpen,
+        }),
       );
     });
     return { renderer, onOpen };
   }
 
   function hostOpen(renderer: ReactTestRenderer) {
-    return renderer.root.findAll((n) => typeof n.type === "string" && n.props.testID === "note-card-open")[0];
+    return renderer.root.findAll(
+      (n) => typeof n.type === "string" && n.props.testID === "note-card-open",
+    )[0];
   }
 
   it("makes the summary area the open-note button, «Άνοιγμα σημείωσης» plus the summary", () => {

@@ -19,8 +19,7 @@ export function formatTaskMetaParts(
   task: TaskWithContext,
   now: Date,
 ): { date: string | null; rest: string } {
-  const time =
-    !task.allDay && task.dueTime ? task.dueTime.replace(/^(\d):/, "0$1:") : null;
+  const time = !task.allDay && task.dueTime ? task.dueTime.replace(/^(\d):/, "0$1:") : null;
   return {
     date: task.dueDate ? dateLabel(task.dueDate, now) : null,
     rest: [task.notePeople[0], time].filter(Boolean).join(SEPARATOR),

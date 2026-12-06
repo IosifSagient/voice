@@ -10,8 +10,8 @@ import {
   ActivityIndicator,
   TextInput,
   KeyboardAvoidingView,
-  Platform,
   Linking,
+  Platform,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -43,6 +43,7 @@ import {
 } from "../config/motion";
 import { MAX_TAKE_MS, TAKE_WARNING_MS } from "../config/recording";
 import { formatElapsed } from "../lib/dateFormat";
+import { openSettingsLabel } from "../lib/openSettingsLabel";
 import { useReducedMotionPreference } from "../lib/useReducedMotionPreference";
 
 const CHROME_MAX_FONT_SCALE = 1.3;
@@ -86,7 +87,13 @@ const ANNOUNCEMENTS: Partial<Record<Status, string>> = {
 // Recording): mic<->stop, 200ms, instant under reduced motion. Stays inline
 // with the button — tightly coupled to isRecording, same reasoning as the
 // morph below.
-function RecordIcon({ isRecording, reducedMotion }: { isRecording: boolean; reducedMotion: boolean }) {
+function RecordIcon({
+  isRecording,
+  reducedMotion,
+}: {
+  isRecording: boolean;
+  reducedMotion: boolean;
+}) {
   const micOpacity = useSharedValue(isRecording ? 0 : 1);
   const stopOpacity = useSharedValue(isRecording ? 1 : 0);
 
@@ -141,7 +148,10 @@ function RecordingTimerText({
   return (
     <Animated.View style={[styles.statusRow, style]}>
       {paused ? null : <View testID="record-dot" style={styles.recordingDot} />}
-      <Text style={[styles.statusText, styles.timerText]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+      <Text
+        style={[styles.statusText, styles.timerText]}
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+      >
         {paused ? "Η ηχογράφηση διακόπηκε · " : "Ηχογράφηση "}
         {formatElapsed(elapsed)}
       </Text>
@@ -261,7 +271,7 @@ export function RecordScreen({ navigation }: Props) {
   // recording (rounded square), instant under reduced motion. Stays inline —
   // tightly coupled to the open take (recording or paused).
   const morphRadius = useSharedValue(
-    takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle
+    takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle,
   );
 
   useEffect(() => {
@@ -283,7 +293,7 @@ export function RecordScreen({ navigation }: Props) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await start();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[RecordScreen:handleStart] failed to start recording", err);
       setStartError("Δεν ήταν δυνατή η έναρξη της ηχογράφησης.");
     }
@@ -324,6 +334,9 @@ export function RecordScreen({ navigation }: Props) {
     if (!isRecording || elapsedMs < MAX_TAKE_MS || AppState.currentState !== "active") return;
     if (!stoppingRef.current) autoStoppedRef.current = true;
     handleStop();
+    // Runs on the tick that crosses the limit, with that render's handleStop;
+    // re-running whenever handleStop is recreated (every render) would not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording, elapsedMs]);
 
   // Discarding loses the take, so it always asks first. `after` runs once the
@@ -365,7 +378,9 @@ export function RecordScreen({ navigation }: Props) {
     status === "permission"
       ? canAskAgain
         ? "Χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφήσεις σημειώσεις."
-        : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone."
+        : Platform.OS === "android"
+          ? "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις."
+          : "Η πρόσβαση στο μικρόφωνο έχει απορριφθεί. Ενεργοποίησέ την από τις Ρυθμίσεις iPhone."
       : status === "startError"
         ? startError
         : status === "error"
@@ -379,8 +394,7 @@ export function RecordScreen({ navigation }: Props) {
                 : status === "extracting"
                   ? "Οργάνωση σημείωσης…"
                   : "Πάτα για ηχογράφηση";
-  const statusTone =
-    status === "error" || status === "startError" ? styles.statusError : null;
+  const statusTone = status === "error" || status === "startError" ? styles.statusError : null;
 
   return (
     <View testID="record-ground" style={styles.root}>
@@ -389,7 +403,7 @@ export function RecordScreen({ navigation }: Props) {
       {isFocused && <StatusBar style="light" />}
       <KeyboardAvoidingView
         style={styles.kav}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         keyboardVerticalOffset={headerHeight}
       >
         <Text style={styles.title} accessibilityRole="header">
@@ -442,7 +456,11 @@ export function RecordScreen({ navigation }: Props) {
                 ) : (
                   <View style={styles.statusRow}>
                     {busy ? (
-                      <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
+                      <ActivityIndicator
+                        size="small"
+                        color={colors.inverseText}
+                        style={styles.spinner}
+                      />
                     ) : null}
                     <Text
                       style={[styles.statusText, statusTone]}
@@ -530,7 +548,7 @@ export function RecordScreen({ navigation }: Props) {
                 <ActionButton
                   testID="record-permission-action"
                   variant="inverseSecondary"
-                  label={canAskAgain ? "Παραχώρηση πρόσβασης" : "Άνοιγμα Ρυθμίσεων iPhone"}
+                  label={canAskAgain ? "Παραχώρηση πρόσβασης" : openSettingsLabel()}
                   onPress={canAskAgain ? requestPermission : () => Linking.openSettings()}
                   style={styles.bottomAction}
                 />
@@ -602,7 +620,10 @@ export function RecordScreen({ navigation }: Props) {
                   <ActionButton
                     variant="inverseSecondary"
                     label="Άκυρο"
-                    onPress={() => { setShowTextEntry(false); setTextEntry(""); }}
+                    onPress={() => {
+                      setShowTextEntry(false);
+                      setTextEntry("");
+                    }}
                   />
                 </View>
               </>

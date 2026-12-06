@@ -29,8 +29,8 @@ const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 
 function pressDestructive() {
   const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-  const destructive = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
-    (b) => b.style === "destructive"
+  const destructive = (buttons as { style?: string; onPress?: () => void }[]).find(
+    (b) => b.style === "destructive",
   );
   act(() => {
     destructive?.onPress?.();
@@ -68,11 +68,7 @@ describe("NoteEditForm — action item delete confirm", () => {
     act(() => {
       renderer.root.findByProps({ testID: "note-edit-action-delete-0" }).props.onPress();
     });
-    expect(alertSpy).toHaveBeenCalledWith(
-      "Διαγραφή εργασίας;",
-      undefined,
-      expect.any(Array)
-    );
+    expect(alertSpy).toHaveBeenCalledWith("Διαγραφή εργασίας;", undefined, expect.any(Array));
     expect(props.onActionItemDelete).not.toHaveBeenCalled();
   });
 

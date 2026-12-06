@@ -3,8 +3,7 @@ const path = require("path");
 
 const APP_GROUP_KEY = "com.apple.security.application-groups";
 
-const plistString = (key, value) =>
-  `  <key>${key}</key>\n  <string>${value}</string>`;
+const plistString = (key, value) => `  <key>${key}</key>\n  <string>${value}</string>`;
 
 // The plugin has no Info.plist option, but it points INFOPLIST_FILE at this
 // directory's Info.plist and only creates one if it's missing. So the variant's

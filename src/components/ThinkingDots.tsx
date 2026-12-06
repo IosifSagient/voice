@@ -31,10 +31,10 @@ function Dot({ delay, reducedMotion }: { delay: number; reducedMotion: boolean }
       withRepeat(
         withSequence(
           withTiming(1, { duration: duration.thinkingDot, easing: easing.standard }),
-          withTiming(0, { duration: duration.thinkingDot, easing: easing.standard })
+          withTiming(0, { duration: duration.thinkingDot, easing: easing.standard }),
         ),
-        -1
-      )
+        -1,
+      ),
     );
   }, [delay, progress, reducedMotion]);
 
@@ -55,9 +55,12 @@ export function ThinkingDots() {
     pulse.value = withRepeat(
       withSequence(
         withTiming(1, { duration: duration.thinkingPulse, easing: easing.standard }),
-        withTiming(PULSE_OPACITY_FROM, { duration: duration.thinkingPulse, easing: easing.standard })
+        withTiming(PULSE_OPACITY_FROM, {
+          duration: duration.thinkingPulse,
+          easing: easing.standard,
+        }),
       ),
-      -1
+      -1,
     );
   }, [pulse, reducedMotion]);
 

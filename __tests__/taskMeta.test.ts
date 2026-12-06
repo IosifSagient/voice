@@ -28,7 +28,11 @@ const TIMED = { dueTime: "14:30", allDay: false };
 
 describe("formatTaskMeta — date, person, time combinations", () => {
   it.each<[string, Partial<TaskWithContext>, string]>([
-    ["all three", { dueDate: "2026-11-03", notePeople: ["Μαρία"], ...TIMED }, "Σήμερα · Μαρία · 14:30"],
+    [
+      "all three",
+      { dueDate: "2026-11-03", notePeople: ["Μαρία"], ...TIMED },
+      "Σήμερα · Μαρία · 14:30",
+    ],
     ["date and person", { dueDate: "2026-11-03", notePeople: ["Μαρία"] }, "Σήμερα · Μαρία"],
     ["date and time", { dueDate: "2026-11-03", ...TIMED }, "Σήμερα · 14:30"],
     ["person and time", { notePeople: ["Μαρία"], ...TIMED }, "Μαρία · 14:30"],

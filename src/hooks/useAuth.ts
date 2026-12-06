@@ -1,12 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import {
-  getSession,
-  onAuthStateChange,
-  signIn,
-  signOut,
-  signUp,
-} from '../services/authService';
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { getSession, onAuthStateChange, signIn, signOut, signUp } from "../services/authService";
 
 const SESSION_LOAD_TIMEOUT_MS = 9000;
 
@@ -23,7 +17,9 @@ export function useAuth() {
     const timeoutId = setTimeout(() => {
       if (settled) return;
       settled = true;
-      console.error(`[useAuth] timeout: getSession() did not resolve within ${SESSION_LOAD_TIMEOUT_MS}ms (likely network) — falling through to login`);
+      console.error(
+        `[useAuth:loadSession] getSession() did not resolve within ${SESSION_LOAD_TIMEOUT_MS}ms (likely network), showing sign-in`,
+      );
       setSession(null);
       setLoading(false);
     }, SESSION_LOAD_TIMEOUT_MS);
@@ -40,7 +36,10 @@ export function useAuth() {
         if (settled) return;
         settled = true;
         clearTimeout(timeoutId);
-        console.error(`[useAuth] getSession() rejected: ${error?.message ?? String(error)} (likely SecureStore/unhandled) — falling through to login`, error);
+        console.error(
+          "[useAuth:loadSession] getSession() rejected (likely SecureStore), showing sign-in",
+          error,
+        );
         setSession(null);
         setLoading(false);
       });

@@ -1,15 +1,12 @@
 import type { ExtensionStorage } from "@bacons/apple-targets";
-import {
-  WIDGET_APP_GROUP,
-  WIDGET_KIND,
-  WIDGET_SNAPSHOT_KEY,
-} from "../config/widget";
+import { WIDGET_APP_GROUP, WIDGET_KIND, WIDGET_SNAPSHOT_KEY } from "../config/widget";
 
 // Required lazily: the package reads a bare `expo` global on load, which throws
 // where that global doesn't exist. Where it does exist but the native module
 // doesn't (non-iOS, a binary without the widget), the package no-ops by itself.
 function loadExtensionStorage(): typeof ExtensionStorage | null {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require("@bacons/apple-targets").ExtensionStorage;
   } catch {
     return null;

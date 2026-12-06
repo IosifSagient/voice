@@ -25,9 +25,10 @@ describe("extractFragment", () => {
 
 describe("resolveInboundUrl", () => {
   it("handles a share link not seen before, extracting its fragment", () => {
-    expect(
-      resolveInboundUrl("https://iosifsagient.github.io/heyLisa/s#payload", null),
-    ).toEqual({ handle: true, fragment: "payload" });
+    expect(resolveInboundUrl("https://iosifsagient.github.io/heyLisa/s#payload", null)).toEqual({
+      handle: true,
+      fragment: "payload",
+    });
   });
 
   it("is a safe no-op for a null URL (no launch/tap URL present)", () => {

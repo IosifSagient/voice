@@ -1,18 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View, ActivityIndicator } from "react-native";
-import {
-  CommonActions,
-  NavigationContainer,
-  type LinkingOptions,
-} from "@react-navigation/native";
+import { AccessibilityInfo, Platform, StyleSheet, View, ActivityIndicator } from "react-native";
+import { CommonActions, NavigationContainer, type LinkingOptions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProviderCompat } from "@react-navigation/elements";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  createBottomTabNavigator,
-  type BottomTabBarProps,
-} from "@react-navigation/bottom-tabs";
+import { createBottomTabNavigator, type BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
@@ -20,22 +13,7 @@ import {
   Literata_500Medium,
   Literata_600SemiBold,
 } from "@expo-google-fonts/literata";
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-} from "@expo-google-fonts/inter";
-// Registers the foreground notification handler at module scope (R5) —
-// importing this once, here, before anything else runs is enough.
-import "./src/services/notifications";
-// Registers the app's only 'url' listener and launch-URL read at module scope,
-// same timing rationale as notifications.ts above.
-import "./src/services/inboundLinks";
-
-// Keep the native splash up until the custom fonts below are loaded, so
-// there's no flash of system-font text before Literata/Inter swap in.
-SplashScreen.preventAutoHideAsync();
-
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { NotesListScreen } from "./src/screens/NotesListScreen";
 import { RecordScreen } from "./src/screens/RecordScreen";
 import { NoteDetailScreen } from "./src/screens/NoteDetailScreen";
@@ -47,10 +25,7 @@ import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ShareReceiveScreen } from "./src/screens/ShareReceiveScreen";
 import { CaptureButton } from "./src/components/CaptureButton";
 import { Snackbar } from "./src/components/Snackbar";
-import {
-  FloatingTabBar,
-  type FloatingTab,
-} from "./src/components/FloatingTabBar";
+import { FloatingTabBar, type FloatingTab } from "./src/components/FloatingTabBar";
 import { colors, floatingBar, spacing, type } from "./src/config/theme";
 import { initDb } from "./src/db";
 import { useAuth } from "./src/hooks/useAuth";
@@ -63,27 +38,23 @@ import {
   usePipelineMessage,
   usePipelineShell,
 } from "./src/hooks/PipelineRunProvider";
-import {
-  LINKING_CONFIG,
-  LINKING_PREFIXES,
-  getLinkingActionFromState,
-} from "./src/lib/linking";
+import { LINKING_CONFIG, LINKING_PREFIXES, getLinkingActionFromState } from "./src/lib/linking";
 import { floatingBarLayout, useFloatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
 import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
+// Importing notifications registers the foreground notification handler at
+// module scope (R5); importing inboundLinks registers the app's only 'url'
+// listener and launch-URL read. Both run before any code in this file.
 import { handleInitialNotification } from "./src/services/notifications";
-import {
-  drainPendingLink,
-  getInitialLinkUrl,
-  subscribeToLinks,
-} from "./src/services/inboundLinks";
-import type {
-  RootStackParamList,
-  MainTabParamList,
-} from "./src/types/navigation";
+import { drainPendingLink, getInitialLinkUrl, subscribeToLinks } from "./src/services/inboundLinks";
+import type { RootStackParamList, MainTabParamList } from "./src/types/navigation";
 import type { PipelineMessage } from "./src/types/pipeline";
 
 export type { RootStackParamList, MainTabParamList };
+
+// Keep the native splash up until the custom fonts below are loaded, so
+// there's no flash of system-font text before Literata/Inter swap in.
+SplashScreen.preventAutoHideAsync();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -98,23 +69,44 @@ const sharedHeaderOptions = {
   headerShadowVisible: false,
 };
 
+// Android, root stack only: any headerBackground makes native-stack's header
+// translucent, and Android then lays the screen out from y=0, under the header
+// and the status bar. A header color keeps it opaque. The tabs' JS header is
+// unaffected and keeps sharedHeaderOptions; iOS keeps the objects below.
+const { headerBackground: _translucentOnAndroid, ...opaqueHeaderOptions } = sharedHeaderOptions;
+const isAndroid = Platform.OS === "android";
+
 // Root stack only: Main has no title, so iOS would otherwise label the back
 // button "Main" on every pushed screen.
-const rootStackOptions = {
-  ...sharedHeaderOptions,
-  headerBackButtonDisplayMode: "minimal" as const,
-};
+export const rootStackOptions = isAndroid
+  ? {
+      ...opaqueHeaderOptions,
+      headerStyle: { backgroundColor: colors.bg },
+      headerBackButtonDisplayMode: "minimal" as const,
+    }
+  : {
+      ...sharedHeaderOptions,
+      headerBackButtonDisplayMode: "minimal" as const,
+    };
 
 // Record is an inverse (ink) screen, so its header matches the ground below it.
 // Its title lives in the screen body, so the header's is empty.
-const recordHeaderOptions = {
-  title: "",
-  headerBackground: () => <View style={styles.recordHeaderBackground} />,
-  headerTintColor: colors.inverseText,
-  headerShadowVisible: false,
-  // The long-press back menu would pop Record past its unsaved-take guard.
-  headerBackButtonMenuEnabled: false,
-};
+export const recordHeaderOptions = isAndroid
+  ? {
+      title: "",
+      headerStyle: { backgroundColor: colors.inverseBg },
+      headerTintColor: colors.inverseText,
+      headerShadowVisible: false,
+      headerBackButtonMenuEnabled: false,
+    }
+  : {
+      title: "",
+      headerBackground: () => <View style={styles.recordHeaderBackground} />,
+      headerTintColor: colors.inverseText,
+      headerShadowVisible: false,
+      // The long-press back menu would pop Record past its unsaved-take guard.
+      headerBackButtonMenuEnabled: false,
+    };
 
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: LINKING_PREFIXES,
@@ -124,10 +116,7 @@ const linking: LinkingOptions<RootStackParamList> = {
   subscribe: subscribeToLinks,
 };
 
-const TAB_META: Record<
-  keyof MainTabParamList,
-  Pick<FloatingTab, "label" | "icon">
-> = {
+const TAB_META: Record<keyof MainTabParamList, Pick<FloatingTab, "label" | "icon">> = {
   Tasks: { label: "Εργασίες", icon: "checkmark-done-outline" },
   NotesList: { label: "Σημειώσεις", icon: "document-text-outline" },
   Chat: { label: "Chat", icon: "chatbubble-outline" },
@@ -180,10 +169,7 @@ export function MainTabBar({ state, navigation, insets }: BottomTabBarProps) {
         onLongPress={handleLongPress}
         bottom={barBottom}
       />
-      <CaptureButton
-        onPress={() => navigation.navigate("Record")}
-        bottom={barBottom}
-      />
+      <CaptureButton onPress={() => navigation.navigate("Record")} bottom={barBottom} />
     </View>
   );
 }
@@ -199,10 +185,7 @@ function MainTabs({ email }: { email?: string }) {
       tabBar={renderTabBar}
       screenOptions={sharedHeaderOptions}
     >
-      <Tab.Screen
-        name="Tasks"
-        options={{ title: "Εργασίες", headerShown: false }}
-      >
+      <Tab.Screen name="Tasks" options={{ title: "Εργασίες", headerShown: false }}>
         {(props) => <HomeScreen {...props} email={email} />}
       </Tab.Screen>
       <Tab.Screen
@@ -247,15 +230,11 @@ export function PipelineMessageHost() {
   const insets = useSafeAreaInsets();
   const [routeName, setRouteName] = useState(currentRouteName);
 
-  useEffect(
-    () => navigationRef.addListener("state", () => setRouteName(currentRouteName())),
-    [],
-  );
+  useEffect(() => navigationRef.addListener("state", () => setRouteName(currentRouteName())), []);
 
   // Kept through the exit fade, after the message itself is cleared.
-  const lastMessage = useRef(message);
-  if (message) lastMessage.current = message;
-  const shown = lastMessage.current;
+  const [shown, setShown] = useState(message);
+  if (message && message !== shown) setShown(message);
   const visible = message !== null && !recordFocused && !keyboardVisible;
 
   const announcedKey = useRef<number | null>(null);
@@ -269,8 +248,7 @@ export function PipelineMessageHost() {
 
   // Above the floating bar where it shows; elsewhere 16 above the safe-area
   // inset, as on NoteDetail. Before the container is ready it starts on Main.
-  const tabsVisible =
-    routeName === undefined || routeName === "Main" || routeName in TAB_META;
+  const tabsVisible = routeName === undefined || routeName === "Main" || routeName in TAB_META;
   const failed = shown.kind === "failed";
 
   return (
@@ -320,8 +298,11 @@ function AppRoot() {
   const { session, loading, signOut } = useAuth();
   const { takeOpen, cancelForSignOut } = usePipelineShell();
   // An open take defers the background lock (DESIGN_SPEC.md section 6, Record).
-  const { locked, lockDecided, lockAvailable, lockEnabled, unlock, setLockEnabled } =
-    useAppLock(!!session, loading, takeOpen);
+  const { locked, lockDecided, lockAvailable, lockEnabled, unlock, setLockEnabled } = useAppLock(
+    !!session,
+    loading,
+    takeOpen,
+  );
   useWidgetSync(!!session);
   const {
     loading: calendarLoading,
@@ -362,24 +343,17 @@ function AppRoot() {
   if (loading || !lockDecided) {
     return (
       <View style={styles.splash}>
-        <ActivityIndicator
-          size="large"
-          color={colors.inverseText}
-        />
+        <ActivityIndicator size="large" color={colors.inverseText} />
       </View>
     );
   }
 
   if (!session) {
-    return (
-      <AuthScreen />
-    );
+    return <AuthScreen />;
   }
 
   if (locked) {
-    return (
-      <LockScreen onUnlock={unlock} />
-    );
+    return <LockScreen onUnlock={unlock} />;
   }
 
   // One safe-area provider for the navigators and the message host: the
@@ -395,17 +369,10 @@ function AppRoot() {
         }}
       >
         <Stack.Navigator screenOptions={rootStackOptions}>
-          <Stack.Screen
-            name="Main"
-            options={{ headerShown: false }}
-          >
+          <Stack.Screen name="Main" options={{ headerShown: false }}>
             {() => <MainTabs email={session.user.email} />}
           </Stack.Screen>
-          <Stack.Screen
-            name="Record"
-            component={RecordScreen}
-            options={recordHeaderOptions}
-          />
+          <Stack.Screen name="Record" component={RecordScreen} options={recordHeaderOptions} />
           <Stack.Screen
             name="NoteDetail"
             component={NoteDetailScreen}

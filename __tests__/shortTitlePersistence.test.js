@@ -1,41 +1,6 @@
-// Real SQL through the app's real schema, same adapter as widgetSnapshot.test.js:
+// Real SQL through the app's real schema (helpers/expoSqliteMock):
 // whether an edit keeps or clears short_title depends on which statement runs.
-jest.mock("expo-sqlite", () => {
-  const { DatabaseSync } = require("node:sqlite");
-  const mock = { raw: null };
-  const flat = (params) =>
-    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
-  mock.openDatabaseAsync = jest.fn(async () => {
-    const raw = new DatabaseSync(":memory:");
-    mock.raw = raw;
-    return {
-      async execAsync(sql) {
-        raw.exec(sql);
-      },
-      async getFirstAsync(sql, ...params) {
-        return raw.prepare(sql).get(...flat(params)) ?? null;
-      },
-      async getAllAsync(sql, ...params) {
-        return raw.prepare(sql).all(...flat(params));
-      },
-      async runAsync(sql, ...params) {
-        const r = raw.prepare(sql).run(...flat(params));
-        return { changes: r.changes, lastInsertRowId: r.lastInsertRowid };
-      },
-      async withTransactionAsync(fn) {
-        raw.exec("BEGIN");
-        try {
-          await fn();
-          raw.exec("COMMIT");
-        } catch (err) {
-          raw.exec("ROLLBACK");
-          throw err;
-        }
-      },
-    };
-  });
-  return mock;
-});
+jest.mock("expo-sqlite", () => require("./helpers/expoSqliteMock").createExpoSqliteMock());
 
 const {
   initDb,
@@ -69,11 +34,16 @@ const ITEM = {
 };
 
 const columnNames = (db, table) =>
-  db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .map((c) => c.name);
 
 const storedRows = (noteId) =>
   raw
-    .prepare("SELECT id, text, short_title FROM action_items WHERE note_id = ? ORDER BY created_at, text")
+    .prepare(
+      "SELECT id, text, short_title FROM action_items WHERE note_id = ? ORDER BY created_at, text",
+    )
     .all(noteId);
 
 beforeAll(async () => {
@@ -172,7 +142,9 @@ describe("updateNote", () => {
 
     await updateNote({
       ...note,
-      action_items: [{ ...note.action_items[0], text: "Κάλεσε τον Γιώργο", short_title: "Κλήση Μαρίας" }],
+      action_items: [
+        { ...note.action_items[0], text: "Κάλεσε τον Γιώργο", short_title: "Κλήση Μαρίας" },
+      ],
     });
 
     expect(storedRows(noteId)[0].short_title).toBeNull();
@@ -228,7 +200,13 @@ describe("updateNote", () => {
     const noteId = await saveNote(extraction([ITEM]), "t");
     const note = await getNote(noteId);
 
-    await updateNote({ ...note, transcript: "διορθωμένο", summary: "Νέα περίληψη", people: [], topics: [] });
+    await updateNote({
+      ...note,
+      transcript: "διορθωμένο",
+      summary: "Νέα περίληψη",
+      people: [],
+      topics: [],
+    });
 
     expect(storedRows(noteId)[0].short_title).toBe("Κλήση Μαρίας");
     expect((await getNote(noteId)).summary).toBe("Νέα περίληψη");

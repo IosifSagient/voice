@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the same checks as CI before anything leaves this machine.
+# Installed automatically by `npm install` (package.json → "prepare").
+# Emergency bypass: git push --no-verify   (CI still runs on GitHub afterwards)
+
+echo "▶ pre-push: npm run check (typecheck + lint + tests)…"
+if ! npm run check --silent; then
+  echo ""
+  echo "✖ Push refused: checks failed. Fix them, or push with --no-verify if you really must."
+  exit 1
+fi
+echo "✔ pre-push: all checks passed"

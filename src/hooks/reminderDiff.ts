@@ -4,8 +4,8 @@ import { cancelReminder, scheduleReminder } from "../services/notifications";
 import type { UpdateNoteDiff } from "../types/note";
 
 // Cancels/reschedules calendar events and notifications for what updateNote's
-// diff reports changed. Shared by useRegenerateSummary and NoteDetailScreen's
-// save handler — both call notesRepository.save() and must react identically
+// diff reports changed. Shared by useRegenerateSummary and useSaveNote — both
+// call notesRepository.save() and must react identically
 // to its diff, so this lives in one place.
 export async function applyReminderDiff(diff: UpdateNoteDiff, noteId: string): Promise<void> {
   for (const r of diff.removed) {

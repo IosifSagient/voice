@@ -34,7 +34,9 @@ function render(weekday = "Κυριακή", date = "1 Νοεμβρίου") {
 }
 
 const header = (renderer: ReactTestRenderer) =>
-  renderer.root.findAll((n) => n.props.accessibilityRole === "header" && n.props.accessible === true)[0];
+  renderer.root.findAll(
+    (n) => n.props.accessibilityRole === "header" && n.props.accessible === true,
+  )[0];
 
 describe("HomeHeader", () => {
   it("renders the date line before the weekday", () => {

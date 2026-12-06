@@ -2,12 +2,12 @@
 // (lib/tagMatch.ts): recomputing a person's key from their DISPLAY name via
 // normalizePersonName reproduces the exact key the WRITE path stored in
 // people_normalized_json. Drives this through the real write-side function —
-// normalizeAndDedupeNames (db/shared.js), which is what notesWrite.js's
+// normalizeAndDedupeNames (lib/tagKeys.ts), which is what notesWrite.js's
 // saveNote() actually calls to build people_normalized_json — rather than a
 // hand-written key, so this test breaks the moment write-side and
 // match-side normalization ever diverge. This is the historically
 // bug-prone Greek-honorific path (see __tests__/personTagEndToEnd.test.js).
-import { normalizeAndDedupeNames } from "../src/db/shared";
+import { normalizeAndDedupeNames } from "../src/lib/tagKeys";
 import { personKeyMatches } from "../src/lib/tagMatch";
 
 // One raw name as it would arrive in an extraction's `people` array, BEFORE

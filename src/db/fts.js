@@ -11,14 +11,55 @@ import { hydrateNote, parseDueDate } from "./shared";
 // different article, case, or no article at all.
 const GREEK_STOPWORDS = new Set([
   // definite articles — all cases/genders
-  "ο", "η", "το", "οι", "τα", "του", "τησ", "των", "τον", "την", "τουσ", "τισ",
-  "στο", "στη", "στον", "στην", "στουσ", "στισ", "στα", "στου",
+  "ο",
+  "η",
+  "το",
+  "οι",
+  "τα",
+  "του",
+  "τησ",
+  "των",
+  "τον",
+  "την",
+  "τουσ",
+  "τισ",
+  "στο",
+  "στη",
+  "στον",
+  "στην",
+  "στουσ",
+  "στισ",
+  "στα",
+  "στου",
   // indefinite articles
-  "ενασ", "μια", "ενα",
+  "ενασ",
+  "μια",
+  "ενα",
   // common function words
-  "και", "να", "θα", "δε", "δεν", "με", "σε", "για", "απο", "προσ", "κατα",
-  "μετα", "πριν", "οτι", "πωσ", "που", "τι", "ειναι", "εχω", "εχει",
-  "μου", "σου", "μασ", "σασ",
+  "και",
+  "να",
+  "θα",
+  "δε",
+  "δεν",
+  "με",
+  "σε",
+  "για",
+  "απο",
+  "προσ",
+  "κατα",
+  "μετα",
+  "πριν",
+  "οτι",
+  "πωσ",
+  "που",
+  "τι",
+  "ειναι",
+  "εχω",
+  "εχει",
+  "μου",
+  "σου",
+  "μασ",
+  "σασ",
 ]);
 
 // A word is only eligible for an unquoted FTS5 prefix token if it's pure
@@ -43,7 +84,9 @@ function tokenFor(word) {
 
 // One search phrase (space-separated words, AND'd) → one MATCH clause.
 function buildTermClause(trimmedTerm) {
-  const words = toKey(trimmedTerm).split(/\s+/).filter((w) => w.length > 0);
+  const words = toKey(trimmedTerm)
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
   // Drop stopwords so they don't become mandatory literal-match AND tokens —
   // but a query that's ONLY stopwords (e.g. "το") must still search for
   // something, so fall back to the unfiltered word list rather than
@@ -62,9 +105,7 @@ function buildTermClause(trimmedTerm) {
 // blindly trust an upstream cap that could change.
 function buildFtsQuery(input) {
   const rawTerms = (Array.isArray(input) ? input : [input]).slice(0, 4);
-  const clauses = rawTerms
-    .map((t) => buildTermClause((t ?? "").trim()))
-    .filter((c) => c !== null);
+  const clauses = rawTerms.map((t) => buildTermClause((t ?? "").trim())).filter((c) => c !== null);
   if (clauses.length === 0) return null;
   return clauses.length === 1 ? clauses[0] : clauses.map((c) => `(${c})`).join(" OR ");
 }
@@ -90,7 +131,10 @@ export async function searchNotes(query, limit = 10) {
   } catch (err) {
     // FTS5 unavailable, corrupt index, malformed MATCH expression, etc. — the
     // agent's search_notes tool must degrade to "no results", not crash the loop.
-    console.error(`[db:searchNotes] FTS5 query failed for ${JSON.stringify(query)}, returning no results`, err);
+    console.error(
+      `[db:searchNotes] FTS5 query failed for ${JSON.stringify(query)}, returning no results`,
+      err,
+    );
     return [];
   }
 }
@@ -264,7 +308,10 @@ export async function searchNotesInRange(query, from, to, limit = 50) {
     );
     return rows.map(hydrateNote);
   } catch (err) {
-    console.error(`[db:searchNotesInRange] FTS5 query failed for ${JSON.stringify(query)}, returning no results`, err);
+    console.error(
+      `[db:searchNotesInRange] FTS5 query failed for ${JSON.stringify(query)}, returning no results`,
+      err,
+    );
     return [];
   }
 }

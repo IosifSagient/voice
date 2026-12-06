@@ -54,7 +54,9 @@ describe("CompletedLink", () => {
   });
 
   it("spreads the label and chevron across the full width", () => {
-    const content = StyleSheet.flatten(render(1, false).root.findByType(PressableScale).props.contentStyle);
+    const content = StyleSheet.flatten(
+      render(1, false).root.findByType(PressableScale).props.contentStyle,
+    );
     expect(content).toMatchObject({ flexDirection: "row", justifyContent: "space-between" });
   });
 

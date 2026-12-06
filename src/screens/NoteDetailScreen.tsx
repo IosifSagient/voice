@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -7,10 +9,9 @@ import {
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../App";
-import { notesRepository } from "../services/notesRepository";
-import { applyReminderDiff } from "../hooks/reminderDiff";
 import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { useNote } from "../hooks/useNote";
@@ -18,6 +19,7 @@ import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
+import { useSaveNote } from "../hooks/useSaveNote";
 import { ActionButton } from "../components/ActionButton";
 import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
@@ -53,6 +55,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   const [showTranscript, setShowTranscript] = useState(false);
   const [snackbarSource, setSnackbarSource] = useState<SnackbarSource>("task");
   const insets = useSafeAreaInsets();
+  // Read on every platform (a hook can't be conditional); used only on Android.
+  const headerHeight = useHeaderHeight();
 
   const timestamp = note?.timestamp;
   useEffect(() => {
@@ -91,6 +95,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     dismissSnackbar: dismissCopySnackbar,
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
+  const { saveNote } = useSaveNote(setNote);
 
   // One snackbar, so a new message replaces the one showing. Replacing an undo
   // also drops its target, so a stale Αναίρεση can't fire later.
@@ -113,10 +118,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
       <View style={styles.screen}>
         <View style={styles.container}>
           {status === "notFound" ? (
-            <HomeEmptyState
-              title="Η σημείωση δεν βρέθηκε"
-              hint="Μπορεί να έχει διαγραφεί."
-            />
+            <HomeEmptyState title="Η σημείωση δεν βρέθηκε" hint="Μπορεί να έχει διαγραφεί." />
           ) : status === "error" ? (
             <HomeEmptyState
               title="Δεν φορτώθηκε η σημείωση"
@@ -140,9 +142,8 @@ export function NoteDetailScreen({ route, navigation }: Props) {
 
   const saveEdit = async () => {
     if (!draft) return;
-    const diff = await notesRepository.save(draft);
-    await applyReminderDiff(diff, draft.id);
-    setNote(draft);
+    // A failed write keeps the draft open, so nothing typed is lost.
+    if (!(await saveNote(draft))) return;
     setDraft(null);
     setMode("view");
   };
@@ -199,231 +200,241 @@ export function NoteDetailScreen({ route, navigation }: Props) {
             }
           },
         },
-      ]
+      ],
     );
   };
 
+  // automaticallyAdjustKeyboardInsets is iOS-only, and an edge-to-edge Android
+  // window doesn't resize for the keyboard. Android alone gets the avoiding
+  // view; iOS keeps the bare ScrollView.
+  const avoidKeyboardOnAndroid = (scroll: ReactElement) =>
+    Platform.OS === "android" ? (
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior="padding"
+        keyboardVerticalOffset={headerHeight}
+      >
+        {scroll}
+      </KeyboardAvoidingView>
+    ) : (
+      scroll
+    );
+
   return (
     <View style={styles.screen}>
-    <ScrollView
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-    >
-
-      {/* ── VIEW ─────────────────────────────────────────────────── */}
-      {/* DESIGN_SPEC.md Note detail: summary, Εργασίες, Άτομα, Θέματα,
+      {avoidKeyboardOnAndroid(
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          {/* ── VIEW ─────────────────────────────────────────────────── */}
+          {/* DESIGN_SPEC.md Note detail: summary, Εργασίες, Άτομα, Θέματα,
           Απομαγνητοφώνηση, actions. */}
-      {mode === "view" && (
-        <>
-          {note.summary ? <Text style={styles.summary}>{note.summary}</Text> : null}
-
-          {tasks.length > 0 && (
+          {mode === "view" && (
             <>
-              <HomeSectionLabel title="Εργασίες" tone="default" />
-              {tasks.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  now={now}
-                  phase={phaseOf(task.id)}
-                  onToggle={onToggle}
-                  onDelete={onDelete}
-                  onStar={onStar}
-                  calendar={
-                    task.dueDate
-                      ? {
-                          inCalendar: task.calendarEventId !== null,
-                          onToggle: () =>
-                            handleToggleCalendar(task.id, task.calendarEventId),
-                        }
-                      : undefined
-                  }
-                />
-              ))}
-            </>
-          )}
+              {note.summary ? <Text style={styles.summary}>{note.summary}</Text> : null}
 
-          {note.people.length > 0 && (
-            <>
-              <HomeSectionLabel title="Άτομα" tone="default" />
-              <View style={styles.chips}>
-                {note.people.map((p, i) => (
-                  <Tag key={`pe-${i}`} label={p} variant="person" />
-                ))}
-              </View>
-            </>
-          )}
+              {tasks.length > 0 && (
+                <>
+                  <HomeSectionLabel title="Εργασίες" tone="default" />
+                  {tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      now={now}
+                      phase={phaseOf(task.id)}
+                      onToggle={onToggle}
+                      onDelete={onDelete}
+                      onStar={onStar}
+                      calendar={
+                        task.dueDate
+                          ? {
+                              inCalendar: task.calendarEventId !== null,
+                              onToggle: () => handleToggleCalendar(task.id, task.calendarEventId),
+                            }
+                          : undefined
+                      }
+                    />
+                  ))}
+                </>
+              )}
 
-          {note.topics.length > 0 && (
-            <>
-              <HomeSectionLabel title="Θέματα" tone="default" />
-              <View style={styles.chips}>
-                {note.topics.map((t, i) => (
-                  <Tag key={`to-${i}`} label={t} variant="topic" />
-                ))}
-              </View>
-            </>
-          )}
+              {note.people.length > 0 && (
+                <>
+                  <HomeSectionLabel title="Άτομα" tone="default" />
+                  <View style={styles.chips}>
+                    {note.people.map((p, i) => (
+                      <Tag key={`pe-${i}`} label={p} variant="person" />
+                    ))}
+                  </View>
+                </>
+              )}
 
-          {note.transcript ? (
-            <>
-              <CompletedLink
-                label="Απομαγνητοφώνηση"
-                expanded={showTranscript}
-                onPress={() => setShowTranscript((shown) => !shown)}
-              />
-              {showTranscript ? (
-                <Text style={styles.transcript}>{note.transcript}</Text>
+              {note.topics.length > 0 && (
+                <>
+                  <HomeSectionLabel title="Θέματα" tone="default" />
+                  <View style={styles.chips}>
+                    {note.topics.map((t, i) => (
+                      <Tag key={`to-${i}`} label={t} variant="topic" />
+                    ))}
+                  </View>
+                </>
+              )}
+
+              {note.transcript ? (
+                <>
+                  <CompletedLink
+                    label="Απομαγνητοφώνηση"
+                    expanded={showTranscript}
+                    onPress={() => setShowTranscript((shown) => !shown)}
+                  />
+                  {showTranscript ? <Text style={styles.transcript}>{note.transcript}</Text> : null}
+                </>
               ) : null}
+
+              <View style={styles.actions}>
+                <ActionRow label="Αντιγραφή" onPress={handleCopy} />
+                <ActionRow label="Κοινοποίηση" onPress={handleShare} />
+                <ActionRow label="Αποστολή σε…" onPress={handleSendToUser} />
+                <ActionRow
+                  testID="note-detail-edit"
+                  label="Επεξεργασία"
+                  disabled={completionRunning}
+                  onPress={enterEdit}
+                />
+                <ActionRow
+                  testID="note-detail-transcript"
+                  label="Επεξεργασία κειμένου"
+                  disabled={completionRunning}
+                  onPress={enterTranscript}
+                />
+                <ActionRow
+                  testID="note-detail-delete"
+                  label="Διαγραφή"
+                  destructive
+                  onPress={handleDelete}
+                />
+              </View>
             </>
-          ) : null}
+          )}
 
-          <View style={styles.actions}>
-            <ActionRow label="Αντιγραφή" onPress={handleCopy} />
-            <ActionRow label="Κοινοποίηση" onPress={handleShare} />
-            <ActionRow label="Αποστολή σε…" onPress={handleSendToUser} />
-            <ActionRow
-              testID="note-detail-edit"
-              label="Επεξεργασία"
-              disabled={completionRunning}
-              onPress={enterEdit}
-            />
-            <ActionRow
-              testID="note-detail-transcript"
-              label="Επεξεργασία κειμένου"
-              disabled={completionRunning}
-              onPress={enterTranscript}
-            />
-            <ActionRow
-              testID="note-detail-delete"
-              label="Διαγραφή"
-              destructive
-              onPress={handleDelete}
-            />
-          </View>
-        </>
-      )}
-
-      {/* ── EDIT ─────────────────────────────────────────────────── */}
-      {/* DESIGN_SPEC.md Note detail, edit mode: no card; buttons stacked so the
+          {/* ── EDIT ─────────────────────────────────────────────────── */}
+          {/* DESIGN_SPEC.md Note detail, edit mode: no card; buttons stacked so the
           labels fit at the largest Dynamic Type. */}
-      {mode === "edit" && draft && (
-        <>
-          <NoteEditForm
-            draft={draft}
-            onSummaryChange={(s) => updateDraft((d) => ({ ...d, summary: s }))}
-            onActionItemChange={(i, item: ActionItem) =>
-              updateDraft((d) => {
-                const items = [...d.action_items];
-                items[i] = item;
-                return { ...d, action_items: items };
-              })
-            }
-            onActionItemDelete={(i) =>
-              updateDraft((d) => ({
-                ...d,
-                action_items: d.action_items.filter((_, idx) => idx !== i),
-              }))
-            }
-            onActionItemAdd={() =>
-              updateDraft((d) => ({
-                ...d,
-                action_items: [...d.action_items, { text: "", due_date: null }],
-              }))
-            }
-            onPersonRemove={(i) =>
-              updateDraft((d) => ({
-                ...d,
-                people: d.people.filter((_, idx) => idx !== i),
-              }))
-            }
-            onPersonAdd={(p) =>
-              updateDraft((d) => ({ ...d, people: [...d.people, p] }))
-            }
-            onTopicRemove={(i) =>
-              updateDraft((d) => ({
-                ...d,
-                topics: d.topics.filter((_, idx) => idx !== i),
-              }))
-            }
-            onTopicAdd={(t) =>
-              updateDraft((d) => ({ ...d, topics: [...d.topics, t] }))
-            }
-          />
-          <View style={styles.editActions}>
-            <ActionButton
-              testID="note-detail-save"
-              label="Αποθήκευση"
-              variant="primary"
-              onPress={saveEdit}
-            />
-            <ActionButton label="Άκυρο" variant="secondary" onPress={cancelEdit} />
-          </View>
-        </>
-      )}
+          {mode === "edit" && draft && (
+            <>
+              <NoteEditForm
+                draft={draft}
+                onSummaryChange={(s) => updateDraft((d) => ({ ...d, summary: s }))}
+                onActionItemChange={(i, item: ActionItem) =>
+                  updateDraft((d) => {
+                    const items = [...d.action_items];
+                    items[i] = item;
+                    return { ...d, action_items: items };
+                  })
+                }
+                onActionItemDelete={(i) =>
+                  updateDraft((d) => ({
+                    ...d,
+                    action_items: d.action_items.filter((_, idx) => idx !== i),
+                  }))
+                }
+                onActionItemAdd={() =>
+                  updateDraft((d) => ({
+                    ...d,
+                    action_items: [...d.action_items, { text: "", due_date: null }],
+                  }))
+                }
+                onPersonRemove={(i) =>
+                  updateDraft((d) => ({
+                    ...d,
+                    people: d.people.filter((_, idx) => idx !== i),
+                  }))
+                }
+                onPersonAdd={(p) => updateDraft((d) => ({ ...d, people: [...d.people, p] }))}
+                onTopicRemove={(i) =>
+                  updateDraft((d) => ({
+                    ...d,
+                    topics: d.topics.filter((_, idx) => idx !== i),
+                  }))
+                }
+                onTopicAdd={(t) => updateDraft((d) => ({ ...d, topics: [...d.topics, t] }))}
+              />
+              <View style={styles.editActions}>
+                <ActionButton
+                  testID="note-detail-save"
+                  label="Αποθήκευση"
+                  variant="primary"
+                  onPress={saveEdit}
+                />
+                <ActionButton label="Άκυρο" variant="secondary" onPress={cancelEdit} />
+              </View>
+            </>
+          )}
 
-      {/* ── TRANSCRIPT RE-GENERATE ───────────────────────────────── */}
-      {/* DESIGN_SPEC.md Note detail, transcript-edit mode. Άκυρο is disabled
+          {/* ── TRANSCRIPT RE-GENERATE ───────────────────────────────── */}
+          {/* DESIGN_SPEC.md Note detail, transcript-edit mode. Άκυρο is disabled
           while regenerating, since it can't stop the save already running. */}
-      {mode === "transcript" && (
-        <>
-          <HomeSectionLabel title="Επεξεργασία απομαγνητοφώνησης" tone="default" />
-          <TextField
-            testID="note-detail-transcript-input"
-            accessibilityLabel="Απομαγνητοφώνηση"
-            value={transcriptDraft}
-            onChangeText={setTranscriptDraft}
-            multiline
-            minHeight={TRANSCRIPT_MIN_HEIGHT}
-            placeholder="Κείμενο απομαγνητοφώνησης…"
-            style={styles.transcriptField}
+          {mode === "transcript" && (
+            <>
+              <HomeSectionLabel title="Επεξεργασία απομαγνητοφώνησης" tone="default" />
+              <TextField
+                testID="note-detail-transcript-input"
+                accessibilityLabel="Απομαγνητοφώνηση"
+                value={transcriptDraft}
+                onChangeText={setTranscriptDraft}
+                multiline
+                minHeight={TRANSCRIPT_MIN_HEIGHT}
+                placeholder="Κείμενο απομαγνητοφώνησης…"
+                style={styles.transcriptField}
+              />
+              <Text style={styles.transcriptWarning}>
+                Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι.
+              </Text>
+              <View style={styles.editActions}>
+                <ActionButton
+                  testID="note-detail-regenerate"
+                  label="Ενημέρωση περίληψης"
+                  variant="primary"
+                  loading={regenerating}
+                  onPress={handleRegenerate}
+                />
+                <ActionButton
+                  label="Άκυρο"
+                  variant="secondary"
+                  disabled={regenerating}
+                  onPress={cancelTranscript}
+                />
+              </View>
+            </>
+          )}
+        </ScrollView>,
+      )}
+      <View
+        testID="note-detail-snackbar"
+        pointerEvents="box-none"
+        style={[styles.snackbarFloat, { bottom: insets.bottom + spacing.base }]}
+      >
+        {snackbarSource === "task" ? (
+          <Snackbar
+            visible={taskSnackbar.visible}
+            message={taskSnackbar.message}
+            actionLabel={taskSnackbar.actionLabel}
+            onAction={undo}
+            onDismiss={dismissTaskSnackbar}
+            restartKey={`task-${taskSnackbar.key}`}
           />
-          <Text style={styles.transcriptWarning}>
-            Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι.
-          </Text>
-          <View style={styles.editActions}>
-            <ActionButton
-              testID="note-detail-regenerate"
-              label="Ενημέρωση περίληψης"
-              variant="primary"
-              loading={regenerating}
-              onPress={handleRegenerate}
-            />
-            <ActionButton
-              label="Άκυρο"
-              variant="secondary"
-              disabled={regenerating}
-              onPress={cancelTranscript}
-            />
-          </View>
-        </>
-      )}
-    </ScrollView>
-    <View
-      testID="note-detail-snackbar"
-      pointerEvents="box-none"
-      style={[styles.snackbarFloat, { bottom: insets.bottom + spacing.base }]}
-    >
-      {snackbarSource === "task" ? (
-        <Snackbar
-          visible={taskSnackbar.visible}
-          message={taskSnackbar.message}
-          actionLabel={taskSnackbar.actionLabel}
-          onAction={undo}
-          onDismiss={dismissTaskSnackbar}
-          restartKey={`task-${taskSnackbar.key}`}
-        />
-      ) : (
-        <Snackbar
-          visible={copySnackbarVisible}
-          message={copySnackbarMessage}
-          durationMs={COPY_SNACKBAR_MS}
-          onDismiss={dismissCopySnackbar}
-          restartKey="copy"
-        />
-      )}
-    </View>
+        ) : (
+          <Snackbar
+            visible={copySnackbarVisible}
+            message={copySnackbarMessage}
+            durationMs={COPY_SNACKBAR_MS}
+            onDismiss={dismissCopySnackbar}
+            restartKey="copy"
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -460,6 +471,7 @@ function ActionRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  keyboardAvoid: { flex: 1 },
   container: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.base,

@@ -64,9 +64,12 @@ describe("FloatingTabBar", () => {
     expect(tabs(renderer).every((tab) => tab.props.accessibilityRole === "tab")).toBe(true);
     expect(renderer.root.findAllByType(View)[0].props.accessibilityRole).toBe("tablist");
     expect(
-      renderer.root.findAllByType(Text).map((text) => text.props.children).filter(
-        (children) => typeof children === "string" && TABS.some((t) => t.label === children),
-      ),
+      renderer.root
+        .findAllByType(Text)
+        .map((text) => text.props.children)
+        .filter(
+          (children) => typeof children === "string" && TABS.some((t) => t.label === children),
+        ),
     ).toEqual(["Εργασίες", "Σημειώσεις", "Chat"]);
   });
 

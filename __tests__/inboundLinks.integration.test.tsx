@@ -33,8 +33,11 @@ function setup(initialUrl: string | null = null) {
   const { createNativeStackNavigator } = require("@react-navigation/native-stack");
   const inbound = require("../src/services/inboundLinks");
   const { navigationRef } = require("../src/lib/navigationRef");
-  const { LINKING_CONFIG, LINKING_PREFIXES, getLinkingActionFromState } =
-    require("../src/lib/linking");
+  const {
+    LINKING_CONFIG,
+    LINKING_PREFIXES,
+    getLinkingActionFromState,
+  } = require("../src/lib/linking");
 
   const Stack = createNativeStackNavigator();
   const Blank = () => React.createElement(Text, null, "screen");
@@ -43,7 +46,10 @@ function setup(initialUrl: string | null = null) {
   const events: string[] = [];
   const paths: string[] = [];
   const routeNames = () =>
-    navigationRef.getRootState().routes.map((r: { name: string }) => r.name).join(",");
+    navigationRef
+      .getRootState()
+      .routes.map((r: { name: string }) => r.name)
+      .join(",");
 
   const { getStateFromPath } = require("@react-navigation/core");
 
@@ -113,7 +119,10 @@ const launchReadSettled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 let mounted: { app: ReturnType<typeof setup>; handle: Mounted } | null = null;
 
-async function mountTracked(app: ReturnType<typeof setup>, getInitialURL?: () => Promise<string | null>) {
+async function mountTracked(
+  app: ReturnType<typeof setup>,
+  getInitialURL?: () => Promise<string | null>,
+) {
   const handle = await app.mount(getInitialURL);
   mounted = { app, handle };
   return handle;
@@ -226,10 +235,7 @@ describe("inbound links through a real NavigationContainer", () => {
 
   it("share URL cold: routed once after ready, never handed to react-navigation", async () => {
     const { encodeShare } = require("../src/services/shareCodec");
-    const encoded = encodeShare(
-      { summary: "s", people: [], topics: [], action_items: [] },
-      "t",
-    );
+    const encoded = encodeShare({ summary: "s", people: [], topics: [], action_items: [] }, "t");
     const shareUrl = `https://iosifsagient.github.io/heyLisa/s#${encoded.fragment}`;
     const app = setup(shareUrl);
     await launchReadSettled();

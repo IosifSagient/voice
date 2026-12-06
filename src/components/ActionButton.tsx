@@ -44,11 +44,7 @@ export function ActionButton({
       disabled={blocked}
       onPress={onPress}
       style={style}
-      contentStyle={[
-        styles.button,
-        look.ground,
-        disabled && styles.disabled,
-      ]}
+      contentStyle={[styles.button, look.ground, disabled && styles.disabled]}
     >
       <Text
         style={[styles.label, look.label, loading && styles.hidden]}

@@ -3,42 +3,42 @@
 // Auth, Lock) take an `inverse*` prefix.
 export const colors = {
   // Backgrounds
-  bg:                "#F3EEE6",
-  bgCard:             "#FBF8F3",
-  fill:               "#EAE3D8",
-  inverseBg:          "#2E2140",
+  bg: "#F3EEE6",
+  bgCard: "#FBF8F3",
+  fill: "#EAE3D8",
+  inverseBg: "#2E2140",
 
   // Accent: the primary action and selection. `white` is its glyph colour.
-  accent:             "#5B3FD0",
+  accent: "#5B3FD0",
 
   // Destructive text (ShareReceive)
-  destructive:        "#B42318",
+  destructive: "#B42318",
 
   // Meaning colors (DESIGN_SPEC.md section 1): overdue, today, done
-  overdue:     "#B42318",
+  overdue: "#B42318",
   overdueFill: "#FDECEA",
-  today:       "#F2B227",
-  todayText:   "#7A4A00",
-  todayFill:   "#FFF4D6",
-  done:        "#2B9254",
+  today: "#F2B227",
+  todayText: "#7A4A00",
+  todayFill: "#FFF4D6",
+  done: "#2B9254",
 
   // Device calendars persist after creation, so this stays pinned rather
   // than following the app palette.
   calendarColor: "#0E7A54",
 
   // Text hierarchy
-  text:                 "#2A2233",
-  textMuted:            "#6E6478",
-  textSecondary:        "#4A4054",
-  faint:                "#8A8094",
-  inverseText:          "#F4EEFA",
-  inverseMuted:         "#B9AECB",
-  white:                "#FFFFFF",
+  text: "#2A2233",
+  textMuted: "#6E6478",
+  textSecondary: "#4A4054",
+  faint: "#8A8094",
+  inverseText: "#F4EEFA",
+  inverseMuted: "#B9AECB",
+  white: "#FFFFFF",
 
   // Structural / borders
-  border:             "#E2D9CC",
-  checkRing:          "#8A8094",
-  inverseHairline:    "#4A3A60",
+  border: "#E2D9CC",
+  checkRing: "#8A8094",
+  inverseHairline: "#4A3A60",
 
   // Status
   inverseError: "#FCA5A5",
@@ -49,17 +49,17 @@ export const colors = {
   scrim: "rgba(42,34,51,0.45)",
 
   // Field ground on plum screens (Record's text mode, Auth's TextField).
-  inverseFill:  "rgba(255,255,255,0.10)",
+  inverseFill: "rgba(255,255,255,0.10)",
 } as const;
 
 // 4pt base spacing scale
 export const spacing = {
-  xs:   4,
-  sm:   8,
-  md:   12,
+  xs: 4,
+  sm: 8,
+  md: 12,
   base: 16,
-  lg:   20,
-  xl:   24,
+  lg: 20,
+  xl: 24,
   // clears the home indicator at list bottom
   listBottomInset: 60,
 } as const;
@@ -229,14 +229,14 @@ export const radii = {
   cardLg: 20,
 
   // Floating tab bar and capture button (DESIGN_SPEC.md section 4).
-  tabPill:   31,
+  tabPill: 31,
   activeTab: 25,
-  capture:   31,
-  avatar:    22,
+  capture: 31,
+  avatar: 22,
 
   // Home (DESIGN_SPEC.md section 4).
   checkbox: 11,
-  chip:     16,
+  chip: 16,
 
   // Snackbar (DESIGN_SPEC.md section 5).
   snackbar: 16,
@@ -253,7 +253,7 @@ export const shadows = {
   floating: {
     shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     elevation: 6,
   },
@@ -262,21 +262,21 @@ export const shadows = {
 // Record button dimensions — defined once so the button and its morph's idle
 // radius stay in sync
 export const recordButton = {
-  innerSize:   156,
+  innerSize: 156,
   innerRadius: 78,
 } as const;
 
 // Task checkbox (DESIGN_SPEC.md section 5).
 export const taskCheckbox = {
-  size:      22,
-  stroke:    1.5,
+  size: 22,
+  stroke: 1.5,
   hitTarget: 44,
-  iconSize:  16,
+  iconSize: 16,
 } as const;
 
 // Snackbar (DESIGN_SPEC.md section 5).
 export const snackbar = {
-  minHeight:    48,
+  minHeight: 48,
   actionTarget: 44,
 } as const;
 
@@ -287,22 +287,22 @@ export const field = {
 
 // Avatar button (DESIGN_SPEC.md section 5). The spec gives no icon size.
 export const avatar = {
-  size:     44,
+  size: 44,
   iconSize: 22,
 } as const;
 
 // Floating tab bar and capture button dimensions (DESIGN_SPEC.md section 5).
 export const floatingBar = {
-  barHeight:        62,
-  sideMargin:       16,
-  captureGap:       12, // between the tab pill and the capture button
+  barHeight: 62,
+  sideMargin: 16,
+  captureGap: 12, // between the tab pill and the capture button
   activePillHeight: 50,
-  activePillInset:  6,
-  captureSize:      62,
-  minBottom:        16, // bar offset on devices with no bottom inset
-  clearanceGap:     16, // last scroll row to the top of the bar
-  chatDockGap:      8,  // Chat input to the top of the bar
-  undoGap:          8,  // Home's undo snackbar to the top of the bar
-  tabIconSize:      24,
-  captureIconSize:  26,
+  activePillInset: 6,
+  captureSize: 62,
+  minBottom: 16, // bar offset on devices with no bottom inset
+  clearanceGap: 16, // last scroll row to the top of the bar
+  chatDockGap: 8, // Chat input to the top of the bar
+  undoGap: 8, // Home's undo snackbar to the top of the bar
+  tabIconSize: 24,
+  captureIconSize: 26,
 } as const;

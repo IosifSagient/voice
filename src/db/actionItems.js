@@ -16,11 +16,7 @@ export async function setActionCalendarEvent(id, calendarEventId) {
 
 export async function setActionNotificationId(id, notificationId) {
   const db = await getDb();
-  await db.runAsync(
-    `UPDATE action_items SET notification_id = ? WHERE id = ?`,
-    notificationId,
-    id,
-  );
+  await db.runAsync(`UPDATE action_items SET notification_id = ? WHERE id = ?`, notificationId, id);
 }
 
 // Starring an unstarred task puts it at the top of «Με αστέρι»: one below the
@@ -31,10 +27,7 @@ export async function setActionNotificationId(id, notificationId) {
 export async function setActionItemStarred(id, starred) {
   const db = await getDb();
   if (!starred) {
-    await db.runAsync(
-      `UPDATE action_items SET starred = 0, sort_order = NULL WHERE id = ?`,
-      id,
-    );
+    await db.runAsync(`UPDATE action_items SET starred = 0, sort_order = NULL WHERE id = ?`, id);
     return;
   }
   await db.runAsync(

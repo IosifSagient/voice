@@ -4,9 +4,9 @@
 // do so must never fail the caller's write — same graceful-degradation stance
 // as the notes_fts migration itself (see ftsMigration.test.js).
 
-const { toKey } = require('../src/lib/textNormalize');
+const { toKey } = require("../src/lib/textNormalize");
 
-jest.mock('expo-sqlite', () => ({
+jest.mock("expo-sqlite", () => ({
   openDatabaseAsync: jest.fn(),
 }));
 
@@ -15,8 +15,8 @@ jest.mock('expo-sqlite', () => ({
 function freshDbModule() {
   let SQLite, db;
   jest.isolateModules(() => {
-    SQLite = require('expo-sqlite');
-    db = require('../src/db');
+    SQLite = require("expo-sqlite");
+    db = require("../src/db");
   });
   return { SQLite, db };
 }
@@ -40,8 +40,8 @@ function makeFakeDb({ throwOn = null } = {}) {
       /* schema / PRAGMA / CREATE VIRTUAL TABLE / ALTER TABLE — no-op for this mock */
     },
     async getFirstAsync(sql, ...params) {
-      if (sql.includes('PRAGMA user_version')) return { user_version: 3 };
-      if (sql.includes('SELECT rowid, transcript, summary FROM notes WHERE id = ?')) {
+      if (sql.includes("PRAGMA user_version")) return { user_version: 3 };
+      if (sql.includes("SELECT rowid, transcript, summary FROM notes WHERE id = ?")) {
         const [id] = params;
         const row = rows.find((r) => r.id === id);
         return row ? { rowid: row.rowid, transcript: row.transcript, summary: row.summary } : null;
@@ -49,42 +49,87 @@ function makeFakeDb({ throwOn = null } = {}) {
       return null;
     },
     async getAllAsync(sql) {
-      if (sql.includes('SELECT id, people_json FROM notes WHERE people_normalized_json IS NULL')) return [];
+      if (sql.includes("SELECT id, people_json FROM notes WHERE people_normalized_json IS NULL"))
+        return [];
       return [];
     },
     async runAsync(sql, ...params) {
-      if (sql.includes('INSERT INTO notes (')) {
+      if (sql.includes("INSERT INTO notes (")) {
         const [
-          id, created_at, transcript, summary,
-          people_json, topics_json, decisions_json, people_normalized_json,
+          id,
+          created_at,
+          transcript,
+          summary,
+          people_json,
+          topics_json,
+          decisions_json,
+          people_normalized_json,
         ] = params;
         const rowid = nextRowid++;
-        rows.push({ rowid, id, created_at, transcript, summary, people_json, topics_json, decisions_json, people_normalized_json });
+        rows.push({
+          rowid,
+          id,
+          created_at,
+          transcript,
+          summary,
+          people_json,
+          topics_json,
+          decisions_json,
+          people_normalized_json,
+        });
         return { changes: 1, lastInsertRowId: rowid };
       }
-      if (sql.startsWith('UPDATE notes SET transcript')) {
+      if (sql.startsWith("UPDATE notes SET transcript")) {
         const id = params[params.length - 1];
         const row = rows.find((r) => r.id === id);
         if (row) {
-          const [transcript, summary, people_json, topics_json, decisions_json, people_normalized_json] = params;
-          Object.assign(row, { transcript, summary, people_json, topics_json, decisions_json, people_normalized_json });
+          const [
+            transcript,
+            summary,
+            people_json,
+            topics_json,
+            decisions_json,
+            people_normalized_json,
+          ] = params;
+          Object.assign(row, {
+            transcript,
+            summary,
+            people_json,
+            topics_json,
+            decisions_json,
+            people_normalized_json,
+          });
         }
         return { changes: 1 };
       }
-      if (sql.includes('DELETE FROM notes WHERE id')) {
+      if (sql.includes("DELETE FROM notes WHERE id")) {
         const [id] = params;
         const idx = rows.findIndex((r) => r.id === id);
         if (idx !== -1) rows.splice(idx, 1);
         return { changes: 1 };
       }
-      if (sql.includes("INSERT INTO notes_fts (notes_fts, rowid, transcript, summary) VALUES ('delete'")) {
-        if (throwOn === 'delete') throw new Error('simulated FTS failure');
-        ftsCalls.push({ type: 'delete', rowid: params[0], transcript: params[1], summary: params[2] });
+      if (
+        sql.includes(
+          "INSERT INTO notes_fts (notes_fts, rowid, transcript, summary) VALUES ('delete'",
+        )
+      ) {
+        if (throwOn === "delete") throw new Error("simulated FTS failure");
+        ftsCalls.push({
+          type: "delete",
+          rowid: params[0],
+          transcript: params[1],
+          summary: params[2],
+        });
         return { changes: 1 };
       }
-      if (sql.includes('INSERT INTO notes_fts')) {
-        if (throwOn === 'insert') throw new Error('simulated FTS failure');
-        ftsCalls.push({ type: 'insert', rowid: params[0], transcript: params[1], summary: params[2] });
+      if (sql.includes("INSERT INTO notes_fts")) {
+        if (throwOn === "insert") throw new Error("simulated FTS failure");
+        ftsCalls.push({
+          type: "insert",
+          rowid: params[0],
+          transcript: params[1],
+          summary: params[2],
+        });
         return { changes: 1 };
       }
       return { changes: 1 };
@@ -95,72 +140,72 @@ function makeFakeDb({ throwOn = null } = {}) {
   };
 }
 
-describe('FTS5 sync on note writes', () => {
-  it('saveNote issues a notes_fts insert with the saved transcript/summary', async () => {
+describe("FTS5 sync on note writes", () => {
+  it("saveNote issues a notes_fts insert with the saved transcript/summary", async () => {
     const { SQLite, db } = freshDbModule();
     const fakeDb = makeFakeDb();
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
 
     await db.saveNote(
-      { summary: 'Θα πάρω τηλέφωνο', people: [], topics: [], action_items: [] },
-      'transcript text',
+      { summary: "Θα πάρω τηλέφωνο", people: [], topics: [], action_items: [] },
+      "transcript text",
     );
 
     expect(fakeDb.ftsCalls).toEqual([
       {
-        type: 'insert',
+        type: "insert",
         rowid: expect.any(Number),
-        transcript: toKey('transcript text'),
-        summary: toKey('Θα πάρω τηλέφωνο'),
+        transcript: toKey("transcript text"),
+        summary: toKey("Θα πάρω τηλέφωνο"),
       },
     ]);
   });
 
-  it('saveNote folds final sigma (ς→σ) into the indexed transcript, matching the search-query token', async () => {
+  it("saveNote folds final sigma (ς→σ) into the indexed transcript, matching the search-query token", async () => {
     const { SQLite, db } = freshDbModule();
     const fakeDb = makeFakeDb();
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
 
     await db.saveNote(
-      { summary: '', people: [], topics: [], action_items: [] },
-      'Πήγα να δω τους κλιβάνους',
+      { summary: "", people: [], topics: [], action_items: [] },
+      "Πήγα να δω τους κλιβάνους",
     );
 
     // "κλιβάνους" indexed with a folded regular sigma (κλιβανουσ), not the
     // final-sigma form (κλιβανους) — buildFtsQuery folds the query the same
     // way, so these must agree or the MATCH never fires. See searchNotes.test.js
     // for the query-side equivalent of this assertion.
-    expect(fakeDb.ftsCalls[0].transcript).toBe('πηγα να δω τουσ κλιβανουσ');
+    expect(fakeDb.ftsCalls[0].transcript).toBe("πηγα να δω τουσ κλιβανουσ");
   });
 
-  it('saveNote strips Greek tonos accents from the indexed transcript', async () => {
+  it("saveNote strips Greek tonos accents from the indexed transcript", async () => {
     const { SQLite, db } = freshDbModule();
     const fakeDb = makeFakeDb();
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
 
     await db.saveNote(
-      { summary: '', people: [], topics: [], action_items: [] },
-      'Ο Παπαδόπουλος ήρθε',
+      { summary: "", people: [], topics: [], action_items: [] },
+      "Ο Παπαδόπουλος ήρθε",
     );
 
-    expect(fakeDb.ftsCalls[0].transcript).toBe('ο παπαδοπουλοσ ηρθε');
+    expect(fakeDb.ftsCalls[0].transcript).toBe("ο παπαδοπουλοσ ηρθε");
   });
 
-  it('updateNote issues the delete command with the OLD values, then the insert with the NEW values', async () => {
+  it("updateNote issues the delete command with the OLD values, then the insert with the NEW values", async () => {
     const { SQLite, db } = freshDbModule();
     const fakeDb = makeFakeDb();
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
 
     const noteId = await db.saveNote(
-      { summary: 'old summary', people: [], topics: [], action_items: [] },
-      'old transcript',
+      { summary: "old summary", people: [], topics: [], action_items: [] },
+      "old transcript",
     );
     fakeDb.ftsCalls.length = 0; // isolate to the update below
 
     await db.updateNote({
       id: noteId,
-      transcript: 'new transcript',
-      summary: 'new summary',
+      transcript: "new transcript",
+      summary: "new summary",
       people: [],
       topics: [],
       decisions: [],
@@ -168,77 +213,98 @@ describe('FTS5 sync on note writes', () => {
     });
 
     expect(fakeDb.ftsCalls).toEqual([
-      { type: 'delete', rowid: expect.any(Number), transcript: 'old transcript', summary: 'old summary' },
-      { type: 'insert', rowid: expect.any(Number), transcript: 'new transcript', summary: 'new summary' },
+      {
+        type: "delete",
+        rowid: expect.any(Number),
+        transcript: "old transcript",
+        summary: "old summary",
+      },
+      {
+        type: "insert",
+        rowid: expect.any(Number),
+        transcript: "new transcript",
+        summary: "new summary",
+      },
     ]);
   });
 
-  it('deleteNote issues the delete command for the removed row', async () => {
+  it("deleteNote issues the delete command for the removed row", async () => {
     const { SQLite, db } = freshDbModule();
     const fakeDb = makeFakeDb();
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
 
     const noteId = await db.saveNote(
-      { summary: 'gone summary', people: [], topics: [], action_items: [] },
-      'gone transcript',
+      { summary: "gone summary", people: [], topics: [], action_items: [] },
+      "gone transcript",
     );
     fakeDb.ftsCalls.length = 0;
 
     await db.deleteNote(noteId);
 
     expect(fakeDb.ftsCalls).toEqual([
-      { type: 'delete', rowid: expect.any(Number), transcript: 'gone transcript', summary: 'gone summary' },
+      {
+        type: "delete",
+        rowid: expect.any(Number),
+        transcript: "gone transcript",
+        summary: "gone summary",
+      },
     ]);
   });
 
-  it('a throwing FTS insert does not reject saveNote (graceful degradation)', async () => {
+  it("a throwing FTS insert does not reject saveNote (graceful degradation)", async () => {
     const { SQLite, db } = freshDbModule();
-    const fakeDb = makeFakeDb({ throwOn: 'insert' });
+    const fakeDb = makeFakeDb({ throwOn: "insert" });
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      db.saveNote({ summary: 's', people: [], topics: [], action_items: [] }, 't'),
+      db.saveNote({ summary: "s", people: [], topics: [], action_items: [] }, "t"),
     ).resolves.toEqual(expect.any(String));
 
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('saveNote'),
+      expect.stringContaining("saveNote"),
       expect.anything(),
     );
     consoleErrorSpy.mockRestore();
   });
 
-  it('a throwing FTS delete does not reject deleteNote (graceful degradation)', async () => {
+  it("a throwing FTS delete does not reject deleteNote (graceful degradation)", async () => {
     const { SQLite, db } = freshDbModule();
-    const fakeDb = makeFakeDb({ throwOn: 'delete' });
+    const fakeDb = makeFakeDb({ throwOn: "delete" });
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
-    const noteId = await db.saveNote({ summary: 's', people: [], topics: [], action_items: [] }, 't');
+    const noteId = await db.saveNote(
+      { summary: "s", people: [], topics: [], action_items: [] },
+      "t",
+    );
 
     await expect(db.deleteNote(noteId)).resolves.toEqual(expect.any(Array));
 
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('deleteNote'),
+      expect.stringContaining("deleteNote"),
       expect.anything(),
     );
     consoleErrorSpy.mockRestore();
   });
 
-  it('a throwing FTS delete-command in updateNote does not block the fresh insert or reject the save', async () => {
+  it("a throwing FTS delete-command in updateNote does not block the fresh insert or reject the save", async () => {
     const { SQLite, db } = freshDbModule();
-    const fakeDb = makeFakeDb({ throwOn: 'delete' });
+    const fakeDb = makeFakeDb({ throwOn: "delete" });
     SQLite.openDatabaseAsync.mockResolvedValue(fakeDb);
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
-    const noteId = await db.saveNote({ summary: 'old', people: [], topics: [], action_items: [] }, 'old t');
+    const noteId = await db.saveNote(
+      { summary: "old", people: [], topics: [], action_items: [] },
+      "old t",
+    );
     fakeDb.ftsCalls.length = 0;
 
     await expect(
       db.updateNote({
         id: noteId,
-        transcript: 'new t',
-        summary: 'new',
+        transcript: "new t",
+        summary: "new",
         people: [],
         topics: [],
         decisions: [],
@@ -249,10 +315,10 @@ describe('FTS5 sync on note writes', () => {
     // The delete command failed, but the fresh insert still went through —
     // each FTS statement is its own try/catch, not one shared block.
     expect(fakeDb.ftsCalls).toEqual([
-      { type: 'insert', rowid: expect.any(Number), transcript: 'new t', summary: 'new' },
+      { type: "insert", rowid: expect.any(Number), transcript: "new t", summary: "new" },
     ]);
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      expect.stringContaining('updateNote'),
+      expect.stringContaining("updateNote"),
       expect.anything(),
     );
     consoleErrorSpy.mockRestore();

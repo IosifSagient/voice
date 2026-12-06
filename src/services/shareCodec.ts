@@ -39,8 +39,7 @@ const TRANSCRIPT_MAX = 20000; // cap on the optional raw transcript
 
 // ---- Base64url (no padding) — hand-rolled, no btoa/atob/Buffer/TextEncoder
 // dependency, since none of those are confirmed available under Hermes.
-const BASE64URL_CHARS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const BASE64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const BASE64URL_INDEX: Record<string, number> = {};
 for (let i = 0; i < BASE64URL_CHARS.length; i++) {
   BASE64URL_INDEX[BASE64URL_CHARS[i]] = i;
@@ -99,10 +98,7 @@ type ShareEnvelope = {
   x?: string;
 };
 
-function buildEnvelope(
-  extraction: ExtractedNote,
-  transcript?: string,
-): ShareEnvelope {
+function buildEnvelope(extraction: ExtractedNote, transcript?: string): ShareEnvelope {
   const envelope: ShareEnvelope = {
     v: SHARE_VERSION,
     s: extraction.summary ?? "",
@@ -132,16 +128,12 @@ function compressEnvelope(envelope: ShareEnvelope): string {
 // ---- Encode ---------------------------------------------------------------
 
 export type EncodeResult =
-  | { ok: true; fragment: string; meta: { truncated: boolean } }
-  | { ok: false; reason: "too_large" };
+  { ok: true; fragment: string; meta: { truncated: boolean } } | { ok: false; reason: "too_large" };
 
 // Adaptive transcript inclusion (D2): try with transcript first, drop it if
 // the fragment is over budget, and fail outright only if the structure alone
 // can't fit — never emit a fragment over MAX_FRAGMENT_LENGTH.
-export function encodeShare(
-  extraction: ExtractedNote,
-  transcript?: string,
-): EncodeResult {
+export function encodeShare(extraction: ExtractedNote, transcript?: string): EncodeResult {
   const withTranscript = compressEnvelope(buildEnvelope(extraction, transcript));
   if (withTranscript.length <= MAX_FRAGMENT_LENGTH) {
     return { ok: true, fragment: withTranscript, meta: { truncated: false } };
@@ -160,10 +152,7 @@ export function encodeShare(
 
 // ---- Decode + validation ---------------------------------------------------
 
-export type DecodeFailureReason =
-  | "malformed"
-  | "unsupported_version"
-  | "invalid_schema";
+export type DecodeFailureReason = "malformed" | "unsupported_version" | "invalid_schema";
 
 export type DecodeResult =
   | {
@@ -178,11 +167,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function isCappedStringArray(
-  v: unknown,
-  maxCount: number,
-  maxLen: number,
-): v is string[] {
+function isCappedStringArray(v: unknown, maxCount: number, maxLen: number): v is string[] {
   if (!Array.isArray(v) || v.length > maxCount) return false;
   return v.every((item) => typeof item === "string" && item.length <= maxLen);
 }

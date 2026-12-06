@@ -50,11 +50,7 @@ function LockContent({ onUnlock }: Props) {
           Ask Lisa
         </Text>
         <Text style={styles.subtitle}>Η εφαρμογή είναι κλειδωμένη.</Text>
-        <ActionButton
-          variant="inversePrimary"
-          label="Ξεκλείδωμα"
-          onPress={onUnlock}
-        />
+        <ActionButton variant="inversePrimary" label="Ξεκλείδωμα" onPress={onUnlock} />
       </ScrollView>
     </View>
   );

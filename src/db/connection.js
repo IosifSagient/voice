@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { normalizeAndDedupeNames, canonicalizeTopics } from "./shared";
+import { normalizeAndDedupeNames, canonicalizeTopics } from "../lib/tagKeys";
 import { toKey } from "../lib/textNormalize";
 
 const SCHEMA = `
@@ -104,7 +104,10 @@ export async function migrate(db) {
       } catch (err) {
         // A single malformed row must not fail the whole migration — skip it
         // and keep going so every other note still gets repaired.
-        console.error(`[db:migrate] failed to merge topics/companies for note ${row.id}, skipping`, err);
+        console.error(
+          `[db:migrate] failed to merge topics/companies for note ${row.id}, skipping`,
+          err,
+        );
       }
     }
     try {
@@ -131,7 +134,10 @@ export async function migrate(db) {
       } catch (err) {
         // A single malformed/duplicate row must not fail the whole migration —
         // skip it and keep going so every other note still gets indexed.
-        console.error(`[db:migrate] failed to backfill notes_fts for rowid ${row.rowid}, skipping`, err);
+        console.error(
+          `[db:migrate] failed to backfill notes_fts for rowid ${row.rowid}, skipping`,
+          err,
+        );
       }
     }
     await db.execAsync("PRAGMA user_version = 3");
@@ -159,11 +165,17 @@ export async function migrate(db) {
             toKey(row.summary ?? ""),
           );
         } catch (err) {
-          console.error(`[db:migrate] failed to reindex notes_fts for rowid ${row.rowid}, skipping`, err);
+          console.error(
+            `[db:migrate] failed to reindex notes_fts for rowid ${row.rowid}, skipping`,
+            err,
+          );
         }
       }
     } catch (err) {
-      console.error("[db:migrate] failed to rebuild notes_fts with normalized content (FTS5 may be unavailable)", err);
+      console.error(
+        "[db:migrate] failed to rebuild notes_fts with normalized content (FTS5 may be unavailable)",
+        err,
+      );
     }
     await db.execAsync("PRAGMA user_version = 4");
   }
@@ -188,7 +200,10 @@ export async function migrate(db) {
           row.id,
         );
       } catch (err) {
-        console.error(`[db:migrate] failed to canonicalize topics for note ${row.id}, skipping`, err);
+        console.error(
+          `[db:migrate] failed to canonicalize topics for note ${row.id}, skipping`,
+          err,
+        );
       }
     }
     await db.execAsync("PRAGMA user_version = 5");

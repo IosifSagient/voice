@@ -45,7 +45,14 @@ const COPY = {
 
 // Home's completion and delete timelines (ANIMATION_SPEC.md TASKS). Everything is
 // timed here in JS: the row and checkbox only draw the phase they're given.
-export function useHomeCompletion({ complete, reopen, remove, dismiss, star, reorderStarred }: Actions) {
+export function useHomeCompletion({
+  complete,
+  reopen,
+  remove,
+  dismiss,
+  star,
+  reorderStarred,
+}: Actions) {
   const reducedMotion = useReducedMotionPreference();
   const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
   const [snackbar, setSnackbar] = useState<HomeSnackbar>({
@@ -332,10 +339,7 @@ export function useHomeCompletion({ complete, reopen, remove, dismiss, star, reo
     (id: string) => {
       const phase = phases[id];
       return (
-        phase === "filling" ||
-        phase === "holding" ||
-        phase === "collapsing" ||
-        phase === "undoing"
+        phase === "filling" || phase === "holding" || phase === "collapsing" || phase === "undoing"
       );
     },
     [phases],

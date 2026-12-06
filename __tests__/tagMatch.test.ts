@@ -4,7 +4,7 @@
 // __tests__/topicTagNormalization.test.js for the getNotesByTag-level
 // regression coverage this mirrors.
 import { topicTagMatches, personKeyMatches } from "../src/lib/tagMatch";
-import { normalizePersonName } from "../src/normalizeName";
+import { normalizePersonName } from "../src/lib/normalizeName";
 
 describe("topicTagMatches", () => {
   it("finds a multi-word tag by a single-word query (word-boundary subset match)", () => {

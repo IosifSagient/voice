@@ -1,8 +1,12 @@
 const IS_DEV = process.env.APP_VARIANT === "development";
+// The preview APK installs beside the Play build: its own Android package and
+// name. The name is shared, so an iOS preview build shows it too; iOS keeps
+// the prod bundle ID.
+const IS_PREVIEW = process.env.APP_VARIANT === "preview";
 
 export default {
   expo: {
-    name: IS_DEV ? "Ask Lisa Dev" : "Ask Lisa",
+    name: IS_DEV ? "Ask Lisa Dev" : IS_PREVIEW ? "Ask Lisa Preview" : "Ask Lisa",
     slug: "heylisa",
     version: "1.1.0",
     scheme: IS_DEV ? "asklisa-dev" : "asklisa",
@@ -15,18 +19,14 @@ export default {
       appleTeamId: "T58M6DT8J5",
 
       // Dev and TestFlight are now separate iOS apps.
-      bundleIdentifier: IS_DEV
-        ? "com.iosifsagient.heylisa.dev"
-        : "com.iosifsagient.heylisa",
+      bundleIdentifier: IS_DEV ? "com.iosifsagient.heylisa.dev" : "com.iosifsagient.heylisa",
 
       associatedDomains: ["applinks:iosifsagient.github.io"],
 
       // Shared with the widget target (targets/widget), which inherits it.
       entitlements: {
         "com.apple.security.application-groups": [
-          IS_DEV
-            ? "group.com.iosifsagient.heylisa.dev"
-            : "group.com.iosifsagient.heylisa",
+          IS_DEV ? "group.com.iosifsagient.heylisa.dev" : "group.com.iosifsagient.heylisa",
         ],
       },
 
@@ -47,11 +47,16 @@ export default {
     },
 
     android: {
+      package: IS_DEV
+        ? "com.iosifsagient.heylisa.dev"
+        : IS_PREVIEW
+          ? "com.iosifsagient.heylisa.preview"
+          : "com.iosifsagient.heylisa",
+
+      // Background: the iOS icon's ground (assets/branding/icon.png).
       adaptiveIcon: {
-        backgroundColor: "#E6F4FE",
-        foregroundImage: "./assets/android-icon-foreground.png",
-        backgroundImage: "./assets/android-icon-background.png",
-        monochromeImage: "./assets/android-icon-monochrome.png",
+        backgroundColor: "#14141B",
+        foregroundImage: "./assets/branding/adaptive-icon.png",
       },
       predictiveBackGestureEnabled: false,
       permissions: [
@@ -71,7 +76,7 @@ export default {
         "expo-audio",
         {
           microphonePermission:
-            "Allow VoiceNote to access your microphone to record voice notes.",
+            "Το Ask Lisa χρειάζεται πρόσβαση στο μικρόφωνο για να ηχογραφεί τις φωνητικές σου σημειώσεις.",
         },
       ],
       "expo-sqlite",
@@ -79,7 +84,7 @@ export default {
         "expo-calendar",
         {
           calendarPermission:
-            "Το VoiceNote χρειάζεται πρόσβαση στο ημερολόγιό σας για να προσθέτει υπενθυμίσεις από τις ενέργειές σας.",
+            "Το Ask Lisa χρειάζεται πρόσβαση στο ημερολόγιό σου για να προσθέτει υπενθυμίσεις για τις εργασίες σου.",
         },
       ],
       [

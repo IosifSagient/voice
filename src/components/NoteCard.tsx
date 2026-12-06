@@ -32,12 +32,21 @@ const MIN_TARGET = 44;
 const ACTIVATE = [{ name: "activate" }];
 
 // DESIGN_SPEC.md section 6, Record: a light panel on the ink ground.
-export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDeleteActionItem, onCopy, onShare, onSendToUser, now = new Date(), onOpen, openRef }: Props) {
+export function NoteCard({
+  note,
+  onToggleCalendar,
+  onCompleteActionItem,
+  onDeleteActionItem,
+  onCopy,
+  onShare,
+  onSendToUser,
+  now = new Date(),
+  onOpen,
+  openRef,
+}: Props) {
   const [showTranscript, setShowTranscript] = useState(false);
   const tasks = new Map(noteTasks(note).map((task) => [task.id, task]));
-  const summary = note.summary ? (
-    <Text style={styles.summary}>{note.summary}</Text>
-  ) : null;
+  const summary = note.summary ? <Text style={styles.summary}>{note.summary}</Text> : null;
 
   const handleOpenAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === "activate") onOpen?.();
@@ -79,14 +88,10 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
                     : undefined
                 }
                 onComplete={
-                  onCompleteActionItem && item.id
-                    ? () => onCompleteActionItem(item.id!)
-                    : undefined
+                  onCompleteActionItem && item.id ? () => onCompleteActionItem(item.id!) : undefined
                 }
                 onDelete={
-                  onDeleteActionItem && item.id
-                    ? () => onDeleteActionItem(item.id!)
-                    : undefined
+                  onDeleteActionItem && item.id ? () => onDeleteActionItem(item.id!) : undefined
                 }
               />
             </View>
@@ -116,7 +121,9 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
                 accessibilityLabel="Αντιγραφή"
                 style={styles.linkTarget}
               >
-                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Αντιγραφή</Text>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                  Αντιγραφή
+                </Text>
               </PressableScale>
             ) : null}
             {onShare ? (
@@ -126,7 +133,9 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
                 accessibilityLabel="Κοινοποίηση"
                 style={styles.linkTarget}
               >
-                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Κοινοποίηση</Text>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                  Κοινοποίηση
+                </Text>
               </PressableScale>
             ) : null}
             {onSendToUser ? (
@@ -136,7 +145,9 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
                 accessibilityLabel="Αποστολή σε…"
                 style={styles.linkTarget}
               >
-                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>Αποστολή σε…</Text>
+                <Text style={styles.linkText} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+                  Αποστολή σε…
+                </Text>
               </PressableScale>
             ) : null}
           </View>
@@ -157,9 +168,7 @@ export function NoteCard({ note, onToggleCalendar, onCompleteActionItem, onDelet
               {showTranscript ? "Απόκρυψη απομαγνητοφώνησης" : "Εμφάνιση απομαγνητοφώνησης"}
             </Text>
           </PressableScale>
-          {showTranscript ? (
-            <Text style={styles.transcriptText}>{note.transcript}</Text>
-          ) : null}
+          {showTranscript ? <Text style={styles.transcriptText}>{note.transcript}</Text> : null}
         </>
       ) : null}
     </View>

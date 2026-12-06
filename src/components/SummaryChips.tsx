@@ -29,7 +29,10 @@ export function SummaryChips({ overdue, today, total }: Props) {
     <View accessible accessibilityLabel={label} style={styles.row}>
       {overdue > 0 ? (
         <View testID="chip-overdue" style={[styles.chip, styles.chipOverdue]}>
-          <Text style={[styles.count, styles.textOverdue]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+          <Text
+            style={[styles.count, styles.textOverdue]}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+          >
             {overdue} <Text style={styles.word}>{overdueWord}</Text>
           </Text>
         </View>
@@ -37,14 +40,20 @@ export function SummaryChips({ overdue, today, total }: Props) {
       {today > 0 ? (
         <View testID="chip-today" style={[styles.chip, styles.chipToday]}>
           <View style={styles.todayDot} />
-          <Text style={[styles.count, styles.textToday]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+          <Text
+            style={[styles.count, styles.textToday]}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+          >
             {today} <Text style={styles.word}>σήμερα</Text>
           </Text>
         </View>
       ) : null}
       {total > 0 ? (
         <View testID="chip-total" style={[styles.chip, styles.chipTotal]}>
-          <Text style={[styles.count, styles.textTotal]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+          <Text
+            style={[styles.count, styles.textTotal]}
+            maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+          >
             {total} <Text style={styles.word}>{totalWord}</Text>
           </Text>
         </View>

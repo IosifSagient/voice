@@ -221,6 +221,9 @@ export function PipelineRunProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // `run` reads only refs and state setters, so the first render's `run` stays
+  // correct and these callbacks can stay stable for Record's effects.
+  /* eslint-disable react-hooks/exhaustive-deps */
   const runFromUri = useCallback((uri: string) => run({ transcript: null, uri }), []);
   const runFromText = useCallback((text: string) => run({ transcript: text, uri: null }), []);
 
@@ -229,6 +232,7 @@ export function PipelineRunProvider({ children }: { children: ReactNode }) {
     if (!failed || runningRef.current) return Promise.resolve();
     return run(failed);
   }, []);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   // Starting a new take abandons whatever the last run left behind.
   const reset = useCallback(() => {
@@ -297,10 +301,7 @@ export function PipelineRunProvider({ children }: { children: ReactNode }) {
     reportTakeOpen,
     releaseRecord,
   };
-  const shellValue = useMemo(
-    () => ({ takeOpen, cancelForSignOut }),
-    [takeOpen, cancelForSignOut],
-  );
+  const shellValue = useMemo(() => ({ takeOpen, cancelForSignOut }), [takeOpen, cancelForSignOut]);
   const messageValue = useMemo(
     () => ({ message, recordFocused, dismissMessage, retryFromMessage }),
     [message, recordFocused, dismissMessage, retryFromMessage],

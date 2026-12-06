@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { SettingsScreen } from "../src/screens/SettingsScreen";
@@ -61,7 +61,11 @@ function pressables(root: ReactTestInstance) {
 }
 
 function hasText(node: ReactTestInstance, match: (text: string) => boolean) {
-  return node.findAll((n) => n.type === Text && typeof n.props.children === "string" && match(n.props.children)).length > 0;
+  return (
+    node.findAll(
+      (n) => n.type === Text && typeof n.props.children === "string" && match(n.props.children),
+    ).length > 0
+  );
 }
 
 // The outermost pressable whose subtree holds the given text.
@@ -168,7 +172,9 @@ describe("SettingsScreen layout", () => {
       fontSize: type.homeBody.fontSize,
       color: colors.text,
     });
-    expect(flat(textNode(root, "Απαιτεί επαλήθευση κατά την επιστροφή στην εφαρμογή."))).toMatchObject({
+    expect(
+      flat(textNode(root, "Απαιτεί επαλήθευση κατά την επιστροφή στην εφαρμογή.")),
+    ).toMatchObject({
       fontFamily: type.homeMeta.fontFamily,
       fontSize: type.homeMeta.fontSize,
       color: colors.textMuted,
@@ -180,7 +186,10 @@ describe("SettingsScreen layout", () => {
       render({ calendarRePickNeeded: true }).root,
       "Το προηγούμενο ημερολόγιο δεν είναι πια διαθέσιμο. Διάλεξε ένα νέο.",
     );
-    expect(flat(warning)).toMatchObject({ fontSize: type.homeMeta.fontSize, color: colors.textSecondary });
+    expect(flat(warning)).toMatchObject({
+      fontSize: type.homeMeta.fontSize,
+      color: colors.textSecondary,
+    });
   });
 
   it("tints the switch accent when on and checkRing when off", () => {
@@ -210,7 +219,9 @@ describe("SettingsScreen calendars", () => {
   });
 
   it("keeps each calendar's colour dot, hidden from accessibility", () => {
-    const dots = render().root.findAllByType(View).filter((n) => n.props.testID === "calendar-dot");
+    const dots = render()
+      .root.findAllByType(View)
+      .filter((n) => n.props.testID === "calendar-dot");
     expect(dots).toHaveLength(2);
     expect(flat(dots[0]).backgroundColor).toBe("#123456");
     expect(dots[0].props.accessibilityElementsHidden).toBe(true);
@@ -226,7 +237,10 @@ describe("SettingsScreen calendars", () => {
   });
 
   it("says so when no calendar is writable", () => {
-    const hint = textNode(render({ calendars: [] }).root, "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής.");
+    const hint = textNode(
+      render({ calendars: [] }).root,
+      "Δεν βρέθηκε ημερολόγιο με δυνατότητα εγγραφής.",
+    );
     expect(flat(hint)).toMatchObject({ fontSize: type.homeMeta.fontSize, color: colors.textMuted });
   });
 
@@ -322,7 +336,10 @@ describe("SettingsScreen actions", () => {
 
 describe("SettingsScreen press feedback", () => {
   it("draws every pressable row with PressableScale and no pressed opacity", () => {
-    const { root } = render({ calendarPermissionGranted: false, notificationPermissionGranted: false });
+    const { root } = render({
+      calendarPermissionGranted: false,
+      notificationPermissionGranted: false,
+    });
     const rows = root.findAllByType(PressableScale);
     // Two permission rows and sign-out.
     expect(rows).toHaveLength(3);
@@ -346,11 +363,16 @@ describe("SettingsScreen press feedback", () => {
 
 describe("SettingsScreen accessibility", () => {
   it("names the lock switch", () => {
-    expect(render().root.findByType(Switch).props.accessibilityLabel).toBe("Κλείδωμα με Face ID ή κωδικό");
+    expect(render().root.findByType(Switch).props.accessibilityLabel).toBe(
+      "Κλείδωμα με Face ID ή κωδικό",
+    );
   });
 
   it("labels each permission row with its section, as a button", () => {
-    const ask = render({ calendarPermissionGranted: false, notificationPermissionGranted: false }).root;
+    const ask = render({
+      calendarPermissionGranted: false,
+      notificationPermissionGranted: false,
+    }).root;
     const determined = render({
       calendarPermissionGranted: false,
       calendarCanAskAgain: false,
@@ -371,7 +393,10 @@ describe("SettingsScreen accessibility", () => {
   });
 
   it("keeps the visible permission text short", () => {
-    const { root } = render({ calendarPermissionGranted: false, notificationPermissionGranted: false });
+    const { root } = render({
+      calendarPermissionGranted: false,
+      notificationPermissionGranted: false,
+    });
     expect(pressablesWith(root, "Παραχώρηση πρόσβασης")).toHaveLength(2);
   });
 
@@ -392,7 +417,9 @@ describe("SettingsScreen accessibility", () => {
   });
 
   it("reads Ενεργές with its section", () => {
-    expect(textNode(render().root, "Ενεργές").props.accessibilityLabel).toBe("Ειδοποιήσεις ενεργές");
+    expect(textNode(render().root, "Ενεργές").props.accessibilityLabel).toBe(
+      "Ειδοποιήσεις ενεργές",
+    );
   });
 
   it("makes sign-out a button labelled Αποσύνδεση", () => {
@@ -432,9 +459,72 @@ describe("SettingsScreen copy", () => {
 
   it("keeps none of the formal forms", () => {
     const text = allStrings().join("\n");
-    for (const formal of ["επιλέξετε", "είχατε", "Επιλέξτε", "βλέπετε", "Προσθέστε", "λαμβάνετε", " σας", "της συσκευής"]) {
+    for (const formal of [
+      "επιλέξετε",
+      "είχατε",
+      "Επιλέξτε",
+      "βλέπετε",
+      "Προσθέστε",
+      "λαμβάνετε",
+      " σας",
+      "της συσκευής",
+    ]) {
       expect(text).not.toContain(formal);
     }
     expect(allStrings()).not.toContain("Άνοιγμα Ρυθμίσεων");
+  });
+});
+
+// Android has no «Ρυθμίσεις iPhone»: the row names the system settings plainly.
+describe("SettingsScreen on Android", () => {
+  let restoreOS: () => void;
+  beforeEach(() => {
+    restoreOS = jest.replaceProperty(Platform, "OS", "android").restore;
+  });
+  afterEach(() => restoreOS());
+
+  const determined = () =>
+    render({
+      calendarPermissionGranted: false,
+      calendarCanAskAgain: false,
+      notificationPermissionGranted: false,
+      notificationCanAskAgain: false,
+    }).root;
+
+  it("labels the open-settings rows «Άνοιγμα Ρυθμίσεων», without iPhone", () => {
+    const root = determined();
+    expect(pressablesWith(root, "Άνοιγμα Ρυθμίσεων")).toHaveLength(2);
+    expect(pressablesWith(root, "Άνοιγμα Ρυθμίσεων iPhone")).toHaveLength(0);
+    for (const label of [
+      "Άνοιγμα Ρυθμίσεων για το ημερολόγιο",
+      "Άνοιγμα Ρυθμίσεων για τις ειδοποιήσεις",
+    ]) {
+      const rows = buttonLabelled(root, label);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].props.accessibilityRole).toBe("button");
+    }
+  });
+
+  it("words the notifications hint without iPhone", () => {
+    const strings = allStrings();
+    expect(strings).toContain("Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις.");
+    expect(strings).not.toContain("Χρειάζεται πρόσβαση ειδοποιήσεων από τις Ρυθμίσεις iPhone.");
+  });
+
+  it("still opens the system settings from both rows", () => {
+    // An earlier test's spy may still be installed, so start from zero calls.
+    const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+    openSettings.mockClear();
+    try {
+      const rows = pressablesWith(determined(), "Άνοιγμα Ρυθμίσεων");
+      for (const row of rows) {
+        act(() => {
+          row.props.onPress();
+        });
+      }
+      expect(openSettings).toHaveBeenCalledTimes(2);
+    } finally {
+      openSettings.mockRestore();
+    }
   });
 });

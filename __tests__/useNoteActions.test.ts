@@ -33,9 +33,7 @@ function makeNote(overrides: Partial<Note> = {}): Note {
     people: ["Γιώργος"],
     topics: ["δουλειά"],
     decisions: [],
-    action_items: [
-      { id: "a1", text: "Στείλε email", due_date: null, status: "open" },
-    ],
+    action_items: [{ id: "a1", text: "Στείλε email", due_date: null, status: "open" }],
     transcript: "Το πλήρες κείμενο της συνάντησης.",
     ...overrides,
   };

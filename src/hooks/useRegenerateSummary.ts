@@ -11,7 +11,7 @@ import type { Note } from "../types/note";
 // current note untouched, so fixing a transcription typo doesn't reschedule reminders.
 export function useRegenerateSummary(
   note: Note | null,
-  setNote: Dispatch<SetStateAction<Note | null>>
+  setNote: Dispatch<SetStateAction<Note | null>>,
 ) {
   const [regenerating, setRegenerating] = useState(false);
 

@@ -8,7 +8,112 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*"],
+    // The layer rule from AGENTS.md, enforced: imports only point downward
+    // (screens → hooks | components → services → db → lib → config | types),
+    // and db/ is reached only through its barrel.
+    files: ["src/**", "App.tsx"],
+    rules: {
+      "import/no-restricted-paths": [
+        "error",
+        {
+          zones: [
+            {
+              target: "./src/screens",
+              from: ["./src/services", "./src/db"],
+              message:
+                "Screens get data through hooks, never a service or db/ (AGENTS.md → Layer dependency rule).",
+            },
+            {
+              target: "./src/components",
+              from: ["./src/screens", "./src/hooks", "./src/services", "./src/db"],
+              message: "Components get data through props (AGENTS.md → Layer dependency rule).",
+            },
+            {
+              target: "./src/hooks",
+              from: ["./src/screens", "./src/components"],
+              message: "Hooks never import a component or screen.",
+            },
+            {
+              target: "./src/services",
+              from: ["./src/screens", "./src/hooks", "./src/components"],
+              message: "Services are framework-agnostic: no hooks, components or screens.",
+            },
+            {
+              target: "./src/db",
+              from: ["./src/screens", "./src/hooks", "./src/components", "./src/services"],
+              message: "db/ imports only config, types and pure lib helpers.",
+            },
+            {
+              target: "./src/lib",
+              from: [
+                "./src/screens",
+                "./src/hooks",
+                "./src/components",
+                "./src/services",
+                "./src/db",
+              ],
+              message: "lib imports only config, types and other lib files.",
+            },
+            {
+              target: ["./src/config", "./src/types"],
+              from: [
+                "./src/screens",
+                "./src/hooks",
+                "./src/components",
+                "./src/services",
+                "./src/db",
+                "./src/lib",
+              ],
+              message: "config and types are the foundation: they import nothing above them.",
+            },
+            {
+              target: ["./src/hooks", "./src/services", "./App.tsx"],
+              from: "./src/db",
+              except: ["./index.js"],
+              message: 'Import db/ only through its barrel ("../db").',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // supabase/functions is Deno code (jsr: imports), not part of the app.
+    ignores: ["dist/*", "coverage/*", "supabase/functions/*"],
+  },
+  {
+    // Jest's globals, spelled out rather than imported from the transitive
+    // `globals` package. jest.mock must sit above the imports it affects and
+    // mock factories use require(), so those two rules don't apply here.
+    files: ["__tests__/**"],
+    languageOptions: {
+      globals: {
+        jest: "readonly",
+        describe: "readonly",
+        it: "readonly",
+        test: "readonly",
+        expect: "readonly",
+        beforeAll: "readonly",
+        beforeEach: "readonly",
+        afterAll: "readonly",
+        afterEach: "readonly",
+        Buffer: "readonly",
+      },
+    },
+    rules: {
+      "import/first": "off",
+      "@typescript-eslint/no-require-imports": "off",
+      // Test harness components hand their hook's result to the test by
+      // assigning an outer variable; that's the point of the harness.
+      "react-hooks/globals": "off",
+    },
+  },
+  {
+    // Evaluated by Node during prebuild (@bacons/apple-targets).
+    files: ["targets/**/*.js"],
+    languageOptions: {
+      globals: { __dirname: "readonly", require: "readonly", module: "writable" },
+    },
   },
   {
     rules: {

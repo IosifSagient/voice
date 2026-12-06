@@ -1,13 +1,13 @@
-import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { useNoteActionItems } from '../src/hooks/useNoteActionItems';
-import { notesRepository } from '../src/services/notesRepository';
-import { removeReminder } from '../src/services/calendar';
-import { cancelReminder } from '../src/services/notifications';
-import type { ActionItem, Note } from '../src/types/note';
-import type { TaskWithContext } from '../src/types/tasks';
+import * as React from "react";
+import { act, create } from "react-test-renderer";
+import { useNoteActionItems } from "../src/hooks/useNoteActionItems";
+import { notesRepository } from "../src/services/notesRepository";
+import { removeReminder } from "../src/services/calendar";
+import { cancelReminder } from "../src/services/notifications";
+import type { ActionItem, Note } from "../src/types/note";
+import type { TaskWithContext } from "../src/types/tasks";
 
-jest.mock('../src/services/notesRepository', () => ({
+jest.mock("../src/services/notesRepository", () => ({
   notesRepository: {
     completeActionItem: jest.fn(),
     deleteActionItem: jest.fn(),
@@ -19,11 +19,11 @@ jest.mock('../src/services/notesRepository', () => ({
   },
 }));
 
-jest.mock('../src/services/calendar', () => ({
+jest.mock("../src/services/calendar", () => ({
   removeReminder: jest.fn(),
 }));
 
-jest.mock('../src/services/notifications', () => ({
+jest.mock("../src/services/notifications", () => ({
   cancelReminder: jest.fn(),
   scheduleReminder: jest.fn(),
 }));
@@ -36,14 +36,14 @@ const mockCancelReminder = cancelReminder as jest.Mock;
 
 function mkNote(actionItems: ActionItem[]): Note {
   return {
-    id: 'n1',
+    id: "n1",
     timestamp: 0,
-    summary: 'summary',
+    summary: "summary",
     people: [],
     topics: [],
     decisions: [],
     action_items: actionItems,
-    transcript: 't',
+    transcript: "t",
   };
 }
 
@@ -58,9 +58,8 @@ async function renderUseNoteActionItems(initialNote: Note) {
     hookResult = useNoteActionItems(note, setNote);
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return {
     getResult: () => hookResult,
@@ -79,61 +78,61 @@ const mockGetTasksWithDueDates = notesRepository.getTasksWithDueDates as jest.Mo
 function mkTask(id: string, overrides: Partial<TaskWithContext> = {}): TaskWithContext {
   return {
     id,
-    noteId: 'n1',
-    text: 'Call the plumber',
+    noteId: "n1",
+    text: "Call the plumber",
     dueDate: null,
     dueTime: null,
     allDay: true,
-    status: 'open',
+    status: "open",
     calendarEventId: null,
     notificationId: null,
     createdAt: 0,
     starred: false,
     sortOrder: null,
-    noteSummary: 'summary',
+    noteSummary: "summary",
     notePeople: [],
     ...overrides,
   };
 }
 
-const silenceErrors = () => jest.spyOn(console, 'error').mockImplementation(() => {});
+const silenceErrors = () => jest.spyOn(console, "error").mockImplementation(() => {});
 
-describe('useNoteActionItems — complete', () => {
-  it('writes the completion and keeps the row until dismiss', async () => {
-    const note = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
+describe("useNoteActionItems — complete", () => {
+  it("writes the completion and keeps the row until dismiss", async () => {
+    const note = mkNote([{ id: "a1", text: "Call the plumber", due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().complete(mkTask('a1'));
+      ok = await getResult().complete(mkTask("a1"));
     });
 
     expect(ok).toBe(true);
-    expect(mockComplete).toHaveBeenCalledWith('a1');
-    expect(getNote()!.action_items.map((it) => it.id)).toEqual(['a1']);
+    expect(mockComplete).toHaveBeenCalledWith("a1");
+    expect(getNote()!.action_items.map((it) => it.id)).toEqual(["a1"]);
   });
 
-  it('cancels the scheduled notification through the shared completion path', async () => {
-    const note = mkNote([{ id: 'a1', text: 'x', due_date: null, notification_id: 'notif-1' }]);
+  it("cancels the scheduled notification through the shared completion path", async () => {
+    const note = mkNote([{ id: "a1", text: "x", due_date: null, notification_id: "notif-1" }]);
     const { getResult } = await renderUseNoteActionItems(note);
 
     await act(async () => {
-      await getResult().complete(mkTask('a1', { notificationId: 'notif-1' }));
+      await getResult().complete(mkTask("a1", { notificationId: "notif-1" }));
     });
 
-    expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
-    expect(mockSetNotificationId).toHaveBeenCalledWith('a1', null);
+    expect(mockCancelReminder).toHaveBeenCalledWith("notif-1");
+    expect(mockSetNotificationId).toHaveBeenCalledWith("a1", null);
   });
 
-  it('resolves false and keeps the row when the write fails', async () => {
+  it("resolves false and keeps the row when the write fails", async () => {
     const errorSpy = silenceErrors();
-    mockComplete.mockRejectedValueOnce(new Error('db'));
-    const note = mkNote([{ id: 'a1', text: 'x', due_date: null }]);
+    mockComplete.mockRejectedValueOnce(new Error("db"));
+    const note = mkNote([{ id: "a1", text: "x", due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().complete(mkTask('a1'));
+      ok = await getResult().complete(mkTask("a1"));
     });
 
     expect(ok).toBe(false);
@@ -142,48 +141,48 @@ describe('useNoteActionItems — complete', () => {
   });
 });
 
-describe('useNoteActionItems — dismiss', () => {
-  it('takes only that row out of the note', async () => {
+describe("useNoteActionItems — dismiss", () => {
+  it("takes only that row out of the note", async () => {
     const note = mkNote([
-      { id: 'a1', text: 'first', due_date: null },
-      { id: 'a2', text: 'second', due_date: null },
+      { id: "a1", text: "first", due_date: null },
+      { id: "a2", text: "second", due_date: null },
     ]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     await act(async () => {
-      getResult().dismiss('a1');
+      getResult().dismiss("a1");
     });
 
-    expect(getNote()!.action_items.map((it) => it.id)).toEqual(['a2']);
+    expect(getNote()!.action_items.map((it) => it.id)).toEqual(["a2"]);
   });
 });
 
-describe('useNoteActionItems — reopen', () => {
-  it('reopens the task and re-reads the note, bringing the row back', async () => {
+describe("useNoteActionItems — reopen", () => {
+  it("reopens the task and re-reads the note, bringing the row back", async () => {
     mockGetTasksWithDueDates.mockResolvedValueOnce([]);
-    const fresh = mkNote([{ id: 'a1', text: 'Call the plumber', due_date: null }]);
+    const fresh = mkNote([{ id: "a1", text: "Call the plumber", due_date: null }]);
     mockGet.mockResolvedValueOnce(fresh);
     const { getResult, getNote } = await renderUseNoteActionItems(mkNote([]));
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().reopen('a1');
+      ok = await getResult().reopen("a1");
     });
 
     expect(ok).toBe(true);
-    expect(mockReopen).toHaveBeenCalledWith('a1');
-    expect(mockGet).toHaveBeenCalledWith('n1');
+    expect(mockReopen).toHaveBeenCalledWith("a1");
+    expect(mockGet).toHaveBeenCalledWith("n1");
     expect(getNote()).toBe(fresh);
   });
 
-  it('resolves false without re-reading when the reopen write fails', async () => {
+  it("resolves false without re-reading when the reopen write fails", async () => {
     const errorSpy = silenceErrors();
-    mockReopen.mockRejectedValueOnce(new Error('db'));
+    mockReopen.mockRejectedValueOnce(new Error("db"));
     const { getResult } = await renderUseNoteActionItems(mkNote([]));
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().reopen('a1');
+      ok = await getResult().reopen("a1");
     });
 
     expect(ok).toBe(false);
@@ -191,27 +190,27 @@ describe('useNoteActionItems — reopen', () => {
     errorSpy.mockRestore();
   });
 
-  it('drops a re-read that a newer completion overtook', async () => {
+  it("drops a re-read that a newer completion overtook", async () => {
     mockGetTasksWithDueDates.mockResolvedValueOnce([]);
     let resolveGet!: (note: Note) => void;
     mockGet.mockReturnValueOnce(new Promise<Note>((resolve) => (resolveGet = resolve)));
-    const start = mkNote([{ id: 'a2', text: 'second', due_date: null }]);
+    const start = mkNote([{ id: "a2", text: "second", due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(start);
 
     let reopening!: Promise<boolean>;
     await act(async () => {
-      reopening = getResult().reopen('a1');
+      reopening = getResult().reopen("a1");
       await Promise.resolve();
     });
     await act(async () => {
-      await getResult().complete(mkTask('a2'));
+      await getResult().complete(mkTask("a2"));
     });
     await act(async () => {
       // Read before a2's completion landed, so it still has a2 open.
       resolveGet(
         mkNote([
-          { id: 'a1', text: 'first', due_date: null },
-          { id: 'a2', text: 'second', due_date: null },
+          { id: "a1", text: "first", due_date: null },
+          { id: "a2", text: "second", due_date: null },
         ]),
       );
       await reopening;
@@ -221,101 +220,104 @@ describe('useNoteActionItems — reopen', () => {
   });
 });
 
-describe('useNoteActionItems — remove', () => {
-  it('deletes the item, removes its calendar event and notification, and keeps the row until dismiss', async () => {
-    mockDelete.mockResolvedValueOnce({ calendarEventId: 'cal-1', notificationId: 'notif-1' });
-    const note = mkNote([{ id: 'a1', text: 'x', due_date: null }]);
+describe("useNoteActionItems — remove", () => {
+  it("deletes the item, removes its calendar event and notification, and keeps the row until dismiss", async () => {
+    mockDelete.mockResolvedValueOnce({ calendarEventId: "cal-1", notificationId: "notif-1" });
+    const note = mkNote([{ id: "a1", text: "x", due_date: null }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().remove(mkTask('a1'));
+      ok = await getResult().remove(mkTask("a1"));
     });
 
     expect(ok).toBe(true);
-    expect(mockDelete).toHaveBeenCalledWith('a1');
-    expect(mockRemoveReminder).toHaveBeenCalledWith('cal-1');
-    expect(mockCancelReminder).toHaveBeenCalledWith('notif-1');
+    expect(mockDelete).toHaveBeenCalledWith("a1");
+    expect(mockRemoveReminder).toHaveBeenCalledWith("cal-1");
+    expect(mockCancelReminder).toHaveBeenCalledWith("notif-1");
     expect(getNote()!.action_items).toHaveLength(1);
   });
 
-  it('skips the cleanups when there is no calendar event or notification', async () => {
+  it("skips the cleanups when there is no calendar event or notification", async () => {
     mockDelete.mockResolvedValueOnce({ calendarEventId: null, notificationId: null });
     const { getResult } = await renderUseNoteActionItems(
-      mkNote([{ id: 'a1', text: 'x', due_date: null }]),
+      mkNote([{ id: "a1", text: "x", due_date: null }]),
     );
 
     await act(async () => {
-      await getResult().remove(mkTask('a1'));
+      await getResult().remove(mkTask("a1"));
     });
 
     expect(mockRemoveReminder).not.toHaveBeenCalled();
     expect(mockCancelReminder).not.toHaveBeenCalled();
   });
 
-  it('resolves false when the delete fails, and still true when only a cleanup fails', async () => {
+  it("resolves false when the delete fails, and still true when only a cleanup fails", async () => {
     const errorSpy = silenceErrors();
     const { getResult } = await renderUseNoteActionItems(
-      mkNote([{ id: 'a1', text: 'x', due_date: null }]),
+      mkNote([{ id: "a1", text: "x", due_date: null }]),
     );
 
-    mockDelete.mockRejectedValueOnce(new Error('db'));
+    mockDelete.mockRejectedValueOnce(new Error("db"));
     let failed!: boolean;
     await act(async () => {
-      failed = await getResult().remove(mkTask('a1'));
+      failed = await getResult().remove(mkTask("a1"));
     });
     expect(failed).toBe(false);
     expect(mockRemoveReminder).not.toHaveBeenCalled();
 
-    mockDelete.mockResolvedValueOnce({ calendarEventId: 'cal-1', notificationId: null });
-    mockRemoveReminder.mockRejectedValueOnce(new Error('calendar'));
+    mockDelete.mockResolvedValueOnce({ calendarEventId: "cal-1", notificationId: null });
+    mockRemoveReminder.mockRejectedValueOnce(new Error("calendar"));
     let cleanedUp!: boolean;
     await act(async () => {
-      cleanedUp = await getResult().remove(mkTask('a1'));
+      cleanedUp = await getResult().remove(mkTask("a1"));
     });
     expect(cleanedUp).toBe(true);
     errorSpy.mockRestore();
   });
 });
 
-describe('useNoteActionItems — star', () => {
+describe("useNoteActionItems — star", () => {
   const mockSetStarred = notesRepository.setStarred as jest.Mock;
 
-  it('shows the new star on the note at once, writes it and resolves true', async () => {
+  it("shows the new star on the note at once, writes it and resolves true", async () => {
     mockSetStarred.mockResolvedValue(undefined);
     const note = mkNote([
-      { id: 'a1', text: 'x', due_date: null },
-      { id: 'a2', text: 'y', due_date: null },
+      { id: "a1", text: "x", due_date: null },
+      { id: "a2", text: "y", due_date: null },
     ]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().star(mkTask('a1'), true);
+      ok = await getResult().star(mkTask("a1"), true);
     });
 
     expect(ok).toBe(true);
-    expect(mockSetStarred).toHaveBeenCalledWith('a1', true);
+    expect(mockSetStarred).toHaveBeenCalledWith("a1", true);
     expect(getNote()!.action_items.map((it) => [it.id, it.starred])).toEqual([
-      ['a1', true],
-      ['a2', undefined],
+      ["a1", true],
+      ["a2", undefined],
     ]);
   });
 
-  it('puts the old star back, logs and resolves false when the write fails', async () => {
+  it("puts the old star back, logs and resolves false when the write fails", async () => {
     const errorSpy = silenceErrors();
-    mockSetStarred.mockRejectedValue(new Error('db'));
-    const note = mkNote([{ id: 'a1', text: 'x', due_date: null, starred: true }]);
+    mockSetStarred.mockRejectedValue(new Error("db"));
+    const note = mkNote([{ id: "a1", text: "x", due_date: null, starred: true }]);
     const { getResult, getNote } = await renderUseNoteActionItems(note);
 
     let ok!: boolean;
     await act(async () => {
-      ok = await getResult().star(mkTask('a1', { starred: true }), false);
+      ok = await getResult().star(mkTask("a1", { starred: true }), false);
     });
 
     expect(ok).toBe(false);
     expect(getNote()!.action_items[0].starred).toBe(true);
-    expect(errorSpy).toHaveBeenCalledWith('[useNoteActionItems:star] write failed', expect.any(Error));
+    expect(errorSpy).toHaveBeenCalledWith(
+      "[useNoteActionItems:star] write failed",
+      expect.any(Error),
+    );
     errorSpy.mockRestore();
   });
 });

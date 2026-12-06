@@ -8,9 +8,10 @@ import { cancelReminder, scheduleReminder } from "../services/notifications";
 // failure after it is logged rather than reported as a failed completion.
 // Widget sync fires from notesRepository's status write, once per call.
 
-export async function completeTask(
-  task: { id: string; notificationId: string | null },
-): Promise<boolean> {
+export async function completeTask(task: {
+  id: string;
+  notificationId: string | null;
+}): Promise<boolean> {
   try {
     await notesRepository.completeActionItem(task.id);
   } catch (e) {

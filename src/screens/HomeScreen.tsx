@@ -158,10 +158,7 @@ export function HomeScreen({ navigation, email }: Props) {
       action={{ label: "Δοκίμασε ξανά", onPress: refresh }}
     />
   ) : openTasks.length > 0 ? null : doneTasks.length > 0 ? (
-    <HomeEmptyState
-      title="Δεν έχεις ανοιχτές εργασίες"
-      hint="Οι ολοκληρωμένες είναι πιο κάτω."
-    />
+    <HomeEmptyState title="Δεν έχεις ανοιχτές εργασίες" hint="Οι ολοκληρωμένες είναι πιο κάτω." />
   ) : (
     <HomeEmptyState
       title="Ακόμα δεν υπάρχουν εργασίες"

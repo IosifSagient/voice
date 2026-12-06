@@ -1,7 +1,7 @@
-import * as SecureStore from 'expo-secure-store';
-import { clearCachedCalendarId } from './calendar';
+import * as SecureStore from "expo-secure-store";
+import { clearCachedCalendarId } from "./calendar";
 
-const PREF_KEY = 'preferred_calendar_id';
+const PREF_KEY = "preferred_calendar_id";
 
 export async function getPreferredCalendarId(): Promise<string | null> {
   return SecureStore.getItemAsync(PREF_KEY);

@@ -1,5 +1,5 @@
-import { stemKey } from "../db/shared";
-import { normalizePersonName } from "../normalizeName";
+import { normalizePersonName } from "./normalizeName";
+import { stemKey } from "./tagKeys";
 
 // Word-boundary SUBSET match: every stemmed word of `query` must appear in
 // one topic's own stemmed word set. This is the single definition of "does
@@ -28,7 +28,7 @@ export function topicTagMatches(query: string, topics: string[]): boolean {
 // already-honorific-stripped display string: re-deriving
 // key = toKey(stripHonorific(display)) reproduces exactly the key that was
 // computed from that same display value at write time (normalizeAndDedupeNames,
-// db/shared.js). This intentionally does NOT reimplement the SQL LIKE
+// lib/tagKeys.ts). This intentionally does NOT reimplement the SQL LIKE
 // (substring) behavior — it's a stricter exact-key check, which is what
 // "the same person" should mean for a client-side filter.
 export function personKeyMatches(key: string, displayName: string): boolean {

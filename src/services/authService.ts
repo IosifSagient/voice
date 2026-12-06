@@ -1,5 +1,5 @@
-import { supabase } from '../lib/supabase';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { supabase } from "../lib/supabase";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 export async function signUp(email: string, password: string) {
   return supabase.auth.signUp({ email, password });
