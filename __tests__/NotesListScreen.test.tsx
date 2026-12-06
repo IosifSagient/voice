@@ -153,7 +153,7 @@ describe("NotesListScreen — initial listAll() failure", () => {
     expect(text).toContain("Δοκίμασε ξανά");
     expect(text).not.toContain("Καμία σημείωση ακόμα");
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "[NotesListScreen:load] failed",
+      "[useNotesList:load] failed",
       expect.objectContaining({ message: "boom" }),
     );
   });
@@ -237,7 +237,7 @@ describe("NotesListScreen — search() failure", () => {
     expect(text).not.toContain("search failed");
     expect(text).not.toContain("Original note");
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "[NotesListScreen:search] failed",
+      "[useNotesList:search] failed",
       expect.objectContaining({ message: "search failed" }),
     );
   });
