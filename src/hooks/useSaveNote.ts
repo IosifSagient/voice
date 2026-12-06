@@ -6,8 +6,7 @@ import type { Note, UpdateNoteDiff } from "../types/note";
 // Saves NoteDetail's edited draft and brings device reminders in line with
 // what the save changed (a hook, because reminder scheduling is hooks-only).
 // Like completeTask, it resolves false only when the write itself fails and
-// never rejects: once the note is saved, a reminder failure after it is
-// logged and the draft still becomes the shown note.
+// never rejects: once the note is saved, a failure after it is logged.
 export function useSaveNote(setNote: Dispatch<SetStateAction<Note | null>>) {
   const saveNote = async (draft: Note): Promise<boolean> => {
     let diff: UpdateNoteDiff;
@@ -22,9 +21,23 @@ export function useSaveNote(setNote: Dispatch<SetStateAction<Note | null>>) {
     } catch (e) {
       console.error("[useSaveNote:saveNote] reminders failed", e);
     }
-    setNote(draft);
+    setNote(await savedNote(draft));
     return true;
   };
 
   return { saveNote };
+}
+
+// The note as stored, not the draft: the save gives an edited title or an
+// added task a new id, and the reminder step a new notification id, and the
+// draft knows neither. Shown with the draft's ids, ticking such a task would
+// complete a deleted row and leave its reminder to fire. The draft is the
+// fallback only when the re-read fails.
+async function savedNote(draft: Note): Promise<Note> {
+  try {
+    return (await notesRepository.get(draft.id)) ?? draft;
+  } catch (e) {
+    console.error("[useSaveNote:savedNote] re-read failed", e);
+    return draft;
+  }
 }

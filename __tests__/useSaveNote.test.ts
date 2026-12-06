@@ -9,6 +9,7 @@ import type { Note } from "../src/types/note";
 jest.mock("../src/services/notesRepository", () => ({
   notesRepository: {
     save: jest.fn(),
+    get: jest.fn(),
     setNotificationId: jest.fn(),
   },
 }));
@@ -21,6 +22,7 @@ jest.mock("../src/services/notifications", () => ({
 }));
 
 const mockSave = notesRepository.save as jest.Mock;
+const mockGet = notesRepository.get as jest.Mock;
 const mockSetNotificationId = notesRepository.setNotificationId as jest.Mock;
 const mockRemoveReminder = removeReminder as jest.Mock;
 const mockCancelReminder = cancelReminder as jest.Mock;
@@ -38,6 +40,13 @@ const DRAFT: Note = {
   action_items: [{ id: "a1", text: "Να πάρω τον γιατρό", due_date: "2099-01-01" }],
 };
 
+// What the database holds after the save: the edited task under the new id
+// updateNote gave it.
+const SAVED: Note = {
+  ...DRAFT,
+  action_items: [{ ...DRAFT.action_items[0], id: "a1-new" }],
+};
+
 let activeRenderers: ReactTestRenderer[] = [];
 
 afterEach(async () => {
@@ -49,6 +58,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockGet.mockResolvedValue(SAVED);
 });
 
 async function renderUseSaveNote(setNote: jest.Mock) {
@@ -72,7 +82,7 @@ async function save(result: () => ReturnType<typeof useSaveNote>): Promise<boole
 }
 
 describe("useSaveNote", () => {
-  it("saves, cancels a removed task's reminders, then shows the draft, in that order", async () => {
+  it("saves, cancels a removed task's reminders, then shows the note re-read, in that order", async () => {
     const calls: string[] = [];
     mockSave.mockImplementation(async () => {
       calls.push("save");
@@ -80,6 +90,10 @@ describe("useSaveNote", () => {
     });
     mockRemoveReminder.mockImplementation(async () => calls.push("removeReminder"));
     mockCancelReminder.mockImplementation(async () => calls.push("cancelReminder"));
+    mockGet.mockImplementation(async () => {
+      calls.push("get");
+      return SAVED;
+    });
     const setNote = jest.fn(() => calls.push("setNote"));
     const result = await renderUseSaveNote(setNote);
 
@@ -89,8 +103,9 @@ describe("useSaveNote", () => {
     expect(mockSave).toHaveBeenCalledWith(DRAFT);
     expect(mockRemoveReminder).toHaveBeenCalledWith("cal-1");
     expect(mockCancelReminder).toHaveBeenCalledWith("notif-1");
-    expect(setNote).toHaveBeenCalledWith(DRAFT);
-    expect(calls).toEqual(["save", "removeReminder", "cancelReminder", "setNote"]);
+    expect(mockGet).toHaveBeenCalledWith("n1");
+    expect(setNote).toHaveBeenCalledWith(SAVED);
+    expect(calls).toEqual(["save", "removeReminder", "cancelReminder", "get", "setNote"]);
   });
 
   it("reschedules a changed task's notification and records the new id", async () => {
@@ -128,6 +143,7 @@ describe("useSaveNote", () => {
     expect(mockRemoveReminder).not.toHaveBeenCalled();
     expect(mockCancelReminder).not.toHaveBeenCalled();
     expect(mockScheduleReminder).not.toHaveBeenCalled();
+    expect(mockGet).not.toHaveBeenCalled();
     expect(setNote).not.toHaveBeenCalled();
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       "[useSaveNote:saveNote] save failed",
@@ -135,7 +151,7 @@ describe("useSaveNote", () => {
     );
   });
 
-  it("still shows the saved draft and resolves true when the reminder step fails", async () => {
+  it("still shows the saved note and resolves true when the reminder step fails", async () => {
     mockSave.mockResolvedValue({
       removed: [{ calendarEventId: "cal-1", notificationId: null }],
       changed: [],
@@ -147,10 +163,37 @@ describe("useSaveNote", () => {
     const saved = await save(result);
 
     expect(saved).toBe(true);
-    expect(setNote).toHaveBeenCalledWith(DRAFT);
+    expect(setNote).toHaveBeenCalledWith(SAVED);
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       "[useSaveNote:saveNote] reminders failed",
       expect.any(Error),
     );
+  });
+
+  it("falls back to the draft and logs when the re-read fails", async () => {
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+    mockGet.mockRejectedValue(new Error("db closed"));
+    const setNote = jest.fn();
+    const result = await renderUseSaveNote(setNote);
+
+    const saved = await save(result);
+
+    expect(saved).toBe(true);
+    expect(setNote).toHaveBeenCalledWith(DRAFT);
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      "[useSaveNote:savedNote] re-read failed",
+      expect.any(Error),
+    );
+  });
+
+  it("falls back to the draft when the re-read finds no note", async () => {
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+    mockGet.mockResolvedValue(null);
+    const setNote = jest.fn();
+    const result = await renderUseSaveNote(setNote);
+
+    await save(result);
+
+    expect(setNote).toHaveBeenCalledWith(DRAFT);
   });
 });

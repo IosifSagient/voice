@@ -603,7 +603,7 @@ Known deferred:
   no timeline set.
 - `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
   `npm run typecheck` reports 0 errors. Any error is a regression.
-- `npx jest` baseline: 128 suites / 1522 tests passing, 0 failures — ground truth as of
+- `npx jest` baseline: 129 suites / 1527 tests passing, 0 failures — ground truth as of
   2026-12-06 (after spec 001, notes data hooks); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
