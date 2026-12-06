@@ -18,6 +18,12 @@ module.exports = defineConfig([
         {
           zones: [
             {
+              target: "./src/screens",
+              from: ["./src/services", "./src/db"],
+              message:
+                "Screens get data through hooks, never a service or db/ (AGENTS.md → Layer dependency rule).",
+            },
+            {
               target: "./src/components",
               from: ["./src/screens", "./src/hooks", "./src/services", "./src/db"],
               message: "Components get data through props (AGENTS.md → Layer dependency rule).",
@@ -61,7 +67,7 @@ module.exports = defineConfig([
               message: "config and types are the foundation: they import nothing above them.",
             },
             {
-              target: ["./src/screens", "./src/hooks", "./src/services", "./App.tsx"],
+              target: ["./src/hooks", "./src/services", "./App.tsx"],
               from: "./src/db",
               except: ["./index.js"],
               message: 'Import db/ only through its barrel ("../db").',
