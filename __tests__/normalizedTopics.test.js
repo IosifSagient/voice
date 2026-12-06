@@ -1,4 +1,4 @@
-const { canonicalizeTopics, stemKey } = require("../src/db");
+const { canonicalizeTopics, stemKey } = require("../src/lib/tagKeys");
 
 describe("stemKey", () => {
   it("reduces a multi-word phrase word-wise, not as one whole string", () => {

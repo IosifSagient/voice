@@ -6,7 +6,7 @@
 // NOT inflection-bridging, and prone to false positives like "λήση" matching
 // inside "πώληση").
 //
-// It now compares by word-boundary SUBSET match on stemKey (db/shared.js, built
+// It now compares by word-boundary SUBSET match on stemKey (lib/tagKeys.ts, built
 // on the same Greek stemmer search uses — lib/greekStem.ts): every stemmed word
 // of the query must appear in the tag's stemmed word set. stemKey operates
 // word-wise (not on the whole tag string) specifically so a single-word query

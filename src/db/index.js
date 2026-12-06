@@ -1,11 +1,5 @@
 // db/index.js — local-first persistence for notes + action items (expo-sqlite, SDK 54 async API)
-import {
-  parseDueDate,
-  normalizeAndDedupeNames,
-  hydrateNote,
-  stemKey,
-  canonicalizeTopics,
-} from "./shared";
+import { parseDueDate, hydrateNote } from "./shared";
 import { migrate, backfill, initDb } from "./connection";
 import { saveNote, updateNote, deleteNote } from "./notesWrite";
 import {
@@ -35,7 +29,7 @@ import {
   getRecentNotesByDays,
 } from "./notesRead";
 
-export { parseDueDate, normalizeAndDedupeNames, hydrateNote, stemKey, canonicalizeTopics };
+export { parseDueDate, hydrateNote };
 export { migrate, backfill, initDb };
 export { saveNote, updateNote, deleteNote };
 export {

@@ -1,5 +1,6 @@
 import { getDb } from "./connection";
-import { parseDueDate, normalizeAndDedupeNames, canonicalizeTopics } from "./shared";
+import { normalizeAndDedupeNames, canonicalizeTopics } from "../lib/tagKeys";
+import { parseDueDate } from "./shared";
 import { toKey } from "../lib/textNormalize";
 
 function uuid() {

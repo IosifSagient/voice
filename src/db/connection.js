@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { normalizeAndDedupeNames, canonicalizeTopics } from "./shared";
+import { normalizeAndDedupeNames, canonicalizeTopics } from "../lib/tagKeys";
 import { toKey } from "../lib/textNormalize";
 
 const SCHEMA = `

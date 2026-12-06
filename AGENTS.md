@@ -185,8 +185,9 @@ barrel; do not add a second data layer.
 
 - `connection.js` — schema (`notes`, `action_items`, `notes_fts`), `migrate()`,
   `backfill()`, `getDb()` / `initDb()`.
-- `shared.js` — pure helpers: `parseDueDate`, `normalizeAndDedupeNames`, `stemKey`,
-  `canonicalizeTopics`, `hydrateNote`.
+- `shared.js` — row helpers: `parseDueDate`, `hydrateNote`. The tag-key helpers
+  (`normalizeAndDedupeNames`, `stemKey`, `canonicalizeTopics`) are pure and live in
+  `lib/tagKeys.ts`, shared with the notes-list filter.
 - `fts.js` — `searchNotes`, `searchNotesInRange` (FTS5 query build + execute),
   `searchNotesLiteral` (substring fallback behind the agent's clarification path).
 - `notesRead.js` — `getNote`, `getRecentNotes`, `getNotesByDateRange`,
@@ -226,7 +227,7 @@ read it.
    delete+insert the FTS row alongside the base-table write.
 2. **Topic tag lookup** (`getNotesByTag('topic', value)`) — no SQL LIKE/FTS
    involved. Fetches candidate notes, then matches in JS via `stemKey`
-   (`db/shared.js`): every stemmed word of the query must be a subset of the
+   (`lib/tagKeys.ts`): every stemmed word of the query must be a subset of the
    stemmed word set of a stored topic tag.
 3. **Person tag lookup** (`getNotesByTag('person', value)`) — raw SQL
    `LIKE '%"key":"<value-key>"%'` against `people_normalized_json`. Depends on
@@ -236,10 +237,10 @@ read it.
 
 Each note stores people twice: `people_json` (display strings, honorifics stripped)
 and `people_normalized_json` — an array of `{key, display}` objects, where `key` is
-the accent-free/lowercase/final-sigma-folded dedup key (`src/normalizeName.ts`) and
+the accent-free/lowercase/final-sigma-folded dedup key (`src/lib/normalizeName.ts`) and
 `display` is the cleaned name shown in the UI. The person-tag LIKE match above
 **depends on `key` serializing as the first field of the object.** Both the write
-site (`normalizeAndDedupeNames` in `db/shared.js`) and the read site
+site (`normalizeAndDedupeNames` in `lib/tagKeys.ts`) and the read site
 (`getNotesByTag` in `db/notesRead.js`) carry a comment noting this — do not reorder
 those fields without checking both.
 
@@ -361,7 +362,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 tasks.ts, calendar.ts, navigation.ts, pipeline.ts (PipelinePhase,
                 RetryableRun, PipelineMessage)
   /lib        — dateFormat.ts, dateAnchor.ts, textNormalize.ts (toKey),
-                greekStem.ts (stemGreekTerm), navigationRef.ts, supabase.ts (client init),
+                greekStem.ts (stemGreekTerm), normalizeName.ts (honorific stripping +
+                name dedup key), tagKeys.ts (stemKey, normalizeAndDedupeNames,
+                canonicalizeTopics), navigationRef.ts, supabase.ts (client init),
                 floatingBar.ts (bar offset, scroll clearance, Chat dock, undoBottom),
                 useKeyboardVisible.ts, avatarInitial.ts,
                 markdownToPlainText.ts (a reply's Markdown as the text VoiceOver reads),
@@ -372,8 +375,6 @@ itself never imports `expo-notifications` or `expo-calendar`.
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
-  normalizeName.ts — honorific stripping + name dedup key (used by db/shared.js,
-                     db/notesRead.js)
   /db         — expo-sqlite persistence, split by responsibility (see Persistence
                 above); import ONLY via "../db"
 ```
@@ -397,9 +398,13 @@ NEVER from a layer above. Layers, top to bottom:
   screens
   hooks             components
   services
-  lib
-  config   types   db/     ← foundation, import nothing upward
+  db/
+  lib               ← helpers: import only config, types and other lib files
+  config   types    ← foundation, import nothing from /src
 ```
+
+The import directions (and "db/ only through its barrel") are enforced by
+`import/no-restricted-paths` in `eslint.config.js`; `npm run check` fails on a violation.
 
 Hard invariants — a violation is a BUG, not a style choice:
 
@@ -411,7 +416,9 @@ Hard invariants — a violation is a BUG, not a style choice:
   They import `services`, `types`, `config` — NEVER a component or screen.
 - `services` NEVER import a hook, component, or screen. They orchestrate lib + db/
   and return typed results, framework-agnostic.
-- `config` / `types` / `db/` import nothing else from /src (`db/` may use types).
+- `db/` imports only `config`, `types` and pure `lib` helpers (text normalization,
+  stemming, tag keys). `lib` NEVER imports `db/`, a service, a hook, a component or a
+  screen; `config` / `types` import nothing else from /src.
 - Never use `useBottomTabBarHeight`: the custom tab bar doesn't report its height, so
   it returns the library default. Use `useFloatingBarLayout` from `lib/floatingBar.ts`.
 - `useRefreshOnActive` is the standard refresh trigger for task lists (screen focus,

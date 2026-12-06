@@ -1,4 +1,4 @@
-const { normalizeAndDedupeNames } = require("../src/db");
+const { normalizeAndDedupeNames } = require("../src/lib/tagKeys");
 
 describe("normalizeAndDedupeNames", () => {
   it('dedupes "Δρ. Παπαδόπουλος" and "κ. Παπαδόπουλος" into a single {key,display} entry', () => {

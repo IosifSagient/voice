@@ -1,5 +1,5 @@
 // Generic Greek stemming primitive — reusable by anything doing Greek word
-// matching (FTS5 prefix queries in db/fts.js, tag-key equality in db/shared.js
+// matching (FTS5 prefix queries in db/fts.js, tag-key equality in lib/tagKeys.ts
 // / db/notesRead.js). Operates on already-toKey()'d text (lib/textNormalize.ts)
 // — callers are responsible for normalizing first.
 

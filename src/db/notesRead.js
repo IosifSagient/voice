@@ -1,4 +1,4 @@
-import { normalizePersonName } from "../normalizeName";
+import { normalizePersonName } from "../lib/normalizeName";
 import { topicTagMatches } from "../lib/tagMatch";
 import { getDb } from "./connection";
 import { parseDueDate, hydrateNote, safeParseArray } from "./shared";

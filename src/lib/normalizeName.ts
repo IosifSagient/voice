@@ -1,4 +1,4 @@
-import { toKey } from "./lib/textNormalize";
+import { toKey } from "./textNormalize";
 
 export type NormalizedName = {
   key: string; // accent-free, lowercase, σ-folded — for dedup/matching only
