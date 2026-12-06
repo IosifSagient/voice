@@ -17,10 +17,11 @@ authenticated with the user's Supabase session token — the OpenAI key is never
 
 ```bash
 npm run start:dev   # Metro for the DEV build (sets APP_VARIANT=development), see the dev-build skill
-npm run check       # typecheck + lint + tests: run before every commit; the pre-push hook and CI run it
+npm run check       # typecheck + lint + format check + tests: before every commit; pre-push hook and CI run it
+npm run format      # Prettier, rewrites files
 npm test            # jest only
 npm run typecheck   # tsc --noEmit
-npm run lint        # eslint
+npm run lint        # eslint, fails on any warning
 ```
 
 `npm install` sets `core.hooksPath` to `.githooks/`, whose `pre-push` hook refuses a push when
@@ -489,6 +490,56 @@ v1 in `src/types/widget.ts` is a cross-language contract with
 `targets/widget/WidgetSnapshot.swift`.
 
 If you spot a violation, fix it; don't preserve it.
+
+## Code style
+
+Formatting is Prettier's job (`.prettierrc.json`: width 100, double quotes, semicolons, trailing
+commas); `npm run format` fixes it and `npm run check` refuses unformatted code. Lint runs with
+`--max-warnings 0`. Don't hand-format and don't argue with either tool: if a rule is wrong for a
+case, disable it on that line with a comment saying why.
+
+**Naming**
+- Components and screens: `PascalCase.tsx`, one exported component per file, named after the file.
+  Hooks: `useThing.ts(x)`. Everything else: `camelCase.ts`.
+- Named exports only, no `export default`.
+- Booleans read as questions (`isRecording`, `hasMessages`, `canSave`); handlers are `handleX`
+  inside a component and `onX` as props.
+- Module constants `UPPER_SNAKE_CASE`; UI strings shown to the user are Greek, everything in code
+  (identifiers, comments, logs) is English.
+
+**Types**
+- `type`, not `interface`. A component's props are a local `type Props`.
+- No `any`. Use `unknown` and narrow; a cast needs a comment saying why it's safe.
+- `T[]`, not `Array<T>`. `import type` for type-only imports.
+
+**Components and screens**
+- `export function Name(props: Props)`, not arrow-function components.
+- File order: imports → constants → `type Props` → the component → small private subcomponents →
+  `StyleSheet.create` at the bottom. Values from `theme.ts` only.
+- A screen reads like a table of contents: hooks at the top, handlers, then JSX. When a screen grows
+  past ~300 lines, move logic into a hook and repeated JSX into a component, not into helper
+  functions inside the screen file.
+- Keep JSX shallow: a conditional block of more than a few lines becomes a named component.
+- `useCallback`/`useMemo` only where identity matters (props of memoized children, effect deps,
+  list `renderItem`); don't wrap everything.
+
+**Functions**
+- One job per function, named for what it does. Prefer early returns to nested `if`s.
+- Pure logic (formatting, grouping, parsing, date math) lives in `lib/` as plain functions with a
+  test, not inside a component or hook.
+- No magic numbers or strings: timings, limits and keys are named constants in `config/` (or at
+  the top of the file when only that file uses them).
+
+**Errors and logs**
+- `console.error("[module:function] what failed", err)` on every caught error. The module is the
+  file name, the function the enclosing function or handler.
+- `console.log` only behind `__DEV__`. Never log transcripts, note text, names or tokens outside
+  `__DEV__`.
+- Never swallow an error silently: log it, or comment why ignoring it is correct.
+
+**Comments**
+- Explain *why* (a constraint, a platform bug, a decision), never *what* the next line does.
+  Delete a comment that only restates the code.
 
 ## Adding a feature (build bottom-up)
 

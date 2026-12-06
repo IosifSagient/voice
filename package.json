@@ -66,7 +66,7 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test -- --silent",
-    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null; git config blame.ignoreRevsFile .git-blame-ignore-revs 2>/dev/null || true",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

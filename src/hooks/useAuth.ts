@@ -18,7 +18,7 @@ export function useAuth() {
       if (settled) return;
       settled = true;
       console.error(
-        `[useAuth] timeout: getSession() did not resolve within ${SESSION_LOAD_TIMEOUT_MS}ms (likely network) — falling through to login`,
+        `[useAuth:loadSession] getSession() did not resolve within ${SESSION_LOAD_TIMEOUT_MS}ms (likely network), showing sign-in`,
       );
       setSession(null);
       setLoading(false);
@@ -37,7 +37,7 @@ export function useAuth() {
         settled = true;
         clearTimeout(timeoutId);
         console.error(
-          `[useAuth] getSession() rejected: ${error?.message ?? String(error)} (likely SecureStore/unhandled) — falling through to login`,
+          "[useAuth:loadSession] getSession() rejected (likely SecureStore), showing sign-in",
           error,
         );
         setSession(null);
