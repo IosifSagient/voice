@@ -1,0 +1,16 @@
+node_modules/
+coverage/
+dist/
+.expo/
+ios/
+android/
+package-lock.json
+# Vendored, byte-identical to upstream (see .claude/skills/VENDORED.md)
+.claude/skills/_shared/
+.claude/skills/frontend-design/
+.claude/skills/react-native-skills/
+.claude/skills/mobile-*/
+# Hand-written prose with its own layout
+*.md
+supabase/functions/
+targets/widget/*.swift
