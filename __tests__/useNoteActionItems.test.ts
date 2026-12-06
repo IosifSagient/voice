@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useNoteActionItems } from '../src/hooks/useNoteActionItems';
 import { notesRepository } from '../src/services/notesRepository';
 import { removeReminder } from '../src/services/calendar';
@@ -58,9 +58,8 @@ async function renderUseNoteActionItems(initialNote: Note) {
     hookResult = useNoteActionItems(note, setNote);
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return {
     getResult: () => hookResult,

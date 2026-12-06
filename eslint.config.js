@@ -8,7 +8,42 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*"],
+    // supabase/functions is Deno code (jsr: imports), not part of the app.
+    ignores: ["dist/*", "coverage/*", "supabase/functions/*"],
+  },
+  {
+    // Jest's globals, spelled out rather than imported from the transitive
+    // `globals` package. jest.mock must sit above the imports it affects and
+    // mock factories use require(), so those two rules don't apply here.
+    files: ["__tests__/**"],
+    languageOptions: {
+      globals: {
+        jest: "readonly",
+        describe: "readonly",
+        it: "readonly",
+        test: "readonly",
+        expect: "readonly",
+        beforeAll: "readonly",
+        beforeEach: "readonly",
+        afterAll: "readonly",
+        afterEach: "readonly",
+        Buffer: "readonly",
+      },
+    },
+    rules: {
+      "import/first": "off",
+      "@typescript-eslint/no-require-imports": "off",
+      // Test harness components hand their hook's result to the test by
+      // assigning an outer variable; that's the point of the harness.
+      "react-hooks/globals": "off",
+    },
+  },
+  {
+    // Evaluated by Node during prebuild (@bacons/apple-targets).
+    files: ["targets/**/*.js"],
+    languageOptions: {
+      globals: { __dirname: "readonly", require: "readonly", module: "writable" },
+    },
   },
   {
     rules: {

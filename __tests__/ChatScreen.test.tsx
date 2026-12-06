@@ -100,7 +100,7 @@ describe('ChatScreen header button', () => {
 
     const [title, , buttons] = alertSpy.mock.lastCall!;
     expect(title).toBe('Νέα συνομιλία;');
-    const options = buttons as Array<{ text: string; style?: string; onPress?: () => void }>;
+    const options = buttons as { text: string; style?: string; onPress?: () => void }[];
     expect(options.map((b) => b.text)).toEqual(['Άκυρο', 'Νέα συνομιλία']);
     expect(options[0].style).toBe('cancel');
 

@@ -36,7 +36,7 @@ export type ReminderIds = {
 // action item's reminders across an edit-save.
 export type UpdateNoteDiff = {
   removed: ReminderIds[];
-  changed: Array<ReminderIds & { id: string; item: ActionItem }>;
+  changed: (ReminderIds & { id: string; item: ActionItem })[];
 };
 
 // One row of the notes list's flat FlatList data array, after grouping notes

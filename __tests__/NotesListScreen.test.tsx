@@ -77,7 +77,7 @@ async function selectDeleteFromActionSheet() {
 
 async function confirmDelete() {
   const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-  const destructive = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+  const destructive = (buttons as { style?: string; onPress?: () => void }[]).find(
     (b) => b.style === 'destructive',
   );
   await act(async () => {

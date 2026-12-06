@@ -25,17 +25,6 @@ import {
   Inter_500Medium,
   Inter_600SemiBold,
 } from "@expo-google-fonts/inter";
-// Registers the foreground notification handler at module scope (R5) —
-// importing this once, here, before anything else runs is enough.
-import "./src/services/notifications";
-// Registers the app's only 'url' listener and launch-URL read at module scope,
-// same timing rationale as notifications.ts above.
-import "./src/services/inboundLinks";
-
-// Keep the native splash up until the custom fonts below are loaded, so
-// there's no flash of system-font text before Literata/Inter swap in.
-SplashScreen.preventAutoHideAsync();
-
 import { NotesListScreen } from "./src/screens/NotesListScreen";
 import { RecordScreen } from "./src/screens/RecordScreen";
 import { NoteDetailScreen } from "./src/screens/NoteDetailScreen";
@@ -71,6 +60,9 @@ import {
 import { floatingBarLayout, useFloatingBarLayout } from "./src/lib/floatingBar";
 import { navigationRef } from "./src/lib/navigationRef";
 import { useKeyboardVisible } from "./src/lib/useKeyboardVisible";
+// Importing notifications registers the foreground notification handler at
+// module scope (R5); importing inboundLinks registers the app's only 'url'
+// listener and launch-URL read. Both run before any code in this file.
 import { handleInitialNotification } from "./src/services/notifications";
 import {
   drainPendingLink,
@@ -84,6 +76,10 @@ import type {
 import type { PipelineMessage } from "./src/types/pipeline";
 
 export type { RootStackParamList, MainTabParamList };
+
+// Keep the native splash up until the custom fonts below are loaded, so
+// there's no flash of system-font text before Literata/Inter swap in.
+SplashScreen.preventAutoHideAsync();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -275,9 +271,8 @@ export function PipelineMessageHost() {
   );
 
   // Kept through the exit fade, after the message itself is cleared.
-  const lastMessage = useRef(message);
-  if (message) lastMessage.current = message;
-  const shown = lastMessage.current;
+  const [shown, setShown] = useState(message);
+  if (message && message !== shown) setShown(message);
   const visible = message !== null && !recordFocused && !keyboardVisible;
 
   const announcedKey = useRef<number | null>(null);

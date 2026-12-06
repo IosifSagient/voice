@@ -324,7 +324,6 @@ describe("shareCodec — size characterization (measurement harness, not a spec)
       };
     });
 
-    // eslint-disable-next-line no-console
     console.log("[shareCodec size characterization]", JSON.stringify(rows, null, 2));
 
     // Sanity only — real tuning happens against actual device/messaging-app

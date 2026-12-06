@@ -238,10 +238,10 @@ function buildClarificationQuestion(terms: string[]): string {
 }
 
 type ApiResponse = {
-  choices: Array<{
+  choices: {
     message: { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] };
     finish_reason: string;
-  }>;
+  }[];
 };
 
 export async function runAgent(

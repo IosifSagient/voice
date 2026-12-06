@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useMessageActions } from '../src/hooks/useMessageActions';
 import { copyToClipboard } from '../src/services/clipboard';
 import * as Haptics from 'expo-haptics';
@@ -22,9 +22,8 @@ function renderUseMessageActions() {
     hookResult = useMessageActions();
     return null;
   }
-  let renderer!: ReactTestRenderer;
   act(() => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return { getResult: () => hookResult };
 }

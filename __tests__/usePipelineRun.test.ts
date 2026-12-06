@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { usePipelineRun } from '../src/hooks/usePipelineRun';
 import { PipelineRunProvider } from '../src/hooks/PipelineRunProvider';
 import { transcribe } from '../src/services/transcription';
@@ -65,9 +65,8 @@ async function renderUsePipelineRun() {
     hookResult = usePipelineRun({ focused: true, takeOpen: false });
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(
+    create(
       React.createElement(PipelineRunProvider, null, React.createElement(TestComponent)),
     );
   });

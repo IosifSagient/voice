@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useRegenerateSummary } from '../src/hooks/useRegenerateSummary';
 import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
@@ -61,9 +61,8 @@ async function renderUseRegenerateSummary(initialNote: Note) {
     hookResult = useRegenerateSummary(note, setNote);
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return { getResult: () => hookResult };
 }

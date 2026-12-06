@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useNotificationSettings, rescheduleMissingNotifications } from '../src/hooks/useNotificationSettings';
 import {
   ensurePermission,
@@ -57,9 +57,8 @@ async function renderUseNotificationSettings() {
     hookResult = useNotificationSettings();
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return { getResult: () => hookResult };
 }

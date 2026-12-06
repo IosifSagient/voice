@@ -6,7 +6,7 @@ import { useRecorder } from '../src/hooks/useRecorder';
 import { transcribe } from '../src/services/transcription';
 import { extractNote } from '../src/services/extraction';
 import { notesRepository } from '../src/services/notesRepository';
-import { getPermissionStatus, ensurePermission, scheduleReminder, cancelReminder } from '../src/services/notifications';
+import { getPermissionStatus } from '../src/services/notifications';
 import type { Note } from '../src/types/note';
 import { AccessibilityInfo, ActivityIndicator, Alert, AppState, Linking, Platform, StyleSheet, Text } from 'react-native';
 import { deleteRecording } from '../src/services/recordingFiles';

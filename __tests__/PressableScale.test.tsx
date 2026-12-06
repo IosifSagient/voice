@@ -23,10 +23,9 @@ function render(props: Partial<React.ComponentProps<typeof PressableScale>> = {}
   let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
-      React.createElement(PressableScale, {
-        ...props,
-        children: React.createElement(Text, null, "x"),
-      }),
+      <PressableScale {...props}>
+        <Text>x</Text>
+      </PressableScale>,
     );
   });
   return renderer;

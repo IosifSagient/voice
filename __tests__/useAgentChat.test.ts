@@ -4,7 +4,7 @@
 // unbounded per-session context growth (see the cross-turn degradation eval).
 
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useAgentChat } from '../src/hooks/useAgentChat';
 import { runAgent } from '../src/services/agent';
 import { HISTORY_WINDOW } from '../src/config/models';
@@ -22,9 +22,8 @@ async function renderUseAgentChat() {
     hookResult = useAgentChat();
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return { getResult: () => hookResult };
 }

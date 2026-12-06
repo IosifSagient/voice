@@ -284,7 +284,7 @@ export function RecordScreen({ navigation }: Props) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await start();
-    } catch (err: any) {
+    } catch (err) {
       console.error("[RecordScreen:handleStart] failed to start recording", err);
       setStartError("Δεν ήταν δυνατή η έναρξη της ηχογράφησης.");
     }
@@ -325,6 +325,9 @@ export function RecordScreen({ navigation }: Props) {
     if (!isRecording || elapsedMs < MAX_TAKE_MS || AppState.currentState !== "active") return;
     if (!stoppingRef.current) autoStoppedRef.current = true;
     handleStop();
+    // Runs on the tick that crosses the limit, with that render's handleStop;
+    // re-running whenever handleStop is recreated (every render) would not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording, elapsedMs]);
 
   // Discarding loses the take, so it always asks first. `after` runs once the

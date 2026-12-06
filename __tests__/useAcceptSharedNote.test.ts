@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 import { useAcceptSharedNote } from '../src/hooks/useAcceptSharedNote';
 import { notesRepository } from '../src/services/notesRepository';
 import { takePendingShare } from '../src/services/pendingShare';
@@ -28,9 +28,8 @@ async function renderUseAcceptSharedNote() {
     hookResult = useAcceptSharedNote();
     return null;
   }
-  let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(React.createElement(TestComponent));
+    create(React.createElement(TestComponent));
   });
   return { getResult: () => hookResult };
 }

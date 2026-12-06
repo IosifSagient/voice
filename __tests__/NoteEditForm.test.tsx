@@ -29,7 +29,7 @@ const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
 
 function pressDestructive() {
   const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-  const destructive = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+  const destructive = (buttons as { style?: string; onPress?: () => void }[]).find(
     (b) => b.style === "destructive"
   );
   act(() => {

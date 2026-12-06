@@ -67,7 +67,7 @@ const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
 async function confirmDelete() {
   const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-  const destructive = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+  const destructive = (buttons as { style?: string; onPress?: () => void }[]).find(
     (b) => b.style === 'destructive',
   );
   await act(async () => {
@@ -77,7 +77,7 @@ async function confirmDelete() {
 
 async function confirmRegenerate() {
   const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-  const destructive = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+  const destructive = (buttons as { style?: string; onPress?: () => void }[]).find(
     (b) => b.style === 'destructive',
   );
   await act(async () => {
@@ -462,7 +462,7 @@ describe('NoteDetailScreen — edit and transcript-edit modes', () => {
 
     await act(async () => regenerate().props.onPress());
     const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-    const confirm = (buttons as Array<{ style?: string; onPress?: () => void }>).find(
+    const confirm = (buttons as { style?: string; onPress?: () => void }[]).find(
       (b) => b.style === 'destructive',
     );
     let pending!: Promise<void> | void;

@@ -115,15 +115,18 @@ export function ChatScreen({ navigation }: Props) {
     });
   }, [navigation, hasMessages, confirmNewConversation]);
 
-  const handleSelectCandidate = (candidate: LiteralMatchCandidate) => {
-    send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
-  };
-  const handleNoneOfThese = () => {
+  const handleSelectCandidate = useCallback(
+    (candidate: LiteralMatchCandidate) => {
+      send(`Εννοώ αυτή τη σημείωση: «${candidate.summary}» (${candidate.date})`);
+    },
+    [send],
+  );
+  const handleNoneOfThese = useCallback(() => {
     send("Καμία από αυτές.");
-  };
-  const handleRetryDifferently = () => {
+  }, [send]);
+  const handleRetryDifferently = useCallback(() => {
     inputRef.current?.focus();
-  };
+  }, []);
 
   const handleSend = () => {
     const text = input.trim();

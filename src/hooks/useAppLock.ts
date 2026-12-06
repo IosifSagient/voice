@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -35,7 +35,9 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
   const wentToBackground = useRef(false);
   const promptInFlight = useRef(false);
   const deferLockRef = useRef(deferLock);
-  deferLockRef.current = deferLock;
+  useLayoutEffect(() => {
+    deferLockRef.current = deferLock;
+  }, [deferLock]);
 
   useEffect(() => {
     async function readSettings(): Promise<LockRead> {

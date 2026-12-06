@@ -10,6 +10,7 @@ import {
 // doesn't (non-iOS, a binary without the widget), the package no-ops by itself.
 function loadExtensionStorage(): typeof ExtensionStorage | null {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require("@bacons/apple-targets").ExtensionStorage;
   } catch {
     return null;

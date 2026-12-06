@@ -236,7 +236,6 @@ export function NotesListScreen({ navigation }: Props) {
         }
         setNotesLoading(false);
       })();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
 
