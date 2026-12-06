@@ -1,6 +1,6 @@
 # Spec: Notes list and note detail get their data through hooks
 
-**Status:** In progress (device check pending)
+**Status:** Done
 **Branch:** `refactor/notes-data-hooks`
 
 ## Goal
@@ -34,18 +34,18 @@ screen from importing a service from now on.
 - `RecordScreen`, `App.tsx`, `PipelineRunProvider`.
 
 ## Acceptance criteria
-- [ ] No file in `src/screens/` imports `notesRepository` (or any service / db module), and lint
+- [x] No file in `src/screens/` imports `notesRepository` (or any service / db module), and lint
       fails if one does.
-- [ ] Given notes exist, when the Notes tab opens, gets focus again, or is pulled to refresh, then
+- [x] Given notes exist, when the Notes tab opens, gets focus again, or is pulled to refresh, then
       the list shows the same notes and chips as before, and pull-to-refresh replays the entry stagger.
-- [ ] Given the user types a query, then the list shows the search results and the chips don't change;
+- [x] Given the user types a query, then the list shows the search results and the chips don't change;
       when the query is cleared, the full list and the chip snapshot come back.
-- [ ] Given loading or searching fails, then the error shows as before and is logged with a
+- [x] Given loading or searching fails, then the error shows as before and is logged with a
       `[useNotesList:…]` tag.
-- [ ] Given the user edits a note and saves, then the note is saved, removed or changed tasks'
+- [x] Given the user edits a note and saves, then the note is saved, removed or changed tasks'
       reminders are cancelled/rescheduled exactly as before, and the screen returns to view mode.
-- [ ] `npm run check` passes
-- [ ] Verified on device (Notes tab: open, search, chip, pull to refresh; edit and save a note
+- [x] `npm run check` passes
+- [x] Verified on device (Notes tab: open, search, chip, pull to refresh; edit and save a note
       with a reminder)
 
 ## Open questions
@@ -162,8 +162,7 @@ Implementation notes (2026-12-06):
   the same render as the notes" true by construction and avoids reading refs during render.
 - `layerRules.test.ts` runs ESLint under Jest (node environment) with the repo config passed in, so
   no manual lint check was needed.
-- Not verified yet: on device (Notes tab: open, search, chip, pull to refresh; edit and save a note
-  with a reminder).
+- Verified on device by the owner on 2026-12-06 (DEV build, `npm run start:dev`).
 
 Review (2026-12-06, `/review-spec`, range `dad43c0..HEAD`: spec-checker, adversary, security-reviewer):
 - **spec-checker:** every acceptance criterion MET except the device check. Caught two stale
