@@ -46,3 +46,5 @@ yarn-error.*
 
 .env
 supabase/.env
+# jest --coverage output
+coverage/

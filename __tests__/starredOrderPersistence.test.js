@@ -1,40 +1,6 @@
-// Real SQL through the app's real schema, same adapter as starredPersistence.test.js:
+// Real SQL through the app's real schema (helpers/expoSqliteMock):
 // the positions come from the statements themselves.
-jest.mock("expo-sqlite", () => {
-  const { DatabaseSync } = require("node:sqlite");
-  const mock = { raw: null };
-  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
-  mock.openDatabaseAsync = jest.fn(async () => {
-    const raw = new DatabaseSync(":memory:");
-    mock.raw = raw;
-    return {
-      async execAsync(sql) {
-        raw.exec(sql);
-      },
-      async getFirstAsync(sql, ...params) {
-        return raw.prepare(sql).get(...flat(params)) ?? null;
-      },
-      async getAllAsync(sql, ...params) {
-        return raw.prepare(sql).all(...flat(params));
-      },
-      async runAsync(sql, ...params) {
-        const r = raw.prepare(sql).run(...flat(params));
-        return { changes: r.changes, lastInsertRowId: r.lastInsertRowid };
-      },
-      async withTransactionAsync(fn) {
-        raw.exec("BEGIN");
-        try {
-          await fn();
-          raw.exec("COMMIT");
-        } catch (err) {
-          raw.exec("ROLLBACK");
-          throw err;
-        }
-      },
-    };
-  });
-  return mock;
-});
+jest.mock("expo-sqlite", () => require("./helpers/expoSqliteMock").createExpoSqliteMock());
 
 const {
   initDb,

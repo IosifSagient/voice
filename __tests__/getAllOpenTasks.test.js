@@ -1,33 +1,9 @@
 process.env.TZ = "Europe/Athens";
 
 // Ordering and the missing LIMIT can only be verified by executing the SQL, so
-// expo-sqlite is a thin adapter over in-memory node:sqlite, as in
-// widgetSnapshot.test.js. getDb() runs the real SCHEMA + migrate() against it.
-jest.mock("expo-sqlite", () => {
-  const { DatabaseSync } = require("node:sqlite");
-  const mock = { raw: null };
-  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
-  mock.openDatabaseAsync = jest.fn(async () => {
-    const raw = new DatabaseSync(":memory:");
-    mock.raw = raw;
-    return {
-      async execAsync(sql) {
-        raw.exec(sql);
-      },
-      async getFirstAsync(sql, ...params) {
-        return raw.prepare(sql).get(...flat(params)) ?? null;
-      },
-      async getAllAsync(sql, ...params) {
-        return raw.prepare(sql).all(...flat(params));
-      },
-      async runAsync(sql, ...params) {
-        const r = raw.prepare(sql).run(...flat(params));
-        return { changes: r.changes, lastInsertRowId: r.lastInsertRowid };
-      },
-    };
-  });
-  return mock;
-});
+// expo-sqlite runs over in-memory node:sqlite (helpers/expoSqliteMock).
+// getDb() runs the real SCHEMA + migrate() against it.
+jest.mock("expo-sqlite", () => require("./helpers/expoSqliteMock").createExpoSqliteMock());
 
 const {
   initDb,

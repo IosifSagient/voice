@@ -16,9 +16,13 @@ All tests are in root-level `__tests__/`, one file per module or behaviour, name
 ## Kinds of test
 - **Pure logic** (`src/lib`, `src/config`, parsing in services): plain input → output. Fastest; prefer
   pushing logic here so it can be tested this way.
-- **db** (`src/db/`): real SQL through the real schema. `expo-sqlite` is mocked with an in-memory
-  `node:sqlite` `DatabaseSync` (requires Node ≥ 22.5); see `__tests__/starredPersistence.test.js`.
-  Assert on what's in the tables, `notes_fts` included.
+- **db** (`src/db/`): real SQL through the real schema. Mock `expo-sqlite` with the shared
+  in-memory `node:sqlite` adapter (Node ≥ 22.5):
+  `jest.mock("expo-sqlite", () => require("./helpers/expoSqliteMock").createExpoSqliteMock());`
+  and assert through `jest.requireMock("expo-sqlite").raw`; see `__tests__/starredPersistence.test.js`.
+  Assert on what's in the tables, `notes_fts` included. Some older db tests use hand-written SQL
+  fakes: don't copy them, new tests use the real adapter.
+- **Shared test helpers** live in `__tests__/helpers/` (ignored as test files by Jest).
 - **Services**: mock the edges only: `openaiClient`, `notesRepository`, `notifications`, `calendar`,
   `widgetSync`. Never mock the function under test or its pure helpers.
 - **Hooks**: render a tiny harness component with `react-test-renderer`, drive it through `act()`,
