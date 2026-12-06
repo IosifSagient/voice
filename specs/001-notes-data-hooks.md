@@ -1,6 +1,6 @@
 # Spec: Notes list and note detail get their data through hooks
 
-**Status:** In progress (review pending)
+**Status:** In progress (device check pending)
 **Branch:** `refactor/notes-data-hooks`
 
 ## Goal
@@ -164,3 +164,27 @@ Implementation notes (2026-12-06):
   no manual lint check was needed.
 - Not verified yet: on device (Notes tab: open, search, chip, pull to refresh; edit and save a note
   with a reminder).
+
+Review (2026-12-06, `/review-spec`, range `dad43c0..HEAD`: spec-checker, adversary, security-reviewer):
+- **spec-checker:** every acceptance criterion MET except the device check. Caught two stale
+  comments (`NotesListScreen` still named `entryPlanRef`; `reminderDiff.ts` still named
+  NoteDetailScreen's save handler): **fixed**. Noted the hook returns an `entryDelays` Map rather
+  than the planned `entryDelayOf(id)`: same behaviour, kept. Noted two doc edits beyond the spec
+  (`useDeleteNote` added to the reminder-caller list, a stale AGENTS.md note removed): both correct, kept.
+- **adversary (High, pre-existing, carried into `useSaveNote`):** after an edit the screen showed the
+  draft, whose ids the save had made stale. Ticking a task with an edited title completed a deleted
+  row and left the real one open on Home and in the widget; ticking a task with an edited due date
+  cleared the new notification's id, so it fired for a done task; an added task didn't show until
+  reopen. **Fixed on this branch at the owner's request:** `useSaveNote` re-reads the note after
+  the reminder step and shows that (the draft only if the re-read fails or finds nothing, logged
+  `[useSaveNote:savedNote]`). `__tests__/editThenCompleteTask.test.ts` reproduces all three on the
+  real schema. This is a behaviour change beyond the pure refactor: after a save, tasks show in
+  stored order (`created_at`), as they do on reopen.
+- **adversary (Medium, pre-existing, not fixed):** if a reminder call fails partway through
+  `applyReminderDiff`, the rest of the diff is skipped and saving again won't redo it (the diff is
+  empty). Now logged instead of an unhandled rejection. Candidate for its own spec.
+- **security-reviewer:** no issues: nothing new leaves the device, logs carry no note text, the
+  lint change loosens nothing.
+- Also seen: Jest prints "A worker process has failed to exit gracefully" (the run still passes);
+  first seen after step 1, not checked against `dad43c0`. A same-millisecond ordering flake in the
+  new end-to-end test was found by repeated `--no-cache` runs and fixed before the commit was pushed.
