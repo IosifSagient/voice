@@ -1,6 +1,6 @@
 # Spec: Notes list and note detail get their data through hooks
 
-**Status:** Planned
+**Status:** In progress (review pending)
 **Branch:** `refactor/notes-data-hooks`
 
 ## Goal
@@ -156,3 +156,11 @@ None.
   action-sheet effect: a later spec.
 
 ## Review notes
+Implementation notes (2026-12-06):
+- Small deviation inside step 2: instead of entry-plan refs, `useNotesList` keeps the notes, their
+  entry delays and the entry token in one state value. Same behaviour; it makes "the plan lands in
+  the same render as the notes" true by construction and avoids reading refs during render.
+- `layerRules.test.ts` runs ESLint under Jest (node environment) with the repo config passed in, so
+  no manual lint check was needed.
+- Not verified yet: on device (Notes tab: open, search, chip, pull to refresh; edit and save a note
+  with a reminder).
