@@ -12,9 +12,10 @@ An orphaned reminder for a finished task is the worst bug this app can ship.
 
 ## The rules
 1. **Hooks-only scheduling.** `scheduleReminder` / `cancelReminder` and the calendar equivalents are
-   called only from hooks or screens: `useNotificationSettings`, `useAllTasks`,
-   `src/hooks/taskCompletion.ts`, `useNoteActionItems`, `PipelineRunProvider`, `NoteDetailScreen`,
-   `NotesListScreen`, `src/hooks/reminderDiff.ts`. Never from `db/`, never from a service acting alone.
+   called only from hooks: `useNotificationSettings`, `useAllTasks`,
+   `src/hooks/taskCompletion.ts`, `useNoteActionItems`, `PipelineRunProvider`, `useDeleteNote`,
+   `src/hooks/reminderDiff.ts` (run by `useSaveNote` and `useRegenerateSummary` after a save).
+   Screens can't import a service at all (lint). Never from `db/`, never from a service acting alone.
    A new caller must be added to this list in AGENTS.md.
 2. **`db/` returns, the caller cancels.** A db write that removes or replaces an action item returns its
    `ReminderIds` (`notification_id` + `calendar_event_id`). The hook that called it cancels them.

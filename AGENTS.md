@@ -319,9 +319,10 @@ never a separate flag or `NODE_ENV` check.
 write fails and never reject; failures after the write are logged.
 
 **HOOKS-ONLY scheduling — a hard invariant, same weight as the layer rules below:**
-`scheduleReminder` / `cancelReminder` are called only from hooks or screens
+`scheduleReminder` / `cancelReminder` are called only from hooks
 (`useNotificationSettings`, `useAllTasks`, `src/hooks/taskCompletion.ts`, `useNoteActionItems`,
-`PipelineRunProvider`, `NoteDetailScreen`, `NotesListScreen`, `src/hooks/reminderDiff.ts`) —
+`PipelineRunProvider`, `useDeleteNote`, `src/hooks/reminderDiff.ts`, which `useSaveNote` and
+`useRegenerateSummary` run after a save) —
 **never** from `db/` and never from a service acting alone. `db/` write paths that
 remove or replace an action item return `ReminderIds` (`notification_id` +
 `calendar_event_id`) so the *caller* can cancel the device-side reminder; `db/`
@@ -338,7 +339,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 of it), reminderDiff.ts, useRegenerateSummary,
                 useCalendarToggle, useCalendarSettings, useAllTasks, useHomeCompletion,
                 useRefreshOnActive, useNoteActionItems, useNotificationSettings,
-                useAgentChat, useAuth, useAppLock, useNote
+                useAgentChat, useAuth, useAppLock, useNote, useNotesList (the Notes
+                list's notes, chip snapshot, load/search/refresh and entry plan),
+                useSaveNote (NoteDetail's edit save + reminder diff)
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale, StarButton,
@@ -371,7 +374,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 authErrorMessage.ts (Auth's Greek error text, mapped from the error's code),
                 starredReorder.ts (pure drag math for «Με αστέρι», worklets),
                 confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation),
-                openSettingsLabel.ts (the open-settings button's text, per platform)
+                openSettingsLabel.ts (the open-settings button's text, per platform),
+                noteEntryPlan.ts (which Notes rows animate in, and their stagger)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
@@ -483,7 +487,8 @@ Hard invariants — a violation is a BUG, not a style choice:
   screen would unmount the recorder); the next background after it ends does. Nothing
   else may defer the lock.
 - `screens` wire hooks to components. They hold only view-level state (which tab,
-  modal open) — anything touching the pipeline belongs in a hook.
+  modal open) — anything touching the pipeline belongs in a hook. A screen NEVER imports a
+  service or `db/` (not even the barrel): its data comes through hooks, and lint enforces it.
 - Device-reminder scheduling (`scheduleReminder`/`cancelReminder`,
   `expo-calendar` equivalents) is HOOKS-ONLY — see Notifications above.
 - notesRepository's six task-affecting write methods (`create`, `save`, `delete`,
@@ -598,12 +603,10 @@ Known deferred:
   no timeline set.
 - `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
   `npm run typecheck` reports 0 errors. Any error is a regression.
-- `npx jest` baseline: 124 suites / 1489 tests passing, 0 failures — ground truth as of
-  2026-11-20 (after Android step 3); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 128 suites / 1522 tests passing, 0 failures — ground truth as of
+  2026-12-06 (after spec 001, notes data hooks); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
-- `NoteDetailScreen`'s reminder-cleanup wiring (`saveEdit`/`handleDelete`) has no
-  dedicated screen-level test.
 
 ## Rules — DO NOT
 
