@@ -170,9 +170,9 @@ export function NotesListScreen({ navigation }: Props) {
 
   // Interleaves date-section headers into the flat FlatList data array.
   // Recomputed whenever the filtered notes change (a new fetch/search/refresh,
-  // or the active chip) — the entry-stagger bookkeeping above (entryPlanRef
-  // etc.) still operates on the fetched `notes` directly, keyed by note id,
-  // so header rows never shift stagger positions or consume a stagger slot.
+  // or the active chip) — the entry plan from useNotesList is computed on the
+  // fetched `notes` directly, keyed by note id, so header rows never shift
+  // stagger positions or consume a stagger slot.
   // `now` is shared with the rows, so a row drops its meta date exactly when
   // it sits under Σήμερα.
   const { groupedItems, now } = useMemo(() => {
