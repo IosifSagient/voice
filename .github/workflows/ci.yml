@@ -8,6 +8,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The date tests are written for the app's zone and must start in it:
+    # setting process.env.TZ inside a Jest test file has no effect, and the
+    # DST guards in groupHomeTasks/computeFireTime fail on the runner's UTC.
+    env:
+      TZ: Europe/Athens
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
