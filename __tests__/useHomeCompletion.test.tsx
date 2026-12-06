@@ -525,7 +525,10 @@ it("logs a haptic failure and carries on", async () => {
   const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
   await tap(mkTask("a"));
   await flush();
-  expect(errorSpy).toHaveBeenCalledWith("[useHomeCompletion:startCompletion] haptic failed", failure);
+  expect(errorSpy).toHaveBeenCalledWith(
+    "[useHomeCompletion:startCompletion] haptic failed",
+    failure,
+  );
   expect(hook.phaseOf("a")).toBe("filling");
   errorSpy.mockRestore();
 });

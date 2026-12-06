@@ -10,6 +10,6 @@ export async function transcribe(uri: string): Promise<string> {
   form.append("model", TRANSCRIPTION_MODEL);
   form.append("language", "el");
 
-  const data = await openaiUpload("/audio/transcriptions", form) as { text: string };
+  const data = (await openaiUpload("/audio/transcriptions", form)) as { text: string };
   return data.text;
 }

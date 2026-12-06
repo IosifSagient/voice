@@ -37,10 +37,7 @@ jest.mock("../src/db", () => {
 
 const mockSchedule = scheduleWidgetSync as jest.Mock;
 const dbMock = db as unknown as Record<string, jest.Mock>;
-const repo = notesRepository as unknown as Record<
-  string,
-  (...args: unknown[]) => Promise<unknown>
->;
+const repo = notesRepository as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
 
 const TASK_WRITES: [string, string, unknown[]][] = [
   ["create", "saveNote", [{ summary: "s" }, "transcript"]],

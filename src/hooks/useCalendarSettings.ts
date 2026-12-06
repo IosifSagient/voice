@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ensurePermission,
-  getPermissionStatus,
-  listWritableCalendars,
-} from "../services/calendar";
-import {
-  getPreferredCalendarId,
-  setPreferredCalendarId,
-} from "../services/calendarPrefs";
+import { ensurePermission, getPermissionStatus, listWritableCalendars } from "../services/calendar";
+import { getPreferredCalendarId, setPreferredCalendarId } from "../services/calendarPrefs";
 import type { CalendarOption } from "../types/calendar";
 
 // Backs the Settings calendar picker: permission state (checked without

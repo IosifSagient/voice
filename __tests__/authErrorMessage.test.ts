@@ -30,10 +30,14 @@ describe("authErrorMessage", () => {
   });
 
   it("validation_failed is about the email only when its message says so", () => {
-    expect(authErrorMessage(api("validation_failed", "Unable to validate email address: invalid format"))).toBe(
-      "Το email δεν είναι έγκυρο.",
+    expect(
+      authErrorMessage(
+        api("validation_failed", "Unable to validate email address: invalid format"),
+      ),
+    ).toBe("Το email δεν είναι έγκυρο.");
+    expect(authErrorMessage(api("validation_failed", "Password is required"))).toBe(
+      AUTH_ERROR_FALLBACK,
     );
-    expect(authErrorMessage(api("validation_failed", "Password is required"))).toBe(AUTH_ERROR_FALLBACK);
   });
 
   it("maps a failed fetch (AuthRetryableFetchError, status 0) to the offline text", () => {
@@ -52,13 +56,17 @@ describe("authErrorMessage", () => {
   });
 
   it("a server 5xx is not the phone being offline", () => {
-    expect(authErrorMessage(new AuthRetryableFetchError("Service unavailable", 503))).toBe(AUTH_ERROR_FALLBACK);
+    expect(authErrorMessage(new AuthRetryableFetchError("Service unavailable", 503))).toBe(
+      AUTH_ERROR_FALLBACK,
+    );
   });
 
   it("falls back for an unknown code, a missing code and an unknown error", () => {
     expect(authErrorMessage(api("some_future_code"))).toBe(AUTH_ERROR_FALLBACK);
     expect(authErrorMessage(api(undefined))).toBe(AUTH_ERROR_FALLBACK);
-    expect(authErrorMessage(new AuthUnknownError("boom", new Error("boom")))).toBe(AUTH_ERROR_FALLBACK);
+    expect(authErrorMessage(new AuthUnknownError("boom", new Error("boom")))).toBe(
+      AUTH_ERROR_FALLBACK,
+    );
     expect(authErrorMessage({})).toBe(AUTH_ERROR_FALLBACK);
     expect(authErrorMessage(null)).toBe(AUTH_ERROR_FALLBACK);
     expect(authErrorMessage(undefined)).toBe(AUTH_ERROR_FALLBACK);

@@ -25,8 +25,9 @@ const chipText = (renderer: ReactTestRenderer, testID: string) => {
     return collect((node as { children?: unknown }).children);
   };
   return collect(
-    renderer.root.findAll((n) => n.props.testID === testID && typeof n.type === "string")[0].children
-      .map((child) => (typeof child === "string" ? child : { children: child.children }))
+    renderer.root
+      .findAll((n) => n.props.testID === testID && typeof n.type === "string")[0]
+      .children.map((child) => (typeof child === "string" ? child : { children: child.children }))
       .map((c) => c),
   ).join("");
 };
@@ -68,7 +69,11 @@ describe("SummaryChips", () => {
     expect(row.flexWrap).toBe("wrap");
     const chip = (id: string) =>
       StyleSheet.flatten(renderer.root.findAllByProps({ testID: id })[0].props.style);
-    expect(chip("chip-total")).toMatchObject({ minHeight: 32, borderRadius: 16, backgroundColor: colors.fill });
+    expect(chip("chip-total")).toMatchObject({
+      minHeight: 32,
+      borderRadius: 16,
+      backgroundColor: colors.fill,
+    });
     expect(chip("chip-overdue").backgroundColor).toBe(colors.overdueFill);
     expect(chip("chip-today").backgroundColor).toBe(colors.todayFill);
   });

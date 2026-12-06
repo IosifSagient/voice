@@ -24,8 +24,7 @@ const SHORT_TITLE_MAX = 24;
 // Never truncates: a title cut mid-word misleads, and null falls back to the full text.
 function parseShortTitle(raw: unknown, title: unknown): string | null {
   const reject = (reason: string): null => {
-    if (__DEV__)
-      console.log("[extraction:shortTitle] rejected", reason, { title, raw });
+    if (__DEV__) console.log("[extraction:shortTitle] rejected", reason, { title, raw });
     return null;
   };
 
@@ -33,8 +32,7 @@ function parseShortTitle(raw: unknown, title: unknown): string | null {
   if (typeof raw !== "string") return reject("not a string");
   const shortTitle = raw.trim();
   if (!shortTitle) return reject("empty");
-  if (shortTitle.length > SHORT_TITLE_MAX)
-    return reject(`too long (${shortTitle.length})`);
+  if (shortTitle.length > SHORT_TITLE_MAX) return reject(`too long (${shortTitle.length})`);
 
   if (__DEV__) {
     console.log("[extraction:shortTitle] kept", {

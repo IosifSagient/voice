@@ -105,11 +105,14 @@ EXAMPLES — title vs. short_title:
 - title: "Αγόρασε γάλα, ψωμί, αυγά" → short_title: "Γάλα, ψωμί, αυγά"
 - title: "Στείλε την παρουσίαση στην Ελένη" → short_title: "Παρουσίαση σε Ελένη"`;
 
-export function buildSystemPrompt(currentIso: string, currentWeekday: string, calendarBlock: string): string {
-  return PROMPT_TEMPLATE
-    .replace('{{CURRENT_ISO}}', currentIso)
-    .replace('{{CURRENT_WEEKDAY}}', currentWeekday)
-    .replace('{{CALENDAR_BLOCK}}', calendarBlock);
+export function buildSystemPrompt(
+  currentIso: string,
+  currentWeekday: string,
+  calendarBlock: string,
+): string {
+  return PROMPT_TEMPLATE.replace("{{CURRENT_ISO}}", currentIso)
+    .replace("{{CURRENT_WEEKDAY}}", currentWeekday)
+    .replace("{{CALENDAR_BLOCK}}", calendarBlock);
 }
 
 const AGENT_PROMPT_TEMPLATE = `You are a personal assistant that answers questions about the user's voice notes.
@@ -166,9 +169,12 @@ Format replies in simple Markdown: **bold** for emphasis/names, - for short
 lists, blank lines between paragraphs. No headings, tables, code blocks, or
 images.`;
 
-export function buildAgentSystemPrompt(currentIso: string, currentWeekday: string, calendarBlock: string): string {
-  return AGENT_PROMPT_TEMPLATE
-    .replace('{{CURRENT_ISO}}', currentIso)
-    .replace('{{CURRENT_WEEKDAY}}', currentWeekday)
-    .replace('{{CALENDAR_BLOCK}}', calendarBlock);
+export function buildAgentSystemPrompt(
+  currentIso: string,
+  currentWeekday: string,
+  calendarBlock: string,
+): string {
+  return AGENT_PROMPT_TEMPLATE.replace("{{CURRENT_ISO}}", currentIso)
+    .replace("{{CURRENT_WEEKDAY}}", currentWeekday)
+    .replace("{{CALENDAR_BLOCK}}", calendarBlock);
 }

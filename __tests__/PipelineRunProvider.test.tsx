@@ -1,37 +1,37 @@
 // The app-level pipeline run (6b): it outlives Record, shows a message for a
 // run that finished away from Record, keeps a failed run until the user acts,
 // and stops writing on sign-out.
-import * as React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { usePipelineRun, type PipelineRunState } from '../src/hooks/usePipelineRun';
+import * as React from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { usePipelineRun, type PipelineRunState } from "../src/hooks/usePipelineRun";
 import {
   PipelineRunProvider,
   usePipelineMessage,
   usePipelineShell,
-} from '../src/hooks/PipelineRunProvider';
-import { transcribe } from '../src/services/transcription';
-import { extractNote } from '../src/services/extraction';
-import { notesRepository } from '../src/services/notesRepository';
+} from "../src/hooks/PipelineRunProvider";
+import { transcribe } from "../src/services/transcription";
+import { extractNote } from "../src/services/extraction";
+import { notesRepository } from "../src/services/notesRepository";
 import {
   getPermissionStatus,
   ensurePermission,
   scheduleReminder,
-} from '../src/services/notifications';
-import { deleteRecording } from '../src/services/recordingFiles';
-import type { Note } from '../src/types/note';
+} from "../src/services/notifications";
+import { deleteRecording } from "../src/services/recordingFiles";
+import type { Note } from "../src/types/note";
 
-jest.mock('../src/services/transcription', () => ({ transcribe: jest.fn() }));
-jest.mock('../src/services/extraction', () => ({ extractNote: jest.fn() }));
-jest.mock('../src/services/notesRepository', () => ({
+jest.mock("../src/services/transcription", () => ({ transcribe: jest.fn() }));
+jest.mock("../src/services/extraction", () => ({ extractNote: jest.fn() }));
+jest.mock("../src/services/notesRepository", () => ({
   notesRepository: { create: jest.fn(), get: jest.fn(), setNotificationId: jest.fn() },
 }));
-jest.mock('../src/services/notifications', () => ({
+jest.mock("../src/services/notifications", () => ({
   getPermissionStatus: jest.fn(),
   ensurePermission: jest.fn(),
   scheduleReminder: jest.fn(),
   cancelReminder: jest.fn(),
 }));
-jest.mock('../src/services/recordingFiles', () => ({ deleteRecording: jest.fn() }));
+jest.mock("../src/services/recordingFiles", () => ({ deleteRecording: jest.fn() }));
 
 const mockTranscribe = transcribe as jest.Mock;
 const mockExtractNote = extractNote as jest.Mock;
@@ -42,18 +42,18 @@ const mockEnsurePermission = ensurePermission as jest.Mock;
 const mockScheduleReminder = scheduleReminder as jest.Mock;
 const mockDeleteRecording = deleteRecording as jest.Mock;
 
-const URI = 'file://take.m4a';
+const URI = "file://take.m4a";
 
-function mkNote(actionItems: Note['action_items'] = []): Note {
+function mkNote(actionItems: Note["action_items"] = []): Note {
   return {
-    id: 'n1',
+    id: "n1",
     timestamp: 0,
-    summary: 's',
+    summary: "s",
     people: [],
     topics: [],
     decisions: [],
     action_items: actionItems,
-    transcript: 't',
+    transcript: "t",
   };
 }
 
@@ -129,10 +129,10 @@ beforeEach(() => {
   jest.clearAllMocks();
   record = null;
   renderer = null;
-  jest.spyOn(console, 'error').mockImplementation(() => {});
-  mockTranscribe.mockResolvedValue('a transcript');
-  mockExtractNote.mockResolvedValue({ summary: 's', people: [], topics: [], action_items: [] });
-  mockCreate.mockResolvedValue('n1');
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  mockTranscribe.mockResolvedValue("a transcript");
+  mockExtractNote.mockResolvedValue({ summary: "s", people: [], topics: [], action_items: [] });
+  mockCreate.mockResolvedValue("n1");
   mockGet.mockResolvedValue(mkNote());
   mockGetPermissionStatus.mockResolvedValue({ granted: true, canAskAgain: true });
 });
@@ -146,26 +146,26 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-describe('PipelineRunProvider — a run outlives Record', () => {
-  it('keeps running after Record unmounts mid-run: saves once, deletes the file, leaves «saved»', async () => {
+describe("PipelineRunProvider — a run outlives Record", () => {
+  it("keeps running after Record unmounts mid-run: saves once, deletes the file, leaves «saved»", async () => {
     const stt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(stt.promise);
     await render();
     await startRun();
-    expect(record!.phase).toBe('transcribing');
+    expect(record!.phase).toBe("transcribing");
 
     await show(null);
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
 
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
-    expect(messages.message?.kind).toBe('saved');
+    expect(messages.message?.kind).toBe("saved");
   });
 
-  it('reopening Record mid-run shows that run\'s processing phase', async () => {
+  it("reopening Record mid-run shows that run's processing phase", async () => {
     const stt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(stt.promise);
     await render();
@@ -173,44 +173,44 @@ describe('PipelineRunProvider — a run outlives Record', () => {
     await show(null);
     await show({ focused: true, takeOpen: false });
 
-    expect(record!.phase).toBe('transcribing');
+    expect(record!.phase).toBe("transcribing");
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
     expect(messages.message).toBeNull();
   });
 
-  it('a run that finishes with Record focused shows its result there and leaves no message', async () => {
+  it("a run that finishes with Record focused shows its result there and leaves no message", async () => {
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
     expect(record!.note).not.toBeNull();
     expect(messages.message).toBeNull();
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
   });
 
-  it('a save that finished away from Record reopens Record idle, never on the old result', async () => {
+  it("a save that finished away from Record reopens Record idle, never on the old result", async () => {
     const stt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(stt.promise);
     await render();
     await startRun();
     await show({ focused: false, takeOpen: false });
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
     await show({ focused: true, takeOpen: false });
 
-    expect(record!.phase).toBe('idle');
+    expect(record!.phase).toBe("idle");
     expect(record!.note).toBeNull();
   });
 
-  it('Record unmounting after a done result reopens idle', async () => {
+  it("Record unmounting after a done result reopens idle", async () => {
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
@@ -218,24 +218,24 @@ describe('PipelineRunProvider — a run outlives Record', () => {
     await show(null);
     await show({ focused: true, takeOpen: false });
 
-    expect(record!.phase).toBe('idle');
+    expect(record!.phase).toBe("idle");
     expect(record!.note).toBeNull();
   });
 
-  it('empty while away: «empty» message, file deleted, nothing saved', async () => {
-    mockTranscribe.mockResolvedValueOnce('   ');
+  it("empty while away: «empty» message, file deleted, nothing saved", async () => {
+    mockTranscribe.mockResolvedValueOnce("   ");
     await render({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
-    expect(messages.message?.kind).toBe('empty');
-    expect(record!.phase).toBe('idle');
+    expect(messages.message?.kind).toBe("empty");
+    expect(record!.phase).toBe("idle");
     expect(mockCreate).not.toHaveBeenCalled();
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
   });
 
-  it('reports an open take to the shell, and clears it when Record unmounts', async () => {
+  it("reports an open take to the shell, and clears it when Record unmounts", async () => {
     await render({ focused: true, takeOpen: true });
     expect(shell.takeOpen).toBe(true);
 
@@ -248,17 +248,17 @@ describe('PipelineRunProvider — a run outlives Record', () => {
   });
 });
 
-describe('PipelineRunProvider — failed runs stay until the user acts', () => {
-  it('failed while away: message times out → reopen Record → error with retry → retry saves; file deleted only after success', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+describe("PipelineRunProvider — failed runs stay until the user acts", () => {
+  it("failed while away: message times out → reopen Record → error with retry → retry saves; file deleted only after success", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render();
     await show({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
-    expect(messages.message?.kind).toBe('failed');
-    expect(record!.phase).toBe('error');
+    expect(messages.message?.kind).toBe("failed");
+    expect(record!.phase).toBe("error");
     expect(mockDeleteRecording).not.toHaveBeenCalled();
 
     // The snackbar timing out.
@@ -270,7 +270,7 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
 
     await show(null);
     await show({ focused: true, takeOpen: false });
-    expect(record!.phase).toBe('error');
+    expect(record!.phase).toBe("error");
     expect(record!.canRetry).toBe(true);
     expect(mockDeleteRecording).not.toHaveBeenCalled();
 
@@ -279,26 +279,26 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
     });
     expect(mockTranscribe).toHaveBeenNthCalledWith(2, URI);
     expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
     expect(mockDeleteRecording).toHaveBeenCalledTimes(1);
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
   });
 
-  it('opening Record clears a failed run\'s message, since Record shows the error itself', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+  it("opening Record clears a failed run's message, since Record shows the error itself", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
     });
-    expect(messages.message?.kind).toBe('failed');
+    expect(messages.message?.kind).toBe("failed");
 
     await show({ focused: true, takeOpen: false });
     expect(messages.message).toBeNull();
-    expect(record!.phase).toBe('error');
+    expect(record!.phase).toBe("error");
   });
 
-  it('a failure shown on Record survives leaving and reopening Record', async () => {
-    mockExtractNote.mockRejectedValueOnce(new Error('boom'));
+  it("a failure shown on Record survives leaving and reopening Record", async () => {
+    mockExtractNote.mockRejectedValueOnce(new Error("boom"));
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
@@ -306,19 +306,19 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
     await show(null);
     await show({ focused: true, takeOpen: false });
 
-    expect(record!.phase).toBe('error');
+    expect(record!.phase).toBe("error");
     expect(record!.canRetry).toBe(true);
     expect(messages.message).toBeNull();
     expect(mockDeleteRecording).not.toHaveBeenCalled();
   });
 
-  it('the message\'s retry re-runs the stored step: extraction only, with the known transcript', async () => {
-    mockExtractNote.mockRejectedValueOnce(new Error('boom'));
+  it("the message's retry re-runs the stored step: extraction only, with the known transcript", async () => {
+    mockExtractNote.mockRejectedValueOnce(new Error("boom"));
     await render({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
     });
-    expect(messages.message?.kind).toBe('failed');
+    expect(messages.message?.kind).toBe("failed");
 
     await act(async () => {
       messages.retryFromMessage();
@@ -326,14 +326,14 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
     await flush();
 
     expect(mockTranscribe).toHaveBeenCalledTimes(1);
-    expect(mockExtractNote).toHaveBeenNthCalledWith(2, 'a transcript');
+    expect(mockExtractNote).toHaveBeenNthCalledWith(2, "a transcript");
     expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(messages.message?.kind).toBe('saved');
+    expect(messages.message?.kind).toBe("saved");
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
   });
 
-  it('a new take (reset) deletes the failed run\'s file and clears it', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+  it("a new take (reset) deletes the failed run's file and clears it", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
@@ -344,25 +344,25 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
     });
 
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
-    expect(record!.phase).toBe('idle');
+    expect(record!.phase).toBe("idle");
     expect(record!.canRetry).toBe(false);
   });
 
-  it('a new run abandons a failed run\'s file', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+  it("a new run abandons a failed run's file", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
     await act(async () => {
-      await record!.runFromText('typed');
+      await record!.runFromText("typed");
     });
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
   });
 
-  it('retry while a run is in flight does nothing', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+  it("retry while a run is in flight does nothing", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
@@ -379,25 +379,25 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
     expect(mockTranscribe).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('runs one at a time: a second run while one is in flight is refused and its file kept', async () => {
+  it("runs one at a time: a second run while one is in flight is refused and its file kept", async () => {
     const stt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(stt.promise);
     await render();
     await startRun();
     await act(async () => {
-      await record!.runFromUri('file://second.m4a');
+      await record!.runFromUri("file://second.m4a");
     });
 
     expect(mockTranscribe).toHaveBeenCalledTimes(1);
     expect(mockDeleteRecording).not.toHaveBeenCalled();
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
     expect(mockDeleteRecording).toHaveBeenCalledTimes(1);
@@ -405,71 +405,71 @@ describe('PipelineRunProvider — failed runs stay until the user acts', () => {
   });
 });
 
-describe('PipelineRunProvider — after the note is saved', () => {
-  it('get failing after create: done without a note on Record, never retryable', async () => {
-    mockGet.mockRejectedValueOnce(new Error('read failed'));
+describe("PipelineRunProvider — after the note is saved", () => {
+  it("get failing after create: done without a note on Record, never retryable", async () => {
+    mockGet.mockRejectedValueOnce(new Error("read failed"));
     await render();
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
     expect(record!.note).toBeNull();
     expect(record!.canRetry).toBe(false);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('get failing after create away from Record: the saved message', async () => {
-    mockGet.mockRejectedValueOnce(new Error('read failed'));
+  it("get failing after create away from Record: the saved message", async () => {
+    mockGet.mockRejectedValueOnce(new Error("read failed"));
     await render({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
     });
 
-    expect(messages.message?.kind).toBe('saved');
+    expect(messages.message?.kind).toBe("saved");
   });
 });
 
-describe('PipelineRunProvider — notification permission (decision 15)', () => {
-  const dueNote = () => mkNote([{ id: 'a1', text: 'x', due_date: '2099-06-15' }]);
+describe("PipelineRunProvider — notification permission (decision 15)", () => {
+  const dueNote = () => mkNote([{ id: "a1", text: "x", due_date: "2099-06-15" }]);
 
-  it('never asks for permission while Record isn\'t focused', async () => {
+  it("never asks for permission while Record isn't focused", async () => {
     mockGetPermissionStatus.mockResolvedValue({ granted: false, canAskAgain: true });
     mockGet.mockResolvedValue(dueNote());
     await render({ focused: false, takeOpen: false });
     await act(async () => {
-      await record!.runFromText('t');
+      await record!.runFromText("t");
     });
 
     expect(mockEnsurePermission).not.toHaveBeenCalled();
-    expect(messages.message?.kind).toBe('saved');
+    expect(messages.message?.kind).toBe("saved");
   });
 
-  it('asks while Record is focused, as before', async () => {
+  it("asks while Record is focused, as before", async () => {
     mockGetPermissionStatus.mockResolvedValue({ granted: false, canAskAgain: true });
     mockGet.mockResolvedValue(dueNote());
     await render();
     await act(async () => {
-      await record!.runFromText('t');
+      await record!.runFromText("t");
     });
 
     expect(mockEnsurePermission).toHaveBeenCalledTimes(1);
   });
 
-  it('still schedules away from Record when permission is already granted', async () => {
+  it("still schedules away from Record when permission is already granted", async () => {
     mockGet.mockResolvedValue(dueNote());
     mockScheduleReminder.mockResolvedValue(null);
     await render({ focused: false, takeOpen: false });
     await act(async () => {
-      await record!.runFromText('t');
+      await record!.runFromText("t");
     });
 
     expect(mockScheduleReminder).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('PipelineRunProvider — sign-out cancels the run', () => {
-  it('during transcription: no create, file deleted, no message', async () => {
+describe("PipelineRunProvider — sign-out cancels the run", () => {
+  it("during transcription: no create, file deleted, no message", async () => {
     const stt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(stt.promise);
     await render();
@@ -482,7 +482,7 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
 
     await act(async () => {
-      stt.resolve('a transcript');
+      stt.resolve("a transcript");
     });
     await flush();
 
@@ -491,7 +491,7 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
     expect(messages.message).toBeNull();
   });
 
-  it('during extraction: no create, file deleted, no message', async () => {
+  it("during extraction: no create, file deleted, no message", async () => {
     const extraction = deferred<unknown>();
     mockExtractNote.mockReturnValueOnce(extraction.promise);
     await render({ focused: false, takeOpen: false });
@@ -503,7 +503,7 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
       shell.cancelForSignOut();
     });
     await act(async () => {
-      extraction.resolve({ summary: 's', people: [], topics: [], action_items: [] });
+      extraction.resolve({ summary: "s", people: [], topics: [], action_items: [] });
     });
     await flush();
 
@@ -512,7 +512,7 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
     expect(messages.message).toBeNull();
   });
 
-  it('after create: nothing more is scheduled and no message is left', async () => {
+  it("after create: nothing more is scheduled and no message is left", async () => {
     const read = deferred<Note>();
     mockGet.mockReturnValueOnce(read.promise);
     await render({ focused: false, takeOpen: false });
@@ -524,7 +524,7 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
       shell.cancelForSignOut();
     });
     await act(async () => {
-      read.resolve(mkNote([{ id: 'a1', text: 'x', due_date: '2099-06-15' }]));
+      read.resolve(mkNote([{ id: "a1", text: "x", due_date: "2099-06-15" }]));
     });
     await flush();
 
@@ -532,8 +532,8 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
     expect(messages.message).toBeNull();
   });
 
-  it('clears a failed run and its file, and a new run can start', async () => {
-    mockTranscribe.mockRejectedValueOnce(new Error('network down'));
+  it("clears a failed run and its file, and a new run can start", async () => {
+    mockTranscribe.mockRejectedValueOnce(new Error("network down"));
     await render({ focused: false, takeOpen: false });
     await act(async () => {
       await record!.runFromUri(URI);
@@ -545,11 +545,11 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
 
     expect(mockDeleteRecording).toHaveBeenCalledWith(URI);
     expect(messages.message).toBeNull();
-    expect(record!.phase).toBe('idle');
+    expect(record!.phase).toBe("idle");
     expect(record!.canRetry).toBe(false);
   });
 
-  it('a run hung at sign-out doesn\'t block the next one', async () => {
+  it("a run hung at sign-out doesn't block the next one", async () => {
     mockTranscribe.mockReturnValueOnce(new Promise<string>(() => {}));
     await render();
     await startRun();
@@ -558,13 +558,13 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
     });
 
     await act(async () => {
-      await record!.runFromUri('file://next.m4a');
+      await record!.runFromUri("file://next.m4a");
     });
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
   });
 
-  it('cancelled mid-transcription: the next run completes, and the cancelled run\'s late result changes nothing', async () => {
-    const NEXT = 'file://next.m4a';
+  it("cancelled mid-transcription: the next run completes, and the cancelled run's late result changes nothing", async () => {
+    const NEXT = "file://next.m4a";
     const oldStt = deferred<string>();
     const newStt = deferred<string>();
     mockTranscribe.mockReturnValueOnce(oldStt.promise).mockReturnValueOnce(newStt.promise);
@@ -578,27 +578,27 @@ describe('PipelineRunProvider — sign-out cancels the run', () => {
 
     await startRun(NEXT);
     expect(mockTranscribe).toHaveBeenNthCalledWith(2, NEXT);
-    expect(record!.phase).toBe('transcribing');
+    expect(record!.phase).toBe("transcribing");
 
     // The cancelled run's transcription lands while the new run is in flight.
     await act(async () => {
-      oldStt.resolve('old transcript');
+      oldStt.resolve("old transcript");
     });
     await flush();
     expect(mockExtractNote).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(record!.phase).toBe('transcribing');
+    expect(record!.phase).toBe("transcribing");
     expect(mockDeleteRecording).not.toHaveBeenCalledWith(NEXT);
 
     await act(async () => {
-      newStt.resolve('a transcript');
+      newStt.resolve("a transcript");
     });
     await flush();
 
     expect(mockExtractNote).toHaveBeenCalledTimes(1);
-    expect(mockExtractNote).toHaveBeenCalledWith('a transcript');
+    expect(mockExtractNote).toHaveBeenCalledWith("a transcript");
     expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(record!.phase).toBe('done');
+    expect(record!.phase).toBe("done");
     expect(mockDeleteRecording).toHaveBeenCalledTimes(2);
     expect(mockDeleteRecording).toHaveBeenLastCalledWith(NEXT);
     expect(mockDeleteRecording.mock.invocationCallOrder[1]).toBeGreaterThan(

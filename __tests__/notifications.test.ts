@@ -10,10 +10,7 @@ import {
   computeFireTime,
 } from "../src/services/notifications";
 import { navigationRef } from "../src/lib/navigationRef";
-import {
-  REMINDER_OFFSET_MINUTES,
-  DATE_ONLY_REMINDER_HOUR,
-} from "../src/config/notifications";
+import { REMINDER_OFFSET_MINUTES, DATE_ONLY_REMINDER_HOUR } from "../src/config/notifications";
 
 jest.mock("expo-notifications", () => ({
   SchedulableTriggerInputTypes: { DATE: "date", TIME_INTERVAL: "timeInterval" },
@@ -85,14 +82,24 @@ test("ensurePermission returns false when the user denies", async () => {
 
 describe("scheduleReminder — never throws, no-ops per R3/R4/denied-permission", () => {
   it("returns null and never calls the OS scheduling API when there is no due_date", async () => {
-    const result = await scheduleReminder({ text: "x", due_date: null, note_id: "n1", task_id: "t1" });
+    const result = await scheduleReminder({
+      text: "x",
+      due_date: null,
+      note_id: "n1",
+      task_id: "t1",
+    });
     expect(result).toBeNull();
     expect(mockGetPermissions).not.toHaveBeenCalled();
     expect(mockSchedule).not.toHaveBeenCalled();
   });
 
   it("returns null and never calls the OS scheduling API when the due date is in the past", async () => {
-    const result = await scheduleReminder({ text: "x", due_date: "2020-01-01", note_id: "n1", task_id: "t1" });
+    const result = await scheduleReminder({
+      text: "x",
+      due_date: "2020-01-01",
+      note_id: "n1",
+      task_id: "t1",
+    });
     expect(result).toBeNull();
     expect(mockSchedule).not.toHaveBeenCalled();
   });

@@ -17,9 +17,7 @@ const mockGlow = useFocusGlow as jest.Mock;
 function render(props: Partial<React.ComponentProps<typeof TextField>> = {}) {
   let renderer!: ReactTestRenderer;
   act(() => {
-    renderer = create(
-      React.createElement(TextField, { accessibilityLabel: "Περίληψη", ...props }),
-    );
+    renderer = create(React.createElement(TextField, { accessibilityLabel: "Περίληψη", ...props }));
   });
   const root = renderer.root;
   return {

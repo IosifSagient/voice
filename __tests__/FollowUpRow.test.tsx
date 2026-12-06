@@ -31,7 +31,10 @@ function taskFor(item: ActionItem) {
 }
 
 // Record passes only onToggleCalendar: NoteCard's complete/delete props are unwired there.
-function render(item: ActionItem = mkItem(), onToggleCalendar: (() => void) | undefined = jest.fn()) {
+function render(
+  item: ActionItem = mkItem(),
+  onToggleCalendar: (() => void) | undefined = jest.fn(),
+) {
   let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
@@ -56,7 +59,9 @@ function dateText(renderer: ReactTestRenderer) {
 describe("FollowUpRow — TaskRow look (Record 5b)", () => {
   it("sets the task text in TaskRow's token and ink", () => {
     const renderer = render();
-    const text = renderer.root.findAllByType(Text).find((n) => n.props.children === "Προσφορά στην Ελένη");
+    const text = renderer.root
+      .findAllByType(Text)
+      .find((n) => n.props.children === "Προσφορά στην Ελένη");
     expect(StyleSheet.flatten(text!.props.style)).toMatchObject({
       fontFamily: type.task.fontFamily,
       fontSize: type.task.fontSize,
@@ -141,15 +146,20 @@ describe("FollowUpRow — TaskRow look (Record 5b)", () => {
       { deep: false },
     );
     expect(pressTargets.map((node) => node.props.testID)).toEqual(["followup-calendar"]);
-    expect(renderer.root.findAll((node) => typeof node.props.onLongPress === "function")).toHaveLength(0);
+    expect(
+      renderer.root.findAll((node) => typeof node.props.onLongPress === "function"),
+    ).toHaveLength(0);
     // Nothing is drawn beside the text: the row's only child is the text column.
     const row = renderer.root.findAll(
-      (node) => typeof node.type === "string" && StyleSheet.flatten(node.props.style)?.flexDirection === "row",
+      (node) =>
+        typeof node.type === "string" &&
+        StyleSheet.flatten(node.props.style)?.flexDirection === "row",
     )[0];
     // Pressable's test-only PressabilityDebugView is not drawn.
     const drawn = row.children.filter(
       (child) =>
-        typeof child !== "string" && (child.type as { name?: string }).name !== "PressabilityDebugView",
+        typeof child !== "string" &&
+        (child.type as { name?: string }).name !== "PressabilityDebugView",
     ) as (typeof row)[];
     expect(drawn).toHaveLength(1);
     expect(drawn[0].findAllByType(Text)[0].props.children).toBe("Προσφορά στην Ελένη");
@@ -164,7 +174,9 @@ describe("FollowUpRow — TaskRow look (Record 5b)", () => {
 
 describe("FollowUpRow — accessibility and press feedback (Record 5c)", () => {
   function chipOf(renderer: ReactTestRenderer) {
-    return renderer.root.findAll((n) => n.type === PressableScale && n.props.testID === "followup-calendar")[0];
+    return renderer.root.findAll(
+      (n) => n.type === PressableScale && n.props.testID === "followup-calendar",
+    )[0];
   }
 
   it("puts the chip on PressableScale as a button labelled with its text, then the task", () => {
@@ -198,9 +210,13 @@ describe("FollowUpRow — accessibility and press feedback (Record 5c)", () => {
     const onComplete = jest.fn();
     let renderer!: ReactTestRenderer;
     act(() => {
-      renderer = create(React.createElement(FollowUpRow, { item, task: taskFor(item), now: NOW, onComplete }));
+      renderer = create(
+        React.createElement(FollowUpRow, { item, task: taskFor(item), now: NOW, onComplete }),
+      );
     });
-    const [ring] = renderer.root.findAll((node) => node.props.onPress === onComplete && node.props.style);
+    const [ring] = renderer.root.findAll(
+      (node) => node.props.onPress === onComplete && node.props.style,
+    );
     expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(colors.checkRing);
   });
 });

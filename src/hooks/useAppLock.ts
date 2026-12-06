@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
-import * as LocalAuthentication from 'expo-local-authentication';
-import * as SecureStore from 'expo-secure-store';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AppState, type AppStateStatus } from "react-native";
+import * as LocalAuthentication from "expo-local-authentication";
+import * as SecureStore from "expo-secure-store";
 
-const PREF_KEY = 'app_lock_enabled';
+const PREF_KEY = "app_lock_enabled";
 const LOCK_READ_TIMEOUT_MS = 3000;
 
-type LockRead = { available: boolean; enabled: boolean } | 'failed';
+type LockRead = { available: boolean; enabled: boolean } | "failed";
 
 // Cold-launch lock decision. A failed read fails safe: with a session present,
 // lock rather than let a Keychain glitch bypass the setting.
 export function shouldLockOnColdStart(sessionExists: boolean, read: LockRead): boolean {
   if (!sessionExists) return false;
-  if (read === 'failed') return true;
+  if (read === "failed") return true;
   return read.available && read.enabled;
 }
 
@@ -48,7 +48,7 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
 
       const stored = await SecureStore.getItemAsync(PREF_KEY);
       // Default: enabled if hardware is available
-      const enabled = stored !== null ? stored === 'true' : available;
+      const enabled = stored !== null ? stored === "true" : available;
       setLockEnabledState(enabled);
       return { available, enabled };
     }
@@ -59,14 +59,14 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
     const timeout = new Promise<LockRead>((resolve) => {
       timeoutId = setTimeout(() => {
         console.error(`[useAppLock:init] settings read exceeded ${LOCK_READ_TIMEOUT_MS}ms`);
-        resolve('failed');
+        resolve("failed");
       }, LOCK_READ_TIMEOUT_MS);
     });
 
     Promise.race([readSettings(), timeout])
       .catch((err): LockRead => {
-        console.error('[useAppLock:init] failed to read lock settings', err);
-        return 'failed';
+        console.error("[useAppLock:init] failed to read lock settings", err);
+        return "failed";
       })
       .then((read) => {
         clearTimeout(timeoutId);
@@ -94,9 +94,9 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
     promptInFlight.current = true;
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Ξεκλείδωσε το Ask Lisa',
-        fallbackLabel: 'Χρησιμοποίησε κωδικό',
-        cancelLabel: 'Άκυρο',
+        promptMessage: "Ξεκλείδωσε το Ask Lisa",
+        fallbackLabel: "Χρησιμοποίησε κωδικό",
+        cancelLabel: "Άκυρο",
         disableDeviceFallback: false,
       });
       if (result.success) {
@@ -104,7 +104,7 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
         setLocked(false);
       }
     } catch (err) {
-      console.error('[useAppLock:unlock] authentication failed', err);
+      console.error("[useAppLock:unlock] authentication failed", err);
     } finally {
       promptInFlight.current = false;
     }
@@ -114,7 +114,7 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
   // engaged in the background waits for the return to active below — a prompt
   // fired while backgrounded just fails.
   useEffect(() => {
-    if (locked && sessionExists && AppState.currentState === 'active') {
+    if (locked && sessionExists && AppState.currentState === "active") {
       unlock();
     }
   }, [locked, sessionExists, unlock]);
@@ -129,7 +129,7 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
   // loop after a cancel. Until the next background, the button is the retry.
   useEffect(() => {
     function handleAppStateChange(nextState: AppStateStatus) {
-      if (nextState === 'background') {
+      if (nextState === "background") {
         wentToBackground.current = true;
         if (
           initialized.current &&
@@ -141,7 +141,7 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
           lockedRef.current = true;
           setLocked(true);
         }
-      } else if (nextState === 'active' && wentToBackground.current) {
+      } else if (nextState === "active" && wentToBackground.current) {
         wentToBackground.current = false;
         if (lockedRef.current && sessionExists) {
           unlock();
@@ -149,13 +149,13 @@ export function useAppLock(sessionExists: boolean, authLoading: boolean, deferLo
       }
     }
 
-    const sub = AppState.addEventListener('change', handleAppStateChange);
+    const sub = AppState.addEventListener("change", handleAppStateChange);
     return () => sub.remove();
   }, [sessionExists, lockAvailable, lockEnabled, unlock]);
 
   const setLockEnabled = useCallback(async (enabled: boolean) => {
     setLockEnabledState(enabled);
-    await SecureStore.setItemAsync(PREF_KEY, enabled ? 'true' : 'false');
+    await SecureStore.setItemAsync(PREF_KEY, enabled ? "true" : "false");
     if (!enabled) {
       lockedRef.current = false;
       setLocked(false);

@@ -1,23 +1,23 @@
-import { completeTask, reopenTask } from '../src/hooks/taskCompletion';
-import * as db from '../src/db';
-import { cancelReminder, scheduleReminder } from '../src/services/notifications';
-import { scheduleWidgetSync } from '../src/services/widgetSync';
+import { completeTask, reopenTask } from "../src/hooks/taskCompletion";
+import * as db from "../src/db";
+import { cancelReminder, scheduleReminder } from "../src/services/notifications";
+import { scheduleWidgetSync } from "../src/services/widgetSync";
 
 // The real notesRepository sits between these mocks, so widget sync is verified
 // where it actually fires instead of being assumed.
-jest.mock('../src/db', () => ({
+jest.mock("../src/db", () => ({
   completeActionItem: jest.fn(),
   reopenActionItem: jest.fn(),
   setActionNotificationId: jest.fn(),
   getTasksWithDueDates: jest.fn(),
 }));
 
-jest.mock('../src/services/notifications', () => ({
+jest.mock("../src/services/notifications", () => ({
   cancelReminder: jest.fn(),
   scheduleReminder: jest.fn(),
 }));
 
-jest.mock('../src/services/widgetSync', () => ({
+jest.mock("../src/services/widgetSync", () => ({
   scheduleWidgetSync: jest.fn(),
 }));
 
@@ -30,11 +30,11 @@ const mockSchedule = scheduleReminder as jest.Mock;
 const mockWidgetSync = scheduleWidgetSync as jest.Mock;
 
 const openTask = {
-  id: 't1',
-  noteId: 'n1',
-  text: 'Call the plumber',
-  dueDate: '2099-01-01',
-  dueTime: '10:00',
+  id: "t1",
+  noteId: "n1",
+  text: "Call the plumber",
+  dueDate: "2099-01-01",
+  dueTime: "10:00",
   allDay: false,
 };
 
@@ -45,146 +45,146 @@ let consoleError: jest.SpyInstance;
 beforeEach(() => {
   jest.resetAllMocks();
   calls = [];
-  consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-  mockCompleteWrite.mockImplementation(async () => void calls.push('complete'));
-  mockReopenWrite.mockImplementation(async () => void calls.push('reopen'));
+  consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  mockCompleteWrite.mockImplementation(async () => void calls.push("complete"));
+  mockReopenWrite.mockImplementation(async () => void calls.push("reopen"));
   mockSetId.mockImplementation(async (_id, value) => void calls.push(`setId:${value}`));
   mockCancel.mockImplementation(async (id) => void calls.push(`cancel:${id}`));
   mockSchedule.mockImplementation(async () => {
-    calls.push('schedule');
-    return 'notif-new';
+    calls.push("schedule");
+    return "notif-new";
   });
   mockGetTasks.mockImplementation(async () => {
-    calls.push('fetch');
+    calls.push("fetch");
     return [openTask];
   });
-  mockWidgetSync.mockImplementation(() => void calls.push('widgetSync'));
+  mockWidgetSync.mockImplementation(() => void calls.push("widgetSync"));
 });
 
 afterEach(() => {
   consoleError.mockRestore();
 });
 
-describe('completeTask', () => {
-  it('writes, syncs the widget, cancels the reminder, then clears the id', async () => {
-    await expect(completeTask({ id: 't1', notificationId: 'notif-1' })).resolves.toBe(true);
-    expect(calls).toEqual(['complete', 'widgetSync', 'cancel:notif-1', 'setId:null']);
+describe("completeTask", () => {
+  it("writes, syncs the widget, cancels the reminder, then clears the id", async () => {
+    await expect(completeTask({ id: "t1", notificationId: "notif-1" })).resolves.toBe(true);
+    expect(calls).toEqual(["complete", "widgetSync", "cancel:notif-1", "setId:null"]);
   });
 
-  it('skips the cancel but always clears the id when none is known', async () => {
-    await expect(completeTask({ id: 't1', notificationId: null })).resolves.toBe(true);
-    expect(calls).toEqual(['complete', 'widgetSync', 'setId:null']);
+  it("skips the cancel but always clears the id when none is known", async () => {
+    await expect(completeTask({ id: "t1", notificationId: null })).resolves.toBe(true);
+    expect(calls).toEqual(["complete", "widgetSync", "setId:null"]);
   });
 
-  it('returns false with no side effects when the status write fails', async () => {
-    const error = new Error('write failed');
+  it("returns false with no side effects when the status write fails", async () => {
+    const error = new Error("write failed");
     mockCompleteWrite.mockRejectedValue(error);
 
-    await expect(completeTask({ id: 't1', notificationId: 'notif-1' })).resolves.toBe(false);
+    await expect(completeTask({ id: "t1", notificationId: "notif-1" })).resolves.toBe(false);
 
     expect(calls).toEqual([]);
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('still clears the id and returns true when cancelling fails', async () => {
-    mockCancel.mockRejectedValue(new Error('cancel failed'));
+  it("still clears the id and returns true when cancelling fails", async () => {
+    mockCancel.mockRejectedValue(new Error("cancel failed"));
 
-    await expect(completeTask({ id: 't1', notificationId: 'notif-1' })).resolves.toBe(true);
+    await expect(completeTask({ id: "t1", notificationId: "notif-1" })).resolves.toBe(true);
 
-    expect(mockSetId).toHaveBeenCalledWith('t1', null);
+    expect(mockSetId).toHaveBeenCalledWith("t1", null);
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('returns true and logs when clearing the id fails', async () => {
-    mockSetId.mockRejectedValue(new Error('clear failed'));
+  it("returns true and logs when clearing the id fails", async () => {
+    mockSetId.mockRejectedValue(new Error("clear failed"));
 
-    await expect(completeTask({ id: 't1', notificationId: null })).resolves.toBe(true);
+    await expect(completeTask({ id: "t1", notificationId: null })).resolves.toBe(true);
 
     expect(consoleError).toHaveBeenCalled();
   });
 });
 
-describe('reopenTask', () => {
-  it('writes, syncs the widget, re-fetches, schedules, then saves the new id', async () => {
-    await expect(reopenTask('t1')).resolves.toBe(true);
-    expect(calls).toEqual(['reopen', 'widgetSync', 'fetch', 'schedule', 'setId:notif-new']);
+describe("reopenTask", () => {
+  it("writes, syncs the widget, re-fetches, schedules, then saves the new id", async () => {
+    await expect(reopenTask("t1")).resolves.toBe(true);
+    expect(calls).toEqual(["reopen", "widgetSync", "fetch", "schedule", "setId:notif-new"]);
     expect(mockSchedule).toHaveBeenCalledWith({
-      text: 'Call the plumber',
-      due_date: '2099-01-01',
-      due_time: '10:00',
+      text: "Call the plumber",
+      due_date: "2099-01-01",
+      due_time: "10:00",
       all_day: false,
-      note_id: 'n1',
-      task_id: 't1',
+      note_id: "n1",
+      task_id: "t1",
     });
   });
 
-  it('saves null when scheduling no-ops', async () => {
+  it("saves null when scheduling no-ops", async () => {
     mockSchedule.mockResolvedValue(null);
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
-    expect(mockSetId).toHaveBeenCalledWith('t1', null);
+    expect(mockSetId).toHaveBeenCalledWith("t1", null);
   });
 
-  it('schedules and saves nothing when the task is not in the re-fetch', async () => {
+  it("schedules and saves nothing when the task is not in the re-fetch", async () => {
     mockGetTasks.mockResolvedValue([]);
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
     expect(mockSchedule).not.toHaveBeenCalled();
     expect(mockSetId).not.toHaveBeenCalled();
   });
 
-  it('returns false with no side effects when the status write fails', async () => {
-    const error = new Error('write failed');
+  it("returns false with no side effects when the status write fails", async () => {
+    const error = new Error("write failed");
     mockReopenWrite.mockRejectedValue(error);
 
-    await expect(reopenTask('t1')).resolves.toBe(false);
+    await expect(reopenTask("t1")).resolves.toBe(false);
 
     expect(calls).toEqual([]);
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('returns true when the re-fetch fails', async () => {
-    mockGetTasks.mockRejectedValue(new Error('fetch failed'));
+  it("returns true when the re-fetch fails", async () => {
+    mockGetTasks.mockRejectedValue(new Error("fetch failed"));
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
     expect(mockSchedule).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('returns true when scheduleReminder rejects, leaving nothing to cancel', async () => {
-    mockSchedule.mockRejectedValue(new Error('schedule failed'));
+  it("returns true when scheduleReminder rejects, leaving nothing to cancel", async () => {
+    mockSchedule.mockRejectedValue(new Error("schedule failed"));
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
     expect(mockCancel).not.toHaveBeenCalled();
     expect(mockSetId).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('cancels the orphaned reminder and returns true when saving the new id fails', async () => {
-    mockSetId.mockRejectedValue(new Error('save failed'));
+  it("cancels the orphaned reminder and returns true when saving the new id fails", async () => {
+    mockSetId.mockRejectedValue(new Error("save failed"));
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
-    expect(mockCancel).toHaveBeenCalledWith('notif-new');
+    expect(mockCancel).toHaveBeenCalledWith("notif-new");
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it('returns true when cancelling the orphaned reminder also fails', async () => {
-    mockSetId.mockRejectedValue(new Error('save failed'));
-    mockCancel.mockRejectedValue(new Error('cancel failed'));
+  it("returns true when cancelling the orphaned reminder also fails", async () => {
+    mockSetId.mockRejectedValue(new Error("save failed"));
+    mockCancel.mockRejectedValue(new Error("cancel failed"));
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
   });
 
-  it('returns true when saving null fails', async () => {
+  it("returns true when saving null fails", async () => {
     mockSchedule.mockResolvedValue(null);
-    mockSetId.mockRejectedValue(new Error('save failed'));
+    mockSetId.mockRejectedValue(new Error("save failed"));
 
-    await expect(reopenTask('t1')).resolves.toBe(true);
+    await expect(reopenTask("t1")).resolves.toBe(true);
 
     expect(consoleError).toHaveBeenCalled();
   });

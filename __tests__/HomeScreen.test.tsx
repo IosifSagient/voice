@@ -44,7 +44,11 @@ jest.mock("../src/hooks/useAllTasks", () => ({ useAllTasks: () => mockHook }));
 
 const NOW = new Date(2026, 10, 3, 10, 0); // Tuesday 3 November 2026
 
-function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithContext> = {}): TaskWithContext {
+function mkTask(
+  id: string,
+  dueDate: string | null,
+  overrides: Partial<TaskWithContext> = {},
+): TaskWithContext {
   return {
     id,
     noteId: `note-${id}`,
@@ -122,7 +126,9 @@ describe("HomeScreen — header", () => {
     expect(text).toContain("Τρίτη");
     expect(text).toContain("3 Νοεμβρίου");
     const header = renderer.root.findAll(
-      (n) => n.props.accessibilityRole === "header" && n.props.accessibilityLabel === "Τρίτη, 3 Νοεμβρίου",
+      (n) =>
+        n.props.accessibilityRole === "header" &&
+        n.props.accessibilityLabel === "Τρίτη, 3 Νοεμβρίου",
     );
     expect(header.length).toBeGreaterThan(0);
   });
@@ -207,7 +213,11 @@ describe("HomeScreen — sections", () => {
 
   it("feeds the chips overdue, today and total counts", async () => {
     const renderer = await render();
-    expect(renderer.root.findByType(SummaryChips).props).toEqual({ overdue: 1, today: 1, total: 6 });
+    expect(renderer.root.findByType(SummaryChips).props).toEqual({
+      overdue: 1,
+      today: 1,
+      total: 6,
+    });
   });
 
   it("keeps the paper strip at the top inset, outside the list", async () => {
@@ -284,7 +294,8 @@ describe("HomeScreen — Completed", () => {
     mockHook.doneTasks = [done()];
     const renderer = await render();
     const pressable = renderer.root.findAll(
-      (n) => n.props.accessibilityLabel === "Ολοκληρωμένες, 1" && n.props.accessibilityRole === "button",
+      (n) =>
+        n.props.accessibilityLabel === "Ολοκληρωμένες, 1" && n.props.accessibilityRole === "button",
     )[0];
     expect(pressable.props.accessibilityState).toEqual({ expanded: false });
     expect([pressable.props.style].flat()[0]).toMatchObject({ minHeight: 52 });
@@ -336,7 +347,9 @@ describe("HomeScreen — completion", () => {
     await finish();
     expect(mockHook.dismiss).toHaveBeenCalledWith("t");
     mockHook.openTasks = [];
-    await act(async () => renderer.update(React.createElement(HomeScreen, { navigation, route: {} as any })));
+    await act(async () =>
+      renderer.update(React.createElement(HomeScreen, { navigation, route: {} as any })),
+    );
     expect(renderer.root.findByType(CompletedLink).props.count).toBe(2);
     expect(rowIds(renderer).filter((id) => id === "t")).toHaveLength(1);
   });
@@ -435,7 +448,9 @@ describe("HomeScreen — states", () => {
 describe("HomeScreen — pull to refresh", () => {
   it("awaits refresh, then stops refreshing", async () => {
     let finish!: () => void;
-    mockHook.refresh.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    mockHook.refresh.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
     mockHook.openTasks = [mkTask("t", null)];
     const renderer = await render();
     const control = () => renderer.root.findByType(RefreshControl).props;
@@ -490,7 +505,11 @@ describe("HomeScreen — starred", () => {
 
   it("counts starred tasks in the chips", async () => {
     const renderer = await render();
-    expect(renderer.root.findByType(SummaryChips).props).toEqual({ overdue: 2, today: 1, total: 4 });
+    expect(renderer.root.findByType(SummaryChips).props).toEqual({
+      overdue: 2,
+      today: 1,
+      total: 4,
+    });
   });
 
   it("is absent when nothing is starred", async () => {
@@ -542,7 +561,11 @@ describe("HomeScreen — starred drag", () => {
   const bodyOf = (renderer: ReactTestRenderer, id: string) =>
     renderer.root
       .findAllByType(PressableScale)
-      .find((n) => n.props.accessibilityRole === "button" && n.props.accessibilityLabel?.startsWith(`Task ${id}`))!;
+      .find(
+        (n) =>
+          n.props.accessibilityRole === "button" &&
+          n.props.accessibilityLabel?.startsWith(`Task ${id}`),
+      )!;
   const actionNames = (renderer: ReactTestRenderer, id: string) =>
     bodyOf(renderer, id).props.accessibilityActions.map((a: { name: string }) => a.name);
   const dragRow = (renderer: ReactTestRenderer, id: string) =>
@@ -551,7 +574,9 @@ describe("HomeScreen — starred drag", () => {
 
   it("draws the block in the list header, above the first section, with its label first", async () => {
     const renderer = await render();
-    const header = list(renderer).ListHeaderComponent as React.ReactElement<{ children: React.ReactNode }>;
+    const header = list(renderer).ListHeaderComponent as React.ReactElement<{
+      children: React.ReactNode;
+    }>;
     const inHeader = React.Children.toArray(header.props.children) as React.ReactElement[];
     expect(inHeader.filter((child) => child.type === StarredTaskBlock)).toHaveLength(1);
     expect(renderer.root.findAllByType(HomeSectionLabel).map((l) => l.props.title)).toEqual([
@@ -564,7 +589,9 @@ describe("HomeScreen — starred drag", () => {
     mockHook.openTasks = [mkTask("plain", "2026-11-03")];
     const renderer = await render();
     expect(renderer.root.findAllByProps({ testID: "starred-block" })).toHaveLength(0);
-    expect(renderer.root.findAllByType(HomeSectionLabel).map((l) => l.props.title)).toEqual(["Σήμερα"]);
+    expect(renderer.root.findAllByType(HomeSectionLabel).map((l) => l.props.title)).toEqual([
+      "Σήμερα",
+    ]);
   });
 
   it("keeps Completed as the last section, with the list window unchanged", async () => {
@@ -572,7 +599,9 @@ describe("HomeScreen — starred drag", () => {
     const renderer = await render();
     const props = list(renderer);
     expect(props.sections.map((s: { key: string }) => s.key)).toEqual(["today", "completed"]);
-    expect([props.initialNumToRender, props.maxToRenderPerBatch, props.windowSize]).toEqual([12, 8, 7]);
+    expect([props.initialNumToRender, props.maxToRenderPerBatch, props.windowSize]).toEqual([
+      12, 8, 7,
+    ]);
     expect(typeof props.extraData).toBe("function");
   });
 
@@ -589,12 +618,16 @@ describe("HomeScreen — starred drag", () => {
   it("«Μετακίνηση κάτω» and «Μετακίνηση πάνω» write the new order", async () => {
     const renderer = await render();
     await act(async () =>
-      bodyOf(renderer, "late").props.onAccessibilityAction({ nativeEvent: { actionName: "moveDown" } }),
+      bodyOf(renderer, "late").props.onAccessibilityAction({
+        nativeEvent: { actionName: "moveDown" },
+      }),
     );
     expect(mockHook.reorderStarred).toHaveBeenLastCalledWith(["today", "late"]);
 
     await act(async () =>
-      bodyOf(renderer, "today").props.onAccessibilityAction({ nativeEvent: { actionName: "moveUp" } }),
+      bodyOf(renderer, "today").props.onAccessibilityAction({
+        nativeEvent: { actionName: "moveUp" },
+      }),
     );
     expect(mockHook.reorderStarred).toHaveBeenCalledTimes(2);
     expect(mockHook.reorderStarred).toHaveBeenLastCalledWith(["today", "late"]);
@@ -651,6 +684,8 @@ describe("HomeScreen — list window", () => {
   it("narrows the SectionList window so a long completed list mounts in small batches", async () => {
     const renderer = await render();
     const list = renderer.root.findByType(SectionList).props;
-    expect([list.initialNumToRender, list.maxToRenderPerBatch, list.windowSize]).toEqual([12, 8, 7]);
+    expect([list.initialNumToRender, list.maxToRenderPerBatch, list.windowSize]).toEqual([
+      12, 8, 7,
+    ]);
   });
 });

@@ -14,12 +14,7 @@ export async function saveNote(extraction, transcript) {
   const db = await getDb();
   const noteId = uuid();
   const now = Date.now();
-  const {
-    summary = "",
-    people = [],
-    topics = [],
-    action_items = [],
-  } = extraction || {};
+  const { summary = "", people = [], topics = [], action_items = [] } = extraction || {};
   const normalizedPeople = normalizeAndDedupeNames(people);
   const canonicalTopics = canonicalizeTopics(topics);
 
@@ -127,7 +122,10 @@ export async function updateNote(note) {
           toKey(oldNote.summary ?? ""),
         );
       } catch (err) {
-        console.error(`[db:updateNote] failed to remove stale notes_fts entry for note ${note.id}, skipping`, err);
+        console.error(
+          `[db:updateNote] failed to remove stale notes_fts entry for note ${note.id}, skipping`,
+          err,
+        );
       }
       try {
         await db.runAsync(
@@ -137,7 +135,10 @@ export async function updateNote(note) {
           toKey(note.summary ?? ""),
         );
       } catch (err) {
-        console.error(`[db:updateNote] failed to sync notes_fts for note ${note.id}, skipping`, err);
+        console.error(
+          `[db:updateNote] failed to sync notes_fts for note ${note.id}, skipping`,
+          err,
+        );
       }
     }
 
@@ -264,7 +265,10 @@ export async function deleteNote(id) {
           toKey(oldNote.summary ?? ""),
         );
       } catch (err) {
-        console.error(`[db:deleteNote] failed to remove notes_fts entry for note ${id}, skipping`, err);
+        console.error(
+          `[db:deleteNote] failed to remove notes_fts entry for note ${id}, skipping`,
+          err,
+        );
       }
     }
 

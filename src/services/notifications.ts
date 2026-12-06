@@ -1,8 +1,5 @@
 import * as Notifications from "expo-notifications";
-import {
-  REMINDER_OFFSET_MINUTES,
-  DATE_ONLY_REMINDER_HOUR,
-} from "../config/notifications";
+import { REMINDER_OFFSET_MINUTES, DATE_ONLY_REMINDER_HOUR } from "../config/notifications";
 import { navigationRef } from "../lib/navigationRef";
 
 // Must run before any notification could arrive, including a cold start —
@@ -23,9 +20,7 @@ Notifications.setNotificationHandler({
 // as scheduleReminder's own no-throw contract: never block/crash on a tap,
 // just leave the app on whatever it already landed on (Record, the initial
 // route).
-function routeNotificationResponse(
-  response: Notifications.NotificationResponse | null,
-): void {
+function routeNotificationResponse(response: Notifications.NotificationResponse | null): void {
   const noteId = response?.notification.request.content.data?.noteId;
   if (typeof noteId !== "string") return;
   if (!navigationRef.isReady()) return;
@@ -86,10 +81,7 @@ type ReminderItem = {
 // fire time to the due instant itself. R4's actual intent — never notify
 // about something already past — is preserved: if the due instant itself
 // is <= now, this still falls through to the skip below.
-export function computeFireTime(
-  item: ReminderItem,
-  now: Date = new Date(),
-): Date | null {
+export function computeFireTime(item: ReminderItem, now: Date = new Date()): Date | null {
   if (!item.due_date) return null;
   const [y, m, d] = item.due_date.slice(0, 10).split("-").map(Number);
   if (!y || !m || !d) return null;

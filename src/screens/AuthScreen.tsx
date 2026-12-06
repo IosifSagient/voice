@@ -74,10 +74,7 @@ function AuthForm() {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView
-        style={styles.kav}
-        behavior="padding"
-      >
+      <KeyboardAvoidingView style={styles.kav} behavior="padding">
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
@@ -97,9 +94,7 @@ function AuthForm() {
             Ask Lisa
           </Text>
           <Text style={styles.subtitle}>
-            {signingUp
-              ? "Δημιούργησε τον λογαριασμό σου"
-              : "Οι σημειώσεις σου, πάντα κοντά σου"}
+            {signingUp ? "Δημιούργησε τον λογαριασμό σου" : "Οι σημειώσεις σου, πάντα κοντά σου"}
           </Text>
 
           <TextField

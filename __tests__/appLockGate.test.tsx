@@ -183,15 +183,13 @@ function setup(initialUrl: string | null = null) {
     routes: (): string[] =>
       navigationRef.getRootState().routes.map((r: { name: string }) => r.name),
     showing: (text: string) =>
-      renderer.root.findAll(
-        (node) => typeof node.type === "string" && node.children.includes(text),
-      ).length > 0,
+      renderer.root.findAll((node) => typeof node.type === "string" && node.children.includes(text))
+        .length > 0,
     pressUnlock: async () => {
       const button = renderer.root.find(
         (node) =>
           typeof node.props.onPress === "function" &&
-          node
-            .findAll((n) => typeof n.type === "string" && n.children.includes("Ξεκλείδωμα"))
+          node.findAll((n) => typeof n.type === "string" && n.children.includes("Ξεκλείδωμα"))
             .length > 0,
       );
       await act(async () => {
@@ -377,7 +375,11 @@ describe("App gate — not locked", () => {
     await app.mount();
 
     const tabs = app.navigationRef.getRootState().routes[0].state;
-    expect(tabs.routes.map((r: { name: string }) => r.name)).toEqual(["Tasks", "NotesList", "Chat"]);
+    expect(tabs.routes.map((r: { name: string }) => r.name)).toEqual([
+      "Tasks",
+      "NotesList",
+      "Chat",
+    ]);
     expect(tabs.index).toBe(0);
     expect(app.showing("screen:HomeScreen email:undefined")).toBe(true);
     expect(app.showing("screen:NotesListScreen")).toBe(false);

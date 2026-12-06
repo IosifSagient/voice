@@ -3,8 +3,7 @@
 jest.mock("expo-sqlite", () => {
   const { DatabaseSync } = require("node:sqlite");
   const mock = { raw: null };
-  const flat = (params) =>
-    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
+  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   mock.openDatabaseAsync = jest.fn(async () => {
     const raw = new DatabaseSync(":memory:");
     mock.raw = raw;
@@ -64,11 +63,16 @@ const extraction = (actionItems) => ({
 const ITEM = { text: "Κάλεσε τη Μαρία", due_date: "2026-11-02", due_time: null, all_day: true };
 
 const columnNames = (db, table) =>
-  db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .map((c) => c.name);
 
 const storedRows = (noteId) =>
   raw
-    .prepare("SELECT id, text, starred FROM action_items WHERE note_id = ? ORDER BY created_at, text")
+    .prepare(
+      "SELECT id, text, starred FROM action_items WHERE note_id = ? ORDER BY created_at, text",
+    )
     .all(noteId);
 
 beforeAll(async () => {

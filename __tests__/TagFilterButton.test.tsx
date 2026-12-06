@@ -8,8 +8,7 @@ import type { TagChip } from "../src/types/tags";
 // with a glyph string, and its presence/timing is font-load-dependent, so a
 // tree-wide text collector is unreliable once an icon sits next to the label.
 function labelText(renderer: ReactTestRenderer): string {
-  return renderer.root.findByProps({ testID: "tag-filter-button-label" }).props
-    .children as string;
+  return renderer.root.findByProps({ testID: "tag-filter-button-label" }).props.children as string;
 }
 
 function renderButton(overrides: Partial<React.ComponentProps<typeof TagFilterButton>> = {}) {

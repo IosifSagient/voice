@@ -14,7 +14,7 @@ import type { TaskWithContext } from "../types/tasks";
 // re-reads the note to bring the row back with its fresh reminder.
 export function useNoteActionItems(
   note: Note | null,
-  setNote: Dispatch<SetStateAction<Note | null>>
+  setNote: Dispatch<SetStateAction<Note | null>>,
 ) {
   // Bumped by every write, so a re-read that a newer write overtook drops its
   // result and can't put a completed row back (same approach as useAllTasks).
@@ -41,9 +41,7 @@ export function useNoteActionItems(
 
   const dismiss = (id: string) => {
     setNote((prev) =>
-      prev
-        ? { ...prev, action_items: prev.action_items.filter((it) => it.id !== id) }
-        : null
+      prev ? { ...prev, action_items: prev.action_items.filter((it) => it.id !== id) } : null,
     );
   };
 
@@ -83,10 +81,10 @@ export function useNoteActionItems(
           ? {
               ...prev,
               action_items: prev.action_items.map((it) =>
-                it.id === task.id ? { ...it, starred: value } : it
+                it.id === task.id ? { ...it, starred: value } : it,
               ),
             }
-          : null
+          : null,
       );
     generation.current++;
     apply(starred);

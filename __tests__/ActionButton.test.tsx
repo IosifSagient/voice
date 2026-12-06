@@ -53,7 +53,11 @@ describe("ActionButton", () => {
 
   it("secondary: fill ground, ink label", () => {
     const { content, label } = render({ variant: "secondary" });
-    expect(content).toMatchObject({ backgroundColor: colors.fill, minHeight: 50, borderRadius: 25 });
+    expect(content).toMatchObject({
+      backgroundColor: colors.fill,
+      minHeight: 50,
+      borderRadius: 25,
+    });
     expect(label.color).toBe(colors.text);
   });
 
@@ -138,16 +142,19 @@ describe("ActionButton — inverse variants", () => {
   it.each([
     ["inversePrimary", colors.inverseBg],
     ["inverseSecondary", colors.inverseText],
-  ] as const)("%s: loading shows a spinner over the kept label and blocks the press", (variant, spinner) => {
-    const idle = render({ variant });
-    const loading = render({ variant, loading: true });
+  ] as const)(
+    "%s: loading shows a spinner over the kept label and blocks the press",
+    (variant, spinner) => {
+      const idle = render({ variant });
+      const loading = render({ variant, loading: true });
 
-    const indicators = loading.root.findAllByType(ActivityIndicator);
-    expect(indicators).toHaveLength(1);
-    expect(indicators[0].props.color).toBe(spinner);
-    expect(loading.label.opacity).toBe(0);
-    expect(loading.content).toEqual(idle.content);
-    expect(loading.button.props.disabled).toBe(true);
-    expect(loading.button.props.accessibilityState).toEqual({ disabled: true, busy: true });
-  });
+      const indicators = loading.root.findAllByType(ActivityIndicator);
+      expect(indicators).toHaveLength(1);
+      expect(indicators[0].props.color).toBe(spinner);
+      expect(loading.label.opacity).toBe(0);
+      expect(loading.content).toEqual(idle.content);
+      expect(loading.button.props.disabled).toBe(true);
+      expect(loading.button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    },
+  );
 });

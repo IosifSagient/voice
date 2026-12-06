@@ -8,7 +8,7 @@ import type { Note } from "../types/note";
 // Returns a stable callback suitable for passing to NoteCard's onToggleCalendar prop.
 export function useCalendarToggle(
   note: Note | null,
-  setNote: Dispatch<SetStateAction<Note | null>>
+  setNote: Dispatch<SetStateAction<Note | null>>,
 ) {
   return async (itemId: string, currentEventId: string | null): Promise<void> => {
     if (currentEventId) {
@@ -19,20 +19,17 @@ export function useCalendarToggle(
           ? {
               ...prev,
               action_items: prev.action_items.map((it) =>
-                it.id === itemId ? { ...it, calendar_event_id: null } : it
+                it.id === itemId ? { ...it, calendar_event_id: null } : it,
               ),
             }
-          : null
+          : null,
       );
       return;
     }
 
     const granted = await ensurePermission();
     if (!granted) {
-      Alert.alert(
-        "Ημερολόγιο",
-        "Χρειάζεται πρόσβαση στο ημερολόγιο για να προσθέσεις υπενθύμιση."
-      );
+      Alert.alert("Ημερολόγιο", "Χρειάζεται πρόσβαση στο ημερολόγιο για να προσθέσεις υπενθύμιση.");
       return;
     }
 
@@ -53,10 +50,10 @@ export function useCalendarToggle(
         ? {
             ...prev,
             action_items: prev.action_items.map((it) =>
-              it.id === itemId ? { ...it, calendar_event_id: eventId } : it
+              it.id === itemId ? { ...it, calendar_event_id: eventId } : it,
             ),
           }
-        : null
+        : null,
     );
   };
 }

@@ -19,9 +19,11 @@ export function deriveTagChips(notes: Note[]): TagChip[] {
   const people = normalizeAndDedupeNames(notes.flatMap((n) => n.people)).map(
     ({ key, display }): TagChip => ({ kind: "person", key, label: display }),
   );
-  const topics = canonicalizeTopics(notes.flatMap((n) => n.topics)).map(
-    (label): TagChip => ({ kind: "topic", key: label, label }),
-  );
+  const topics = canonicalizeTopics(notes.flatMap((n) => n.topics)).map((label): TagChip => ({
+    kind: "topic",
+    key: label,
+    label,
+  }));
   return [...people, ...topics].sort(compareByGreekLabel);
 }
 

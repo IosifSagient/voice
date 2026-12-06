@@ -5,7 +5,7 @@
 // already in flight during a failed attempt share a single openDatabaseAsync()
 // call rather than each spawning their own.
 
-jest.mock('expo-sqlite', () => ({
+jest.mock("expo-sqlite", () => ({
   openDatabaseAsync: jest.fn(),
 }));
 
@@ -15,8 +15,8 @@ jest.mock('expo-sqlite', () => ({
 function freshDbModule() {
   let SQLite, db;
   jest.isolateModules(() => {
-    SQLite = require('expo-sqlite');
-    db = require('../src/db');
+    SQLite = require("expo-sqlite");
+    db = require("../src/db");
   });
   return { SQLite, initDb: db.initDb };
 }
@@ -41,16 +41,16 @@ function makeGoodDb() {
 function makeBadDb() {
   return {
     async execAsync() {
-      throw new Error('schema init failed');
+      throw new Error("schema init failed");
     },
   };
 }
 
-describe('getDb() singleton — retry after failure', () => {
-  it('a failed init does not poison future calls — the next call retries and succeeds', async () => {
+describe("getDb() singleton — retry after failure", () => {
+  it("a failed init does not poison future calls — the next call retries and succeeds", async () => {
     const { SQLite, initDb } = freshDbModule();
     SQLite.openDatabaseAsync.mockResolvedValueOnce(makeBadDb());
-    await expect(initDb()).rejects.toThrow('schema init failed');
+    await expect(initDb()).rejects.toThrow("schema init failed");
 
     SQLite.openDatabaseAsync.mockResolvedValueOnce(makeGoodDb());
     await expect(initDb()).resolves.toBeUndefined();
@@ -58,12 +58,12 @@ describe('getDb() singleton — retry after failure', () => {
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(2);
   });
 
-  it('concurrent callers during a failed init share one openDatabaseAsync call, not one each', async () => {
+  it("concurrent callers during a failed init share one openDatabaseAsync call, not one each", async () => {
     const { SQLite, initDb } = freshDbModule();
     SQLite.openDatabaseAsync.mockResolvedValueOnce(makeBadDb());
 
     const results = await Promise.allSettled([initDb(), initDb(), initDb()]);
-    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(1);
 
     // After the shared failure settles, the next call is a fresh retry attempt.
@@ -72,7 +72,7 @@ describe('getDb() singleton — retry after failure', () => {
     expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(2);
   });
 
-  it('a successful init is cached — subsequent calls do not re-open the database', async () => {
+  it("a successful init is cached — subsequent calls do not re-open the database", async () => {
     const { SQLite, initDb } = freshDbModule();
     SQLite.openDatabaseAsync.mockResolvedValueOnce(makeGoodDb());
 

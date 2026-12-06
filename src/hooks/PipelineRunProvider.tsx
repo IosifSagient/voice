@@ -301,10 +301,7 @@ export function PipelineRunProvider({ children }: { children: ReactNode }) {
     reportTakeOpen,
     releaseRecord,
   };
-  const shellValue = useMemo(
-    () => ({ takeOpen, cancelForSignOut }),
-    [takeOpen, cancelForSignOut],
-  );
+  const shellValue = useMemo(() => ({ takeOpen, cancelForSignOut }), [takeOpen, cancelForSignOut]);
   const messageValue = useMemo(
     () => ({ message, recordFocused, dismissMessage, retryFromMessage }),
     [message, recordFocused, dismissMessage, retryFromMessage],

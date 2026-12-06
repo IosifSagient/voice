@@ -25,7 +25,12 @@ export function reorderTargetIndex(heights: number[], from: number, translationY
 
 // How far another row moves to make space while `from` hovers over `target`:
 // the dragged row's height, up or down, for the rows between the two.
-export function shiftForRow(index: number, from: number, target: number, draggedHeight: number): number {
+export function shiftForRow(
+  index: number,
+  from: number,
+  target: number,
+  draggedHeight: number,
+): number {
   "worklet";
   if (index === from) return 0;
   if (from < target && index > from && index <= target) return -draggedHeight;

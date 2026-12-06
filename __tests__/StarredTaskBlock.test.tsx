@@ -80,7 +80,10 @@ afterEach(() => alertSpy.mockRestore());
 describe("StarredTaskBlock", () => {
   it("renders the «Με αστέρι» label and a row per task, and nothing for no tasks", () => {
     const { renderer } = renderBlock();
-    expect(renderer.root.findByType(HomeSectionLabel).props).toEqual({ title: "Με αστέρι", tone: "default" });
+    expect(renderer.root.findByType(HomeSectionLabel).props).toEqual({
+      title: "Με αστέρι",
+      tone: "default",
+    });
     expect(renderer.toJSON()).not.toBeNull();
     expect(renderBlock([]).renderer.toJSON()).toBeNull();
   });

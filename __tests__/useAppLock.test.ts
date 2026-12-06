@@ -1,17 +1,17 @@
-import * as React from 'react';
-import { AppState } from 'react-native';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import * as LocalAuthentication from 'expo-local-authentication';
-import * as SecureStore from 'expo-secure-store';
-import { useAppLock, shouldLockOnColdStart } from '../src/hooks/useAppLock';
+import * as React from "react";
+import { AppState } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import * as LocalAuthentication from "expo-local-authentication";
+import * as SecureStore from "expo-secure-store";
+import { useAppLock, shouldLockOnColdStart } from "../src/hooks/useAppLock";
 
-jest.mock('expo-local-authentication', () => ({
+jest.mock("expo-local-authentication", () => ({
   hasHardwareAsync: jest.fn(),
   isEnrolledAsync: jest.fn(),
   authenticateAsync: jest.fn(),
 }));
 
-jest.mock('expo-secure-store', () => ({
+jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(),
   setItemAsync: jest.fn(),
 }));
@@ -105,10 +105,10 @@ beforeEach(() => {
   renderer = null;
   mockHasHardware.mockResolvedValue(true);
   mockIsEnrolled.mockResolvedValue(true);
-  mockGetItem.mockResolvedValue('true');
+  mockGetItem.mockResolvedValue("true");
   mockAuthenticate.mockResolvedValue({ success: true });
-  setCurrentAppState('active');
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, listener: any) => {
+  setCurrentAppState("active");
+  jest.spyOn(AppState, "addEventListener").mockImplementation(((_: string, listener: any) => {
     appStateListener = listener;
     return { remove: jest.fn() };
   }) as any);
@@ -123,27 +123,27 @@ afterEach(async () => {
   }
 });
 
-describe('shouldLockOnColdStart', () => {
-  it('never locks without a session', () => {
+describe("shouldLockOnColdStart", () => {
+  it("never locks without a session", () => {
     expect(shouldLockOnColdStart(false, { available: true, enabled: true })).toBe(false);
-    expect(shouldLockOnColdStart(false, 'failed')).toBe(false);
+    expect(shouldLockOnColdStart(false, "failed")).toBe(false);
   });
 
-  it('locks a session when available and enabled, or when the read failed', () => {
+  it("locks a session when available and enabled, or when the read failed", () => {
     expect(shouldLockOnColdStart(true, { available: true, enabled: true })).toBe(true);
     expect(shouldLockOnColdStart(true, { available: true, enabled: false })).toBe(false);
     expect(shouldLockOnColdStart(true, { available: false, enabled: true })).toBe(false);
-    expect(shouldLockOnColdStart(true, 'failed')).toBe(true);
+    expect(shouldLockOnColdStart(true, "failed")).toBe(true);
   });
 });
 
-describe('useAppLock — cold-launch decision', () => {
+describe("useAppLock — cold-launch decision", () => {
   beforeEach(() => {
     // These tests are about the decision, not unlocking through it.
     mockAuthenticate.mockResolvedValue({ success: false });
   });
 
-  it('locks a session restored after first render, set together with lockDecided', async () => {
+  it("locks a session restored after first render, set together with lockDecided", async () => {
     await coldLaunchSignedIn();
 
     expect(latest.locked).toBe(true);
@@ -151,13 +151,13 @@ describe('useAppLock — cold-launch decision', () => {
     expect(renders.some((r) => r.lockDecided && !r.locked)).toBe(false);
   });
 
-  it('is undecided while auth is loading, even after the read settles', async () => {
+  it("is undecided while auth is loading, even after the read settles", async () => {
     await render(false, true);
     expect(latest.lockDecided).toBe(false);
     expect(latest.locked).toBe(false);
   });
 
-  it('auth finishing BEFORE the setting read: waits, then locks', async () => {
+  it("auth finishing BEFORE the setting read: waits, then locks", async () => {
     const read = deferred<string | null>();
     mockGetItem.mockReturnValue(read.promise);
 
@@ -166,7 +166,7 @@ describe('useAppLock — cold-launch decision', () => {
     expect(latest.lockDecided).toBe(false);
 
     await act(async () => {
-      read.resolve('true');
+      read.resolve("true");
     });
 
     expect(latest.locked).toBe(true);
@@ -174,7 +174,7 @@ describe('useAppLock — cold-launch decision', () => {
     expect(renders.some((r) => r.lockDecided && !r.locked)).toBe(false);
   });
 
-  it('auth finishing AFTER the setting read: waits, then locks', async () => {
+  it("auth finishing AFTER the setting read: waits, then locks", async () => {
     await render(false, true);
     expect(mockGetItem).toHaveBeenCalled();
     expect(latest.lockDecided).toBe(false);
@@ -186,8 +186,8 @@ describe('useAppLock — cold-launch decision', () => {
     expect(renders.some((r) => r.lockDecided && !r.locked)).toBe(false);
   });
 
-  it('lock OFF: decided, never locked', async () => {
-    mockGetItem.mockResolvedValue('false');
+  it("lock OFF: decided, never locked", async () => {
+    mockGetItem.mockResolvedValue("false");
     await coldLaunchSignedIn();
 
     expect(latest.lockDecided).toBe(true);
@@ -195,7 +195,7 @@ describe('useAppLock — cold-launch decision', () => {
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('signed out: decided, not locked, no prompt', async () => {
+  it("signed out: decided, not locked, no prompt", async () => {
     await render(false, true);
     await update(false, false);
 
@@ -204,7 +204,7 @@ describe('useAppLock — cold-launch decision', () => {
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('biometrics unavailable: not locked', async () => {
+  it("biometrics unavailable: not locked", async () => {
     mockHasHardware.mockResolvedValue(false);
     mockIsEnrolled.mockResolvedValue(false);
     await coldLaunchSignedIn();
@@ -221,14 +221,14 @@ describe('useAppLock — cold-launch decision', () => {
     expect(latest.locked).toBe(false);
   });
 
-  it('no stored setting defaults to on when biometrics are available', async () => {
+  it("no stored setting defaults to on when biometrics are available", async () => {
     mockGetItem.mockResolvedValue(null);
     await coldLaunchSignedIn();
 
     expect(latest.locked).toBe(true);
   });
 
-  it('a fresh sign-in after the decision stays unlocked and never prompts', async () => {
+  it("a fresh sign-in after the decision stays unlocked and never prompts", async () => {
     await render(false, false);
     expect(latest.lockDecided).toBe(true);
 
@@ -238,9 +238,9 @@ describe('useAppLock — cold-launch decision', () => {
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('a rejected setting read fails safe: decided and locked with a session', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-    mockGetItem.mockRejectedValue(new Error('keychain'));
+  it("a rejected setting read fails safe: decided and locked with a session", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockGetItem.mockRejectedValue(new Error("keychain"));
 
     await coldLaunchSignedIn();
 
@@ -250,9 +250,9 @@ describe('useAppLock — cold-launch decision', () => {
     consoleError.mockRestore();
   });
 
-  it('a rejected setting read when signed out: decided, not locked', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-    mockGetItem.mockRejectedValue(new Error('keychain'));
+  it("a rejected setting read when signed out: decided, not locked", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockGetItem.mockRejectedValue(new Error("keychain"));
 
     await render(false, false);
 
@@ -261,8 +261,8 @@ describe('useAppLock — cold-launch decision', () => {
     consoleError.mockRestore();
   });
 
-  it('a setting read hanging past 3s fails safe: decided and locked with a session', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  it("a setting read hanging past 3s fails safe: decided and locked with a session", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
     jest.useFakeTimers();
     mockGetItem.mockReturnValue(new Promise(() => {}));
 
@@ -282,37 +282,37 @@ describe('useAppLock — cold-launch decision', () => {
   });
 });
 
-describe('useAppLock — re-lock trigger', () => {
-  it('starts unlocked in this setup', async () => {
+describe("useAppLock — re-lock trigger", () => {
+  it("starts unlocked in this setup", async () => {
     await signedInAfterDecision();
     expect(latest.locked).toBe(false);
   });
 
-  it('locks on the transition into background', async () => {
+  it("locks on the transition into background", async () => {
     await signedInAfterDecision();
-    await emitAppState('background');
+    await emitAppState("background");
     expect(latest.locked).toBe(true);
   });
 
-  it('does not lock on inactive', async () => {
+  it("does not lock on inactive", async () => {
     await signedInAfterDecision();
-    await emitAppState('inactive');
+    await emitAppState("inactive");
     expect(latest.locked).toBe(false);
   });
 
-  it('does not lock on inactive → active', async () => {
+  it("does not lock on inactive → active", async () => {
     await signedInAfterDecision();
-    await emitAppState('inactive');
-    await emitAppState('active');
+    await emitAppState("inactive");
+    await emitAppState("active");
     expect(latest.locked).toBe(false);
   });
 
-  it('stays locked on return from background until unlocked, and does not re-lock after', async () => {
+  it("stays locked on return from background until unlocked, and does not re-lock after", async () => {
     mockAuthenticate.mockResolvedValue({ success: false });
     await signedInAfterDecision();
-    await emitAppState('inactive');
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("inactive");
+    await emitAppState("background");
+    await emitAppState("active");
     expect(latest.locked).toBe(true);
 
     mockAuthenticate.mockResolvedValue({ success: true });
@@ -322,139 +322,139 @@ describe('useAppLock — re-lock trigger', () => {
     expect(latest.locked).toBe(false);
 
     // The Face ID prompt itself bounces through inactive.
-    await emitAppState('inactive');
-    await emitAppState('active');
+    await emitAppState("inactive");
+    await emitAppState("active");
     expect(latest.locked).toBe(false);
   });
 
-  it('does not lock on background when the lock setting is off', async () => {
-    mockGetItem.mockResolvedValue('false');
+  it("does not lock on background when the lock setting is off", async () => {
+    mockGetItem.mockResolvedValue("false");
     await signedInAfterDecision();
-    await emitAppState('background');
+    await emitAppState("background");
     expect(latest.locked).toBe(false);
   });
 
-  it('does not lock on background when signed out', async () => {
+  it("does not lock on background when signed out", async () => {
     await render(false, false);
-    await emitAppState('background');
+    await emitAppState("background");
     expect(latest.locked).toBe(false);
   });
 });
 
-describe('useAppLock — deferred while a take is open', () => {
-  it('does not lock on background while a take is open, nor prompt on the return', async () => {
+describe("useAppLock — deferred while a take is open", () => {
+  it("does not lock on background while a take is open, nor prompt on the return", async () => {
     await signedInAfterDecision();
     await setTakeOpen(true);
 
-    await emitAppState('background');
+    await emitAppState("background");
     expect(latest.locked).toBe(false);
-    await emitAppState('active');
+    await emitAppState("active");
     expect(latest.locked).toBe(false);
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('locks on the next background after the take ends', async () => {
+  it("locks on the next background after the take ends", async () => {
     await signedInAfterDecision();
     await setTakeOpen(true);
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
 
     await setTakeOpen(false);
     expect(latest.locked).toBe(false);
-    await emitAppState('background');
+    await emitAppState("background");
     expect(latest.locked).toBe(true);
   });
 
-  it('a take opening after the lock engaged does not unlock it', async () => {
+  it("a take opening after the lock engaged does not unlock it", async () => {
     mockAuthenticate.mockResolvedValue({ success: false });
     await signedInAfterDecision();
-    await emitAppState('background');
+    await emitAppState("background");
     await setTakeOpen(true);
     expect(latest.locked).toBe(true);
   });
 });
 
-describe('useAppLock — auto-prompt', () => {
+describe("useAppLock — auto-prompt", () => {
   beforeEach(() => {
     mockAuthenticate.mockResolvedValue({ success: false });
   });
 
-  it('foreground cold lock: one automatic prompt', async () => {
+  it("foreground cold lock: one automatic prompt", async () => {
     await coldLaunchSignedIn();
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
   });
 
-  it('cold lock decided while backgrounded: no prompt until the return', async () => {
-    setCurrentAppState('background');
+  it("cold lock decided while backgrounded: no prompt until the return", async () => {
+    setCurrentAppState("background");
     await coldLaunchSignedIn();
     expect(latest.locked).toBe(true);
     expect(mockAuthenticate).not.toHaveBeenCalled();
 
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
   });
 
-  it('locked while backgrounded: no prompt until active', async () => {
+  it("locked while backgrounded: no prompt until active", async () => {
     await signedInAfterDecision();
-    await emitAppState('inactive');
-    await emitAppState('background');
+    await emitAppState("inactive");
+    await emitAppState("background");
 
     expect(latest.locked).toBe(true);
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('background → active: exactly one prompt', async () => {
+  it("background → active: exactly one prompt", async () => {
     await signedInAfterDecision();
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
   });
 
-  it('background → inactive → active still counts as the return: one prompt', async () => {
+  it("background → inactive → active still counts as the return: one prompt", async () => {
     await signedInAfterDecision();
-    await emitAppState('background');
-    await emitAppState('inactive');
+    await emitAppState("background");
+    await emitAppState("inactive");
     expect(mockAuthenticate).not.toHaveBeenCalled();
-    await emitAppState('active');
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
   });
 
-  it('inactive → active while locked: no prompt', async () => {
+  it("inactive → active while locked: no prompt", async () => {
     await coldLaunchSignedIn();
     mockAuthenticate.mockClear();
 
-    await emitAppState('inactive');
-    await emitAppState('active');
+    await emitAppState("inactive");
+    await emitAppState("active");
 
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 
-  it('cancel or failure: no automatic loop through the Face ID sheet bounces', async () => {
+  it("cancel or failure: no automatic loop through the Face ID sheet bounces", async () => {
     await signedInAfterDecision();
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
 
     for (let i = 0; i < 3; i++) {
-      await emitAppState('inactive');
-      await emitAppState('active');
+      await emitAppState("inactive");
+      await emitAppState("active");
     }
 
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
     expect(latest.locked).toBe(true);
   });
 
-  it('after a failure, the next background → active prompts again', async () => {
+  it("after a failure, the next background → active prompts again", async () => {
     await signedInAfterDecision();
-    await emitAppState('background');
-    await emitAppState('active');
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(2);
   });
 
-  it('the button always retries after a failure', async () => {
+  it("the button always retries after a failure", async () => {
     await coldLaunchSignedIn();
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
 
@@ -465,7 +465,7 @@ describe('useAppLock — auto-prompt', () => {
     expect(mockAuthenticate).toHaveBeenCalledTimes(2);
   });
 
-  it('never runs two prompts concurrently', async () => {
+  it("never runs two prompts concurrently", async () => {
     const pending = deferred<{ success: boolean }>();
     mockAuthenticate.mockReturnValue(pending.promise);
     await coldLaunchSignedIn();
@@ -475,8 +475,8 @@ describe('useAppLock — auto-prompt', () => {
     await act(async () => {
       latest.unlock();
     });
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -485,9 +485,9 @@ describe('useAppLock — auto-prompt', () => {
     expect(latest.locked).toBe(false);
   });
 
-  it('a failed prompt call logs and leaves the lock engaged', async () => {
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-    mockAuthenticate.mockRejectedValue(new Error('auth'));
+  it("a failed prompt call logs and leaves the lock engaged", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockAuthenticate.mockRejectedValue(new Error("auth"));
 
     await coldLaunchSignedIn();
 
@@ -496,23 +496,23 @@ describe('useAppLock — auto-prompt', () => {
     consoleError.mockRestore();
   });
 
-  it('does not prompt on return when unlocked', async () => {
-    mockGetItem.mockResolvedValue('false');
+  it("does not prompt on return when unlocked", async () => {
+    mockGetItem.mockResolvedValue("false");
     await signedInAfterDecision();
-    await emitAppState('background');
-    await emitAppState('active');
+    await emitAppState("background");
+    await emitAppState("active");
     expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 });
 
-describe('useAppLock — the prompt', () => {
-  it('asks iOS with the Ask Lisa strings, in the informal singular, and keeps the passcode fallback', async () => {
+describe("useAppLock — the prompt", () => {
+  it("asks iOS with the Ask Lisa strings, in the informal singular, and keeps the passcode fallback", async () => {
     await coldLaunchSignedIn();
     expect(mockAuthenticate).toHaveBeenCalledTimes(1);
     expect(mockAuthenticate).toHaveBeenCalledWith({
-      promptMessage: 'Ξεκλείδωσε το Ask Lisa',
-      fallbackLabel: 'Χρησιμοποίησε κωδικό',
-      cancelLabel: 'Άκυρο',
+      promptMessage: "Ξεκλείδωσε το Ask Lisa",
+      fallbackLabel: "Χρησιμοποίησε κωδικό",
+      cancelLabel: "Άκυρο",
       disableDeviceFallback: false,
     });
   });

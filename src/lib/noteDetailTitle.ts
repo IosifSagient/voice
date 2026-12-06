@@ -9,9 +9,7 @@ export function noteDetailTitle(timestamp: number, now: Date): string {
   if (!Number.isFinite(created.getTime())) return "";
   const createdLocal = toLocalDateString(created);
   const date =
-    createdLocal === toLocalDateString(now)
-      ? "Σήμερα"
-      : formatShortDueDate(createdLocal, now);
+    createdLocal === toLocalDateString(now) ? "Σήμερα" : formatShortDueDate(createdLocal, now);
   const time = `${String(created.getHours()).padStart(2, "0")}:${String(created.getMinutes()).padStart(2, "0")}`;
   return `${date}, ${time}`;
 }

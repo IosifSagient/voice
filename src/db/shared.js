@@ -35,7 +35,10 @@ function safeParseArray(json, noteId, field) {
   try {
     return JSON.parse(json || "[]");
   } catch (err) {
-    console.error(`[db:hydrateNote] failed to parse ${field} for note ${noteId}, defaulting to []`, err);
+    console.error(
+      `[db:hydrateNote] failed to parse ${field} for note ${noteId}, defaulting to []`,
+      err,
+    );
     return [];
   }
 }

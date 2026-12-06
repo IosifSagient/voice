@@ -68,10 +68,7 @@ export function TagFilterSheet({ visible, chips, activeChip, onSelect, onCancel 
           justifyContent:"flex-end" is what re-anchors it to the bottom, and
           lets the KAV's padding actually push it up when the keyboard shows
           (an absolutely-positioned panel would ignore that padding). */}
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior="padding"
-      >
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
         <Pressable
           style={styles.backdrop}
           onPress={onCancel}

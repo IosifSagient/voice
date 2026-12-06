@@ -8,8 +8,7 @@ process.env.TZ = "Europe/Athens";
 jest.mock("expo-sqlite", () => {
   const { DatabaseSync } = require("node:sqlite");
   const mock = { raw: null };
-  const flat = (params) =>
-    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
+  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   mock.openDatabaseAsync = jest.fn(async () => {
     const raw = new DatabaseSync(":memory:");
     mock.raw = raw;
@@ -118,14 +117,31 @@ describe("getOpenActionItemsForWidget — ordering", () => {
   });
 
   it("maps a row to the WidgetTask shape", async () => {
-    seed({ id: "a", text: "Ραντεβού με τον γιατρό", shortTitle: "Γιατρός", due: "2026-07-09", time: "09:30", allDay: 0 });
+    seed({
+      id: "a",
+      text: "Ραντεβού με τον γιατρό",
+      shortTitle: "Γιατρός",
+      due: "2026-07-09",
+      time: "09:30",
+      allDay: 0,
+    });
     seed({ id: "b", text: "Γάλα" });
     const [timed, undated] = await getOpenActionItemsForWidget(3);
     expect(timed).toEqual({
-      id: "a", text: "Ραντεβού με τον γιατρό", shortTitle: "Γιατρός", dueDate: "2026-07-09", dueTime: "09:30", allDay: false,
+      id: "a",
+      text: "Ραντεβού με τον γιατρό",
+      shortTitle: "Γιατρός",
+      dueDate: "2026-07-09",
+      dueTime: "09:30",
+      allDay: false,
     });
     expect(undated).toEqual({
-      id: "b", text: "Γάλα", shortTitle: null, dueDate: null, dueTime: null, allDay: true,
+      id: "b",
+      text: "Γάλα",
+      shortTitle: null,
+      dueDate: null,
+      dueTime: null,
+      allDay: true,
     });
   });
 });
@@ -185,7 +201,14 @@ describe("dueDate conversion", () => {
 });
 
 describe("buildWidgetSnapshot", () => {
-  const task = (id) => ({ id, text: id, shortTitle: null, dueDate: null, dueTime: null, allDay: true });
+  const task = (id) => ({
+    id,
+    text: id,
+    shortTitle: null,
+    dueDate: null,
+    dueTime: null,
+    allDay: true,
+  });
 
   it("caps tasks at 3 even when more rows are passed, preserving order", () => {
     const snap = buildWidgetSnapshot({

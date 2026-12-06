@@ -71,7 +71,7 @@ function ClarificationRow({
     if (reducedMotion) return;
     entry.value = withDelay(
       index * duration.clarificationStagger,
-      withTiming(1, { duration: duration.medium, easing: easing.out })
+      withTiming(1, { duration: duration.medium, easing: easing.out }),
     );
   }, [index, entry, reducedMotion]);
 

@@ -41,7 +41,10 @@ jest.mock("@expo-google-fonts/inter", () => ({}));
 jest.mock("expo-local-authentication", () => ({}));
 jest.mock("expo-secure-store", () => ({}));
 jest.mock("../src/db", () => ({ initDb: jest.fn() }));
-jest.mock("../src/services/widgetSync", () => ({ scheduleWidgetSync: jest.fn(), clearWidget: jest.fn() }));
+jest.mock("../src/services/widgetSync", () => ({
+  scheduleWidgetSync: jest.fn(),
+  clearWidget: jest.fn(),
+}));
 jest.mock("../src/services/openaiClient", () => ({}));
 jest.mock("../src/services/inboundLinks", () => ({
   drainPendingLink: jest.fn(),

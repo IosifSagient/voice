@@ -242,17 +242,13 @@ export function NotesListScreen({ navigation }: Props) {
   // Chip set for the filter bar: derived from the stable all-notes snapshot
   // (never from `notes`, which can be a search result) so it doesn't
   // appear/disappear as the user types or filters.
-  const chips = useMemo(
-    () => deriveTagChips(allNotesSnapshot),
-    [allNotesSnapshot],
-  );
+  const chips = useMemo(() => deriveTagChips(allNotesSnapshot), [allNotesSnapshot]);
 
   // The active chip narrows whatever `notes` already holds (search result OR
   // full fetch) — it intersects, it never replaces the fetch or re-queries
   // the DB (LOCKED DECISION 1).
   const filteredNotes = useMemo(
-    () =>
-      activeChip ? notes.filter((n) => noteMatchesChip(n, activeChip)) : notes,
+    () => (activeChip ? notes.filter((n) => noteMatchesChip(n, activeChip)) : notes),
     [notes, activeChip],
   );
 
@@ -306,10 +302,7 @@ export function NotesListScreen({ navigation }: Props) {
             />
           </View>
           {chips.length > 0 && (
-            <TagFilterButton
-              activeChip={activeChip}
-              onPress={() => setFilterSheetOpen(true)}
-            />
+            <TagFilterButton activeChip={activeChip} onPress={() => setFilterSheetOpen(true)} />
           )}
         </View>
       </View>
@@ -336,11 +329,7 @@ export function NotesListScreen({ navigation }: Props) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.accent}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
         }
         ListEmptyComponent={
           // The raw error is logged in the catch, never shown.
@@ -367,9 +356,7 @@ export function NotesListScreen({ navigation }: Props) {
               entryDelay={entryPlanRef.current.get(item.note.id) ?? null}
               entryToken={entryTokenRef.current}
               now={now}
-              onPress={() =>
-                navigation.navigate("NoteDetail", { id: item.note.id })
-              }
+              onPress={() => navigation.navigate("NoteDetail", { id: item.note.id })}
               onLongPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 setPendingAction({ note: item.note, action: "menu" });
@@ -382,10 +369,7 @@ export function NotesListScreen({ navigation }: Props) {
         }
       />
 
-      <View
-        pointerEvents="box-none"
-        style={styles.snackbarFloat}
-      >
+      <View pointerEvents="box-none" style={styles.snackbarFloat}>
         <Snackbar
           visible={copySnackbarVisible}
           message={copySnackbarMessage}

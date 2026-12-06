@@ -4,7 +4,11 @@
 import { countDueBuckets, groupHomeTasks } from "../src/lib/groupHomeTasks";
 import type { TaskWithContext } from "../src/types/tasks";
 
-function mkTask(id: string, dueDate: string | null, overrides: Partial<TaskWithContext> = {}): TaskWithContext {
+function mkTask(
+  id: string,
+  dueDate: string | null,
+  overrides: Partial<TaskWithContext> = {},
+): TaskWithContext {
   return {
     id,
     noteId: "n1",
@@ -181,7 +185,9 @@ describe("groupHomeTasks — DST weeks in Europe/Athens", () => {
 
 describe("groupHomeTasks — month and year ends", () => {
   it("crosses a month end", () => {
-    const tasks = ["2026-09-30", "2026-10-01", "2026-10-02", "2026-10-04", "2026-10-05"].map((d) => mkTask(d, d));
+    const tasks = ["2026-09-30", "2026-10-01", "2026-10-02", "2026-10-04", "2026-10-05"].map((d) =>
+      mkTask(d, d),
+    );
     expect(summary(tasks, new Date(2026, 8, 30, 10))).toEqual({
       today: ["30"],
       tomorrow: ["01"],
@@ -192,7 +198,14 @@ describe("groupHomeTasks — month and year ends", () => {
   });
 
   it("crosses a year end, in both directions", () => {
-    const tasks = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"].map((d) => mkTask(d, d));
+    const tasks = [
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-03",
+      "2027-01-04",
+    ].map((d) => mkTask(d, d));
     expect(summary(tasks, new Date(2026, 11, 31, 10))).toEqual({
       overdue: ["30"],
       today: ["31"],
@@ -247,7 +260,10 @@ describe("groupHomeTasks — rules", () => {
 
   it("keeps overdue dates oldest first, as given", () => {
     const tasks = [mkTask("a", "2026-10-01"), mkTask("b", "2026-10-15")];
-    expect(groupHomeTasks(tasks, new Date(2026, 10, 3, 10))[0].data.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(groupHomeTasks(tasks, new Date(2026, 10, 3, 10))[0].data.map((t) => t.id)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 
   it("returns nothing for no tasks", () => {
@@ -291,7 +307,11 @@ describe("groupHomeTasks — titles and tones", () => {
       mkTask("undated", null),
     ];
     expect(
-      groupHomeTasks(tasks, new Date(2026, 10, 3, 10)).map(({ key, title, tone }) => [key, title, tone]),
+      groupHomeTasks(tasks, new Date(2026, 10, 3, 10)).map(({ key, title, tone }) => [
+        key,
+        title,
+        tone,
+      ]),
     ).toEqual([
       ["overdue", "Εκπρόθεσμες", "overdue"],
       ["today", "Σήμερα", "default"],
@@ -383,7 +403,10 @@ describe("groupHomeTasks — starred order", () => {
   it("leaves every other section as it was, whatever an unstarred task's sortOrder", () => {
     const plain = FORTNIGHT.map((t, i) => ({ ...t, sortOrder: FORTNIGHT.length - i }));
     expect(groupHomeTasks(plain, now)).toEqual(
-      groupHomeTasks(plain.map((t) => ({ ...t, sortOrder: null })), now).map((section) => ({
+      groupHomeTasks(
+        plain.map((t) => ({ ...t, sortOrder: null })),
+        now,
+      ).map((section) => ({
         ...section,
         data: section.data.map((t) => plain.find((p) => p.id === t.id)),
       })),
@@ -412,7 +435,10 @@ describe("countDueBuckets", () => {
   it("matches the date sections when nothing is starred", () => {
     const sections = groupHomeTasks(FORTNIGHT, now);
     const size = (key: string) => sections.find((s) => s.key === key)?.data.length ?? 0;
-    expect(countDueBuckets(FORTNIGHT, now)).toEqual({ overdue: size("overdue"), today: size("today") });
+    expect(countDueBuckets(FORTNIGHT, now)).toEqual({
+      overdue: size("overdue"),
+      today: size("today"),
+    });
   });
 
   it("is zero for an empty list", () => {

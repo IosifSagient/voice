@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useRef } from "react";
+import { AppState } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 
 // The standard refresh trigger for task lists: runs the latest callback on
 // screen focus (which includes mount) and when the app returns from background.
@@ -22,10 +22,10 @@ export function useRefreshOnActive(callback: () => void) {
   // active → inactive → active without leaving the app.
   useEffect(() => {
     let wentToBackground = false;
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'background') {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "background") {
         wentToBackground = true;
-      } else if (nextState === 'active' && wentToBackground) {
+      } else if (nextState === "active" && wentToBackground) {
         wentToBackground = false;
         latest.current();
       }

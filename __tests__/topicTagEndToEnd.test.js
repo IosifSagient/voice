@@ -4,7 +4,7 @@
 // note, "κλιβάνους" on another; get_notes_by_tag exact-matched, so a topic
 // query found one and missed the other).
 
-jest.mock('expo-sqlite', () => {
+jest.mock("expo-sqlite", () => {
   // Inlined: jest.mock factories may not reference out-of-scope helpers.
   function makeSqliteMock() {
     const notes = [];
@@ -18,27 +18,40 @@ jest.mock('expo-sqlite', () => {
     }
 
     async function getFirstAsync(sql) {
-      if (sql.includes('PRAGMA user_version')) return { user_version: userVersion };
+      if (sql.includes("PRAGMA user_version")) return { user_version: userVersion };
       return null;
     }
 
     async function getAllAsync(sql) {
-      if (sql.includes('SELECT id, people_json FROM notes WHERE people_normalized_json IS NULL')) return [];
-      if (sql.includes('WHERE notes.topics_json IS NOT NULL')) {
+      if (sql.includes("SELECT id, people_json FROM notes WHERE people_normalized_json IS NULL"))
+        return [];
+      if (sql.includes("WHERE notes.topics_json IS NOT NULL")) {
         return notes.map((n) => ({ ...n, open_count: 0 }));
       }
       return [];
     }
 
     async function runAsync(sql, ...params) {
-      if (sql.includes('INSERT INTO notes (')) {
+      if (sql.includes("INSERT INTO notes (")) {
         const [
-          id, created_at, transcript, summary,
-          people_json, topics_json, decisions_json, people_normalized_json,
+          id,
+          created_at,
+          transcript,
+          summary,
+          people_json,
+          topics_json,
+          decisions_json,
+          people_normalized_json,
         ] = params;
         notes.push({
-          id, created_at, transcript, summary,
-          people_json, topics_json, decisions_json, people_normalized_json,
+          id,
+          created_at,
+          transcript,
+          summary,
+          people_json,
+          topics_json,
+          decisions_json,
+          people_normalized_json,
         });
       }
       return { changes: 1 };
@@ -56,31 +69,31 @@ jest.mock('expo-sqlite', () => {
   };
 });
 
-const { saveNote, getNotesByTag } = require('../src/db');
+const { saveNote, getNotesByTag } = require("../src/db");
 
-describe('topic tag stem-canonicalization — end to end', () => {
+describe("topic tag stem-canonicalization — end to end", () => {
   it('finds both notes for "κλίβανος" even though one was tagged "κλιβάνους"', async () => {
     await saveNote(
-      { summary: 'S1', people: [], topics: ['κλίβανος'], action_items: [] },
-      'Πρέπει να καθαρίσω τον κλίβανο.',
+      { summary: "S1", people: [], topics: ["κλίβανος"], action_items: [] },
+      "Πρέπει να καθαρίσω τον κλίβανο.",
     );
     await saveNote(
-      { summary: 'S2', people: [], topics: ['κλιβάνους'], action_items: [] },
-      'Πήγα και είδα τους κλιβάνους.',
+      { summary: "S2", people: [], topics: ["κλιβάνους"], action_items: [] },
+      "Πήγα και είδα τους κλιβάνους.",
     );
 
-    const results = await getNotesByTag('topic', 'κλίβανος');
+    const results = await getNotesByTag("topic", "κλίβανος");
 
-    expect(results.map((n) => n.summary).sort()).toEqual(['S1', 'S2']);
+    expect(results.map((n) => n.summary).sort()).toEqual(["S1", "S2"]);
   });
 
-  it('merges same-note duplicate spelling into one canonical topic tag at save time', async () => {
+  it("merges same-note duplicate spelling into one canonical topic tag at save time", async () => {
     await saveNote(
-      { summary: 'S3', people: [], topics: ['κλίβανος', 'κλιβάνους'], action_items: [] },
-      'Καθάρισα τον κλίβανο και τους άλλους κλιβάνους.',
+      { summary: "S3", people: [], topics: ["κλίβανος", "κλιβάνους"], action_items: [] },
+      "Καθάρισα τον κλίβανο και τους άλλους κλιβάνους.",
     );
 
-    const [saved] = (await getNotesByTag('topic', 'κλίβανος')).filter((n) => n.summary === 'S3');
-    expect(saved.topics).toEqual(['κλίβανος']);
+    const [saved] = (await getNotesByTag("topic", "κλίβανος")).filter((n) => n.summary === "S3");
+    expect(saved.topics).toEqual(["κλίβανος"]);
   });
 });

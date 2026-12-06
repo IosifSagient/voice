@@ -41,15 +41,7 @@ const GREEK_MONTHS_GENITIVE = [
 ];
 
 // Index = Date.getDay().
-const GREEK_WEEKDAYS = [
-  "Κυριακή",
-  "Δευτέρα",
-  "Τρίτη",
-  "Τετάρτη",
-  "Πέμπτη",
-  "Παρασκευή",
-  "Σάββατο",
-];
+const GREEK_WEEKDAYS = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
 
 const DUE_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -59,9 +51,7 @@ const DUE_DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // check above. Parses the string directly (split, no `new Date()`) to avoid
 // timezone/off-by-one entirely. Returns null on anything not cleanly
 // "YYYY-MM-DD" — never throws, never emits a garbled date.
-export function formatDueDate(
-  dueDate: string | null | undefined,
-): string | null {
+export function formatDueDate(dueDate: string | null | undefined): string | null {
   if (!dueDate) return null;
   const match = DUE_DATE_SHAPE.exec(dueDate);
   if (!match) return null;

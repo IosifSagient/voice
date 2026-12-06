@@ -67,14 +67,8 @@ describe("widgetBridge", () => {
 
     expect(() => bridge.writeSnapshotString("{}")).not.toThrow();
     expect(() => bridge.reloadTasksWidget()).not.toThrow();
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[widgetBridge:writeSnapshotString] write failed",
-      boom,
-    );
-    expect(errorSpy).toHaveBeenCalledWith(
-      "[widgetBridge:reloadTasksWidget] reload failed",
-      boom,
-    );
+    expect(errorSpy).toHaveBeenCalledWith("[widgetBridge:writeSnapshotString] write failed", boom);
+    expect(errorSpy).toHaveBeenCalledWith("[widgetBridge:reloadTasksWidget] reload failed", boom);
     errorSpy.mockRestore();
   });
 

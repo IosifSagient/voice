@@ -11,14 +11,27 @@
 // own last two letters), so checking "ισ" first would strip the wrong,
 // shorter suffix. No other pair in this list overlaps as a suffix of another.
 const GREEK_ENDINGS = [
-  "ουσ", "ων", "εσ", "εισ", "οσ", "ου", "ον", "ασ", "ησ", "ισ", "α", "η", "ο", "ε",
+  "ουσ",
+  "ων",
+  "εσ",
+  "εισ",
+  "οσ",
+  "ου",
+  "ον",
+  "ασ",
+  "ησ",
+  "ισ",
+  "α",
+  "η",
+  "ο",
+  "ε",
 ];
 
 const MIN_TERM_LENGTH = 5; // below this, a stripped ending leaves too little signal to be worth the false-positive risk
 const MIN_STEM_LENGTH = 4; // hard floor — shorter prefixes false-positive-match unrelated words, e.g.
-                            // "κάνεις" → naive stem "καν" would prefix-match "κανάτα", "κανόνι", "καναπές";
-                            // "γάμους" → naive stem "γαμ" would prefix-match "γάμα", "γαμήλιος" — both cases
-                            // semantically unrelated to the searched word.
+// "κάνεις" → naive stem "καν" would prefix-match "κανάτα", "κανόνι", "καναπές";
+// "γάμους" → naive stem "γαμ" would prefix-match "γάμα", "γαμήλιος" — both cases
+// semantically unrelated to the searched word.
 
 // Strips the first (highest-priority, per GREEK_ENDINGS order) matching
 // ending from an already-toKey()'d word, if the word is long enough to risk

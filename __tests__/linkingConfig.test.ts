@@ -1,10 +1,6 @@
 import { StackRouter, getStateFromPath } from "@react-navigation/core";
 import type { NavigationAction, StackNavigationState } from "@react-navigation/core";
-import {
-  LINKING_CONFIG,
-  LINKING_PREFIXES,
-  getLinkingActionFromState,
-} from "../src/lib/linking";
+import { LINKING_CONFIG, LINKING_PREFIXES, getLinkingActionFromState } from "../src/lib/linking";
 
 // getStateFromPath is the actual pure function react-navigation uses
 // internally to resolve an incoming path to a navigation state; it needs no
@@ -45,10 +41,7 @@ describe("LINKING_CONFIG", () => {
   it("puts Main under NoteDetail and Settings", () => {
     expect(resolve("note/abc")).toEqual({
       index: 1,
-      routes: [
-        { name: "Main" },
-        { name: "NoteDetail", params: { id: "abc" }, path: "note/abc" },
-      ],
+      routes: [{ name: "Main" }, { name: "NoteDetail", params: { id: "abc" }, path: "note/abc" }],
     });
     expect(resolve("settings")).toEqual({
       index: 1,

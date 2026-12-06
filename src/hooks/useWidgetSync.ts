@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
-import { clearWidget, scheduleWidgetSync } from '../services/widgetSync';
+import { useEffect, useRef } from "react";
+import { AppState } from "react-native";
+import { clearWidget, scheduleWidgetSync } from "../services/widgetSync";
 
 // Launch, sign-in, foreground and sign-out refreshes for the lock-screen widget.
 // getDb() already gives every caller the migrated DB, so a sync can't run early.
@@ -25,10 +25,10 @@ export function useWidgetSync(sessionExists: boolean) {
   useEffect(() => {
     if (!sessionExists) return;
     let wentToBackground = false;
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'background') {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "background") {
         wentToBackground = true;
-      } else if (nextState === 'active' && wentToBackground) {
+      } else if (nextState === "active" && wentToBackground) {
         wentToBackground = false;
         scheduleWidgetSync();
       }

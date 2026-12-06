@@ -1,7 +1,7 @@
-import 'react-native-url-polyfill/auto';
-import * as SecureStore from 'expo-secure-store';
-import { createClient } from '@supabase/supabase-js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/supabase';
+import "react-native-url-polyfill/auto";
+import * as SecureStore from "expo-secure-store";
+import { createClient } from "@supabase/supabase-js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config/supabase";
 
 // SecureStore has a 2 KB per-key limit on iOS, so chunk large values.
 const CHUNK_SIZE = 1800;
@@ -17,7 +17,7 @@ const secureStoreAdapter = {
       if (chunk === null) return null;
       chunks.push(chunk);
     }
-    return chunks.join('');
+    return chunks.join("");
   },
   async setItem(key: string, value: string): Promise<void> {
     if (value.length <= CHUNK_SIZE) {

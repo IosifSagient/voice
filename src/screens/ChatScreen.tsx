@@ -156,7 +156,7 @@ export function ChatScreen({ navigation }: Props) {
         )}
       </View>
     ),
-    [handleSelectCandidate, handleNoneOfThese, handleRetryDifferently, onLongPress, markAppeared]
+    [handleSelectCandidate, handleNoneOfThese, handleRetryDifferently, onLongPress, markAppeared],
   );
 
   return (
@@ -176,9 +176,7 @@ export function ChatScreen({ navigation }: Props) {
         keyExtractor={(_, i) => String(i)}
         contentContainerStyle={[styles.list, !hasMessages && styles.listEmpty]}
         // Scroll (ANIMATION_SPEC.md CHAT): a jump under reduced motion.
-        onContentSizeChange={() =>
-          listRef.current?.scrollToEnd({ animated: !reducedMotion })
-        }
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: !reducedMotion })}
         onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
         ItemSeparatorComponent={MessageGap}
         ListEmptyComponent={

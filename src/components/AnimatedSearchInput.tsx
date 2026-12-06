@@ -6,10 +6,7 @@ import { colors, field, radii, shadows, spacing, type } from "../config/theme";
 import { duration } from "../config/motion";
 import { useFocusGlow } from "../lib/useFocusGlow";
 
-type Props = Pick<
-  TextInputProps,
-  "value" | "onChangeText" | "placeholder" | "returnKeyType"
->;
+type Props = Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "returnKeyType">;
 
 const BORDER_WIDTH = 1;
 

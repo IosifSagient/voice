@@ -6,8 +6,7 @@ process.env.TZ = "Europe/Athens";
 jest.mock("expo-sqlite", () => {
   const { DatabaseSync } = require("node:sqlite");
   const mock = { raw: null };
-  const flat = (params) =>
-    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
+  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   mock.openDatabaseAsync = jest.fn(async () => {
     const raw = new DatabaseSync(":memory:");
     mock.raw = raw;
@@ -95,7 +94,14 @@ describe("getAllOpenTasks — contents", () => {
   });
 
   it("maps a row to TaskWithContext and never carries short_title", async () => {
-    seed({ id: "a", due: "2026-07-09", time: "14:30", allDay: 0, shortTitle: "Widget", createdAt: 5 });
+    seed({
+      id: "a",
+      due: "2026-07-09",
+      time: "14:30",
+      allDay: 0,
+      shortTitle: "Widget",
+      createdAt: 5,
+    });
     const [row] = await getAllOpenTasks();
     expect(row).toEqual({
       id: "a",
@@ -172,7 +178,15 @@ describe("getAllDoneTasks", () => {
   });
 
   it("maps a row to TaskWithContext and never carries short_title", async () => {
-    seed({ id: "a", due: "2026-07-09", time: "14:30", allDay: 0, status: "done", shortTitle: "Widget", createdAt: 5 });
+    seed({
+      id: "a",
+      due: "2026-07-09",
+      time: "14:30",
+      allDay: 0,
+      status: "done",
+      shortTitle: "Widget",
+      createdAt: 5,
+    });
     const [row] = await getAllDoneTasks();
     expect(row).toEqual({
       id: "a",

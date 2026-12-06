@@ -3,8 +3,7 @@
 jest.mock("expo-sqlite", () => {
   const { DatabaseSync } = require("node:sqlite");
   const mock = { raw: null };
-  const flat = (params) =>
-    params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
+  const flat = (params) => (params.length === 1 && Array.isArray(params[0]) ? params[0] : params);
   mock.openDatabaseAsync = jest.fn(async () => {
     const raw = new DatabaseSync(":memory:");
     mock.raw = raw;
@@ -138,7 +137,9 @@ describe("setActionItemStarred positions", () => {
     const { A, B, C, D } = await seed("A", "B", "C", "D");
     raw.prepare("UPDATE action_items SET starred = 1, sort_order = 5 WHERE id = ?").run(A);
     raw.prepare("UPDATE action_items SET starred = 1, sort_order = 2 WHERE id = ?").run(B);
-    raw.prepare("UPDATE action_items SET starred = 1, sort_order = -9, status = 'done' WHERE id = ?").run(C);
+    raw
+      .prepare("UPDATE action_items SET starred = 1, sort_order = -9, status = 'done' WHERE id = ?")
+      .run(C);
 
     await setActionItemStarred(D, true);
     expect(orderOf(D)).toBe(1);
@@ -160,10 +161,12 @@ describe("setActionItemStarred positions", () => {
     await setActionItemStarred(B, true);
 
     await setActionItemStarred(B, false);
-    expect(raw.prepare("SELECT starred, sort_order FROM action_items WHERE id = ?").get(B)).toEqual({
-      starred: 0,
-      sort_order: null,
-    });
+    expect(raw.prepare("SELECT starred, sort_order FROM action_items WHERE id = ?").get(B)).toEqual(
+      {
+        starred: 0,
+        sort_order: null,
+      },
+    );
 
     await setActionItemStarred(B, true);
     expect([orderOf(A), orderOf(B)]).toEqual([0, -1]);
@@ -181,7 +184,11 @@ describe("reorderStarredActionItems", () => {
     });
     expect([orderOf(C), orderOf(A), orderOf(B)]).toEqual([0, 1, 2]);
     const open = await getAllOpenTasks();
-    expect(Object.fromEntries(open.map((t) => [t.id, t.sortOrder]))).toEqual({ [A]: 1, [B]: 2, [C]: 0 });
+    expect(Object.fromEntries(open.map((t) => [t.id, t.sortOrder]))).toEqual({
+      [A]: 1,
+      [B]: 2,
+      [C]: 0,
+    });
   });
 
   it("skips and reports unstarred, done, unknown and repeated ids, and leaves other rows alone", async () => {
@@ -236,14 +243,19 @@ describe("positions through completion and edits", () => {
     await setActionItemStarred(B, true);
     await reorderStarredActionItems([B, A]);
     const note = await getNote(noteId);
-    expect(Object.fromEntries(note.action_items.map((i) => [i.text, i.sort_order]))).toEqual({ A: 1, B: 0 });
+    expect(Object.fromEntries(note.action_items.map((i) => [i.text, i.sort_order]))).toEqual({
+      A: 1,
+      B: 0,
+    });
 
     await updateNote({
       ...note,
       action_items: note.action_items.map((i) => (i.text === "A" ? { ...i, text: "A2" } : i)),
     });
 
-    const edited = raw.prepare("SELECT id, starred, sort_order FROM action_items WHERE text = 'A2'").get();
+    const edited = raw
+      .prepare("SELECT id, starred, sort_order FROM action_items WHERE text = 'A2'")
+      .get();
     expect(edited.id).not.toBe(A);
     expect(edited).toMatchObject({ starred: 1, sort_order: 1 });
     expect(orderOf(B)).toBe(0);
@@ -260,6 +272,8 @@ describe("positions through completion and edits", () => {
     });
 
     expect(orderOf(A)).toBe(0);
-    expect(raw.prepare("SELECT sort_order FROM action_items WHERE text = 'plain'").get().sort_order).toBeNull();
+    expect(
+      raw.prepare("SELECT sort_order FROM action_items WHERE text = 'plain'").get().sort_order,
+    ).toBeNull();
   });
 });

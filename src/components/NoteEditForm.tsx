@@ -44,11 +44,17 @@ export function NoteEditForm({
 
   const commitPerson = () => {
     const t = newPerson.trim();
-    if (t) { onPersonAdd(t); setNewPerson(""); }
+    if (t) {
+      onPersonAdd(t);
+      setNewPerson("");
+    }
   };
   const commitTopic = () => {
     const t = newTopic.trim();
-    if (t) { onTopicAdd(t); setNewTopic(""); }
+    if (t) {
+      onTopicAdd(t);
+      setNewTopic("");
+    }
   };
 
   const confirmActionItemDelete = (i: number) => {

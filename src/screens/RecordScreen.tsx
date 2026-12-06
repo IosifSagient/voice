@@ -87,7 +87,13 @@ const ANNOUNCEMENTS: Partial<Record<Status, string>> = {
 // Recording): mic<->stop, 200ms, instant under reduced motion. Stays inline
 // with the button — tightly coupled to isRecording, same reasoning as the
 // morph below.
-function RecordIcon({ isRecording, reducedMotion }: { isRecording: boolean; reducedMotion: boolean }) {
+function RecordIcon({
+  isRecording,
+  reducedMotion,
+}: {
+  isRecording: boolean;
+  reducedMotion: boolean;
+}) {
   const micOpacity = useSharedValue(isRecording ? 0 : 1);
   const stopOpacity = useSharedValue(isRecording ? 1 : 0);
 
@@ -142,7 +148,10 @@ function RecordingTimerText({
   return (
     <Animated.View style={[styles.statusRow, style]}>
       {paused ? null : <View testID="record-dot" style={styles.recordingDot} />}
-      <Text style={[styles.statusText, styles.timerText]} maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}>
+      <Text
+        style={[styles.statusText, styles.timerText]}
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+      >
         {paused ? "Η ηχογράφηση διακόπηκε · " : "Ηχογράφηση "}
         {formatElapsed(elapsed)}
       </Text>
@@ -262,7 +271,7 @@ export function RecordScreen({ navigation }: Props) {
   // recording (rounded square), instant under reduced motion. Stays inline —
   // tightly coupled to the open take (recording or paused).
   const morphRadius = useSharedValue(
-    takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle
+    takeOpen ? recordButtonRadius.recording : recordButtonRadius.idle,
   );
 
   useEffect(() => {
@@ -385,8 +394,7 @@ export function RecordScreen({ navigation }: Props) {
                 : status === "extracting"
                   ? "Οργάνωση σημείωσης…"
                   : "Πάτα για ηχογράφηση";
-  const statusTone =
-    status === "error" || status === "startError" ? styles.statusError : null;
+  const statusTone = status === "error" || status === "startError" ? styles.statusError : null;
 
   return (
     <View testID="record-ground" style={styles.root}>
@@ -448,7 +456,11 @@ export function RecordScreen({ navigation }: Props) {
                 ) : (
                   <View style={styles.statusRow}>
                     {busy ? (
-                      <ActivityIndicator size="small" color={colors.inverseText} style={styles.spinner} />
+                      <ActivityIndicator
+                        size="small"
+                        color={colors.inverseText}
+                        style={styles.spinner}
+                      />
                     ) : null}
                     <Text
                       style={[styles.statusText, statusTone]}
@@ -608,7 +620,10 @@ export function RecordScreen({ navigation }: Props) {
                   <ActionButton
                     variant="inverseSecondary"
                     label="Άκυρο"
-                    onPress={() => { setShowTextEntry(false); setTextEntry(""); }}
+                    onPress={() => {
+                      setShowTextEntry(false);
+                      setTextEntry("");
+                    }}
                   />
                 </View>
               </>

@@ -66,9 +66,7 @@ describe("noteTasks", () => {
   });
 
   it("keeps a done status", () => {
-    const [task] = noteTasks(
-      mkNote([{ id: "a1", text: "x", due_date: null, status: "done" }]),
-    );
+    const [task] = noteTasks(mkNote([{ id: "a1", text: "x", due_date: null, status: "done" }]));
     expect(task.status).toBe("done");
   });
 

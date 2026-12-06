@@ -108,10 +108,18 @@ describe("TaskRow — structure", () => {
 
 describe("TaskRow — meta", () => {
   it.each<[string, Partial<TaskWithContext>, string]>([
-    ["all parts", { dueDate: "2026-11-03", notePeople: ["Μαρία"], dueTime: "14:30", allDay: false }, "Σήμερα · Μαρία · 14:30"],
+    [
+      "all parts",
+      { dueDate: "2026-11-03", notePeople: ["Μαρία"], dueTime: "14:30", allDay: false },
+      "Σήμερα · Μαρία · 14:30",
+    ],
     ["date only", { dueDate: "2026-11-05" }, "5 Νοε"],
     ["person only", { notePeople: ["Μαρία"] }, "Μαρία"],
-    ["person and time", { notePeople: ["Μαρία"], dueTime: "09:00", allDay: false }, "Μαρία · 09:00"],
+    [
+      "person and time",
+      { notePeople: ["Μαρία"], dueTime: "09:00", allDay: false },
+      "Μαρία · 09:00",
+    ],
   ])("%s", (_name, overrides, meta) => {
     const { renderer, task } = render(overrides);
     expect(allText(renderer)).toBe(`${task.text}${meta}`);
@@ -125,13 +133,17 @@ describe("TaskRow — meta", () => {
 
   it("colours only the date when overdue, and rings the checkbox", () => {
     const { renderer } = render({ dueDate: "2026-11-01", notePeople: ["Μαρία"] });
-    expect(flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style).color).toBe(colors.overdue);
+    expect(flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style).color).toBe(
+      colors.overdue,
+    );
     expect(renderer.root.findByType(TaskCheckbox).props.tone).toBe("overdue");
   });
 
   it("shows no overdue colour or dot on a future date", () => {
     const { renderer } = render({ dueDate: "2026-11-05" });
-    expect(flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style)?.color).toBeUndefined();
+    expect(
+      flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style)?.color,
+    ).toBeUndefined();
     expect(renderer.root.findByType(TaskCheckbox).props.tone).toBe("default");
     expect(renderer.root.findAllByProps({ testID: "task-today-dot" })).toHaveLength(0);
   });
@@ -139,7 +151,11 @@ describe("TaskRow — meta", () => {
   it("shows the today dot only for tasks due today", () => {
     const { renderer } = render({ dueDate: "2026-11-03" });
     const dot = renderer.root.findByProps({ testID: "task-today-dot" });
-    expect(flat(dot.props.style)).toMatchObject({ width: 6, height: 6, backgroundColor: colors.today });
+    expect(flat(dot.props.style)).toMatchObject({
+      width: 6,
+      height: 6,
+      backgroundColor: colors.today,
+    });
     expect(renderer.root.findByType(TaskCheckbox).props.tone).toBe("default");
   });
 
@@ -156,7 +172,9 @@ describe("TaskRow — done", () => {
     expect(checkbox.checked).toBe(true);
     expect(checkbox.tone).toBe("default");
     expect(flat(renderer.root.findAllByType(Text)[0].props.style).color).toBe(colors.faint);
-    expect(flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style)?.color).toBeUndefined();
+    expect(
+      flat(renderer.root.findByProps({ testID: "task-meta-date" }).props.style)?.color,
+    ).toBeUndefined();
 
     const today = render({ status: "done", dueDate: "2026-11-03" }).renderer;
     expect(today.root.findAllByProps({ testID: "task-today-dot" })).toHaveLength(0);
@@ -317,7 +335,9 @@ describe("TaskRow — phase", () => {
       .find((node) => node.props.accessibilityRole === "button")!;
     expect(content.findAllByType(TaskCheckbox)).toHaveLength(0);
     expect(content.props.accessibilityActions).toEqual([{ name: "delete", label: "Διαγραφή" }]);
-    expect(renderer.root.findByType(TaskCheckbox).props.label).toBe("Ολοκλήρωση: Να πάρω τον γιατρό");
+    expect(renderer.root.findByType(TaskCheckbox).props.label).toBe(
+      "Ολοκλήρωση: Να πάρω τον γιατρό",
+    );
   });
 
   it("stays memoised: unchanged props don't re-render it", () => {
@@ -405,12 +425,16 @@ describe("TaskRow — calendar accessory", () => {
     expect(wrapper.findAll((n) => n === body)).toHaveLength(1);
     expect(body.findAllByProps({ testID: "task-calendar" }).length).toBeGreaterThan(0);
     const texts = body.findAllByType(Text).map((t) => t.props.children);
-    expect(texts.indexOf("Προσθήκη στο ημερολόγιο")).toBeGreaterThan(texts.indexOf("Να πάρω τον γιατρό"));
+    expect(texts.indexOf("Προσθήκη στο ημερολόγιο")).toBeGreaterThan(
+      texts.indexOf("Να πάρω τον γιατρό"),
+    );
   });
 
   it("offers «Αφαίρεση από το ημερολόγιο» as the row action when in the calendar", () => {
     const { renderer } = renderWithCalendar(true);
-    expect(renderer.root.findByProps({ testID: "task-row-body" }).props.accessibilityActions).toEqual([
+    expect(
+      renderer.root.findByProps({ testID: "task-row-body" }).props.accessibilityActions,
+    ).toEqual([
       { name: "delete", label: "Διαγραφή" },
       { name: "calendar", label: "Αφαίρεση από το ημερολόγιο" },
     ]);
@@ -465,7 +489,11 @@ describe("TaskRow — without onOpen", () => {
     const { renderer, task, onDelete } = renderWithoutOpen();
     act(() => renderer.root.findByProps({ testID: "task-row-body" }).props.onLongPress());
     expect(alertSpy).toHaveBeenCalledWith("Διαγραφή εργασίας;", undefined, expect.any(Array));
-    const [, , buttons] = alertSpy.mock.calls[0] as [string, undefined, { style?: string; onPress?: () => void }[]];
+    const [, , buttons] = alertSpy.mock.calls[0] as [
+      string,
+      undefined,
+      { style?: string; onPress?: () => void }[],
+    ];
     act(() => buttons.find((b) => b.style === "destructive")!.onPress!());
     expect(onDelete).toHaveBeenCalledWith(task);
     alertSpy.mockRestore();
@@ -543,7 +571,10 @@ describe("TaskRow — star", () => {
     const button = pressable(buttons()[0]);
     expect(button.props.accessibilityLabel).toBe("Αφαίρεση αστεριού");
     expect(button.props.accessibilityState).toEqual({ selected: true });
-    expect(buttons()[0].findByType(Ionicons).props).toMatchObject({ name: "star", color: colors.accent });
+    expect(buttons()[0].findByType(Ionicons).props).toMatchObject({
+      name: "star",
+      color: colors.accent,
+    });
   });
 
   it("has a 44pt target and an 18pt icon", () => {
@@ -593,7 +624,11 @@ describe("TaskRow — star", () => {
     expect(sheetSpy).not.toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(alertSpy.mock.calls[0][0]).toBe("Διαγραφή εργασίας;");
-    const confirm = alertSpy.mock.calls[0][2] as { text: string; style?: string; onPress?: () => void }[];
+    const confirm = alertSpy.mock.calls[0][2] as {
+      text: string;
+      style?: string;
+      onPress?: () => void;
+    }[];
     expect(confirm.map((b) => [b.text, b.style])).toEqual([
       ["Άκυρο", "cancel"],
       ["Διαγραφή", "destructive"],
@@ -641,7 +676,10 @@ describe("TaskRow — star", () => {
 
   it("labels the star action «Αφαίρεση αστεριού» on a starred row", () => {
     const { body } = renderStar({ starred: true });
-    expect(body.props.accessibilityActions[0]).toEqual({ name: "star", label: "Αφαίρεση αστεριού" });
+    expect(body.props.accessibilityActions[0]).toEqual({
+      name: "star",
+      label: "Αφαίρεση αστεριού",
+    });
   });
 
   it("a done row has no star action and no suffix", () => {
@@ -692,7 +730,11 @@ describe("TaskRow — move actions and long press", () => {
   it("leaves out a move the row can't make", () => {
     const names = (body: ReturnType<typeof renderMove>) =>
       body.props.accessibilityActions.map((a: { name: string }) => a.name);
-    expect(names(renderMove({ move: { down: jest.fn() } }))).toEqual(["star", "moveDown", "delete"]);
+    expect(names(renderMove({ move: { down: jest.fn() } }))).toEqual([
+      "star",
+      "moveDown",
+      "delete",
+    ]);
     expect(names(renderMove({ move: { up: jest.fn() } }))).toEqual(["star", "moveUp", "delete"]);
     expect(names(renderMove())).toEqual(["star", "delete"]);
   });
@@ -700,7 +742,9 @@ describe("TaskRow — move actions and long press", () => {
   it("has no long press when a parent gesture owns it, and keeps the delete action", () => {
     const body = renderMove({ longPress: false });
     expect(body.props.onLongPress).toBeUndefined();
-    expect(body.props.accessibilityActions.map((a: { name: string }) => a.name)).toContain("delete");
+    expect(body.props.accessibilityActions.map((a: { name: string }) => a.name)).toContain(
+      "delete",
+    );
   });
 
   it("keeps the long press by default", () => {

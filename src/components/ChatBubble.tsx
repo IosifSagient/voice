@@ -1,17 +1,7 @@
 import { memo, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  type AccessibilityActionEvent,
-} from "react-native";
+import { View, Text, Pressable, StyleSheet, type AccessibilityActionEvent } from "react-native";
 import Markdown from "react-native-markdown-display";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { colors, spacing, type, radii } from "../config/theme";
 import { duration, easing } from "../config/motion";
 import { markdownToPlainText } from "../lib/markdownToPlainText";

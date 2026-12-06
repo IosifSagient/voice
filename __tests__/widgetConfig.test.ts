@@ -21,9 +21,7 @@ describe("widget config", () => {
   });
 
   it("defaults to the prod App Group when the variant is missing", () => {
-    expect(loadConfig(undefined).WIDGET_APP_GROUP).toBe(
-      "group.com.iosifsagient.heylisa",
-    );
+    expect(loadConfig(undefined).WIDGET_APP_GROUP).toBe("group.com.iosifsagient.heylisa");
   });
 
   it("matches the identifiers the Swift widget reads", () => {

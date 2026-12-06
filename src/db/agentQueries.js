@@ -22,9 +22,7 @@ export async function getActionItemsFiltered({
     // due_before/due_after are ignored: "overdue" isn't a range query.
     const todayTs = parseDueDate(todayAthens);
     if (todayTs != null) {
-      conditions.push(
-        "a.status = 'open' AND a.due_date IS NOT NULL AND a.due_date < ?",
-      );
+      conditions.push("a.status = 'open' AND a.due_date IS NOT NULL AND a.due_date < ?");
       params.push(todayTs);
     }
   } else {
@@ -49,8 +47,7 @@ export async function getActionItemsFiltered({
     }
   }
 
-  const where =
-    conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "";
+  const where = conditions.length > 0 ? "WHERE " + conditions.join(" AND ") : "";
   const rows = await db.getAllAsync(
     `SELECT a.id, a.text, a.due_date, a.due_time, a.all_day, a.status,
        a.calendar_event_id, a.notification_id, a.created_at, a.note_id,
@@ -66,9 +63,7 @@ export async function getActionItemsFiltered({
     id: r.id,
     noteId: r.note_id,
     text: r.text,
-    dueDate: r.due_date
-      ? new Date(r.due_date).toISOString().slice(0, 10)
-      : null,
+    dueDate: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null,
     dueTime: r.due_time ?? null,
     allDay: r.all_day !== 0,
     status: r.status,
@@ -110,9 +105,7 @@ export async function getOpenActionItemsForWidget(limit) {
     id: r.id,
     text: r.text,
     shortTitle: r.short_title ?? null,
-    dueDate: r.due_date
-      ? new Date(r.due_date).toISOString().slice(0, 10)
-      : null,
+    dueDate: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null,
     dueTime: r.due_time ?? null,
     allDay: r.all_day !== 0,
   }));
@@ -155,9 +148,7 @@ function toTaskWithContext(r) {
     id: r.id,
     noteId: r.note_id,
     text: r.text,
-    dueDate: r.due_date
-      ? new Date(r.due_date).toISOString().slice(0, 10)
-      : null,
+    dueDate: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null,
     dueTime: r.due_time ?? null,
     allDay: r.all_day !== 0,
     status: r.status,

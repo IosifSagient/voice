@@ -51,13 +51,17 @@ async function load({ initialUrl = null as string | null, ready = false } = {}) 
 describe("decideInboundLink", () => {
   it("routes a share URL when navigation is ready, otherwise holds it", async () => {
     const { links } = await load();
-    expect(links.decideInboundLink(SHARE, { navReady: true, hasSubscriber: false })).toBe("route-share");
+    expect(links.decideInboundLink(SHARE, { navReady: true, hasSubscriber: false })).toBe(
+      "route-share",
+    );
     expect(links.decideInboundLink(SHARE, { navReady: false, hasSubscriber: true })).toBe("hold");
   });
 
   it("forwards any other URL only with navigation ready AND a subscriber", async () => {
     const { links } = await load();
-    expect(links.decideInboundLink(RECORD, { navReady: true, hasSubscriber: true })).toBe("forward");
+    expect(links.decideInboundLink(RECORD, { navReady: true, hasSubscriber: true })).toBe(
+      "forward",
+    );
     expect(links.decideInboundLink(RECORD, { navReady: false, hasSubscriber: true })).toBe("hold");
     expect(links.decideInboundLink(RECORD, { navReady: true, hasSubscriber: false })).toBe("hold");
   });
@@ -169,7 +173,10 @@ describe("share URLs", () => {
     links.drainPendingLink();
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith("ShareReceive", expect.objectContaining({ ok: true }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      "ShareReceive",
+      expect.objectContaining({ ok: true }),
+    );
   });
 
   it("never hands a held share URL to react-navigation", async () => {

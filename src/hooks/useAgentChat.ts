@@ -37,7 +37,11 @@ export function useAgentChat() {
       const res = await runAgent(trimmed, historySnapshot);
       const assistantMessage =
         res.kind === "clarification"
-          ? { role: "assistant" as const, content: res.question, clarification: { candidates: res.candidates } }
+          ? {
+              role: "assistant" as const,
+              content: res.question,
+              clarification: { candidates: res.candidates },
+            }
           : { role: "assistant" as const, content: res.answer };
       setState((s) => ({
         ...s,

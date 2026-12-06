@@ -52,9 +52,7 @@ export function NoteListRow({
 }: Props) {
   const reducedMotion = useReducedMotionPreference();
   const opacity = useSharedValue(entryDelay == null ? 1 : 0);
-  const translateY = useSharedValue(
-    entryDelay == null ? 0 : noteCardEntryTranslateY,
-  );
+  const translateY = useSharedValue(entryDelay == null ? 0 : noteCardEntryTranslateY);
 
   useEffect(() => {
     if (entryDelay == null) return;

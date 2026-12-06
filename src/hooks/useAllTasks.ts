@@ -1,11 +1,11 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
-import { removeReminder } from '../services/calendar';
-import { cancelReminder } from '../services/notifications';
-import { notesRepository } from '../services/notesRepository';
-import { completeTask, reopenTask } from './taskCompletion';
-import { useRefreshOnActive } from './useRefreshOnActive';
-import type { ReminderIds } from '../types/note';
-import type { TaskWithContext } from '../types/tasks';
+import { useState, useCallback, useEffect, useRef } from "react";
+import { removeReminder } from "../services/calendar";
+import { cancelReminder } from "../services/notifications";
+import { notesRepository } from "../services/notesRepository";
+import { completeTask, reopenTask } from "./taskCompletion";
+import { useRefreshOnActive } from "./useRefreshOnActive";
+import type { ReminderIds } from "../types/note";
+import type { TaskWithContext } from "../types/tasks";
 
 type State = {
   openTasks: TaskWithContext[];
@@ -27,9 +27,7 @@ function topStarredOrder(openTasks: TaskWithContext[], id: string): number {
 // getAllDoneTasks' order: created_at DESC, id DESC.
 function insertDone(doneTasks: TaskWithContext[], task: TaskWithContext): TaskWithContext[] {
   const index = doneTasks.findIndex(
-    (t) =>
-      t.createdAt < task.createdAt ||
-      (t.createdAt === task.createdAt && t.id < task.id),
+    (t) => t.createdAt < task.createdAt || (t.createdAt === task.createdAt && t.id < task.id),
   );
   if (index === -1) return [...doneTasks, task];
   return [...doneTasks.slice(0, index), task, ...doneTasks.slice(index)];
@@ -97,16 +95,19 @@ export function useAllTasks() {
       loading: false,
       doneTasks: s.doneTasks.some((t) => t.id === task.id)
         ? s.doneTasks
-        : insertDone(s.doneTasks, { ...task, status: 'done', notificationId: null }),
+        : insertDone(s.doneTasks, { ...task, status: "done", notificationId: null }),
     }));
     return true;
   }, []);
 
-  const reopen = useCallback(async (id: string): Promise<boolean> => {
-    const ok = await reopenTask(id);
-    if (ok) await refresh();
-    return ok;
-  }, [refresh]);
+  const reopen = useCallback(
+    async (id: string): Promise<boolean> => {
+      const ok = await reopenTask(id);
+      if (ok) await refresh();
+      return ok;
+    },
+    [refresh],
+  );
 
   const dismiss = useCallback((id: string) => {
     const wasDeleted = deleted.current.delete(id);
@@ -125,7 +126,7 @@ export function useAllTasks() {
     try {
       reminderIds = await notesRepository.deleteActionItem(task.id);
     } catch (e) {
-      console.error('[useAllTasks:remove] delete failed', e);
+      console.error("[useAllTasks:remove] delete failed", e);
       return false;
     }
     generation.current++;
@@ -134,14 +135,14 @@ export function useAllTasks() {
       try {
         await removeReminder(reminderIds.calendarEventId);
       } catch (e) {
-        console.error('[useAllTasks:remove] failed to remove calendar reminder', e);
+        console.error("[useAllTasks:remove] failed to remove calendar reminder", e);
       }
     }
     if (reminderIds?.notificationId) {
       try {
         await cancelReminder(reminderIds.notificationId);
       } catch (e) {
-        console.error('[useAllTasks:remove] failed to cancel reminder', e);
+        console.error("[useAllTasks:remove] failed to cancel reminder", e);
       }
     }
     return true;
@@ -176,7 +177,7 @@ export function useAllTasks() {
       await notesRepository.setStarred(task.id, starred);
       return true;
     } catch (e) {
-      console.error('[useAllTasks:star] write failed', e);
+      console.error("[useAllTasks:star] write failed", e);
       generation.current++;
       apply(before);
       return false;
@@ -187,9 +188,7 @@ export function useAllTasks() {
   // open starred ids 0..n-1 as the write does, and puts the old positions back
   // if the write fails. Nothing calls it yet: the drag arrives in 12c.
   const reorderStarred = useCallback(async (ids: string[]): Promise<boolean> => {
-    const starredOpen = new Set(
-      latest.current.openTasks.filter((t) => t.starred).map((t) => t.id),
-    );
+    const starredOpen = new Set(latest.current.openTasks.filter((t) => t.starred).map((t) => t.id));
     const next = new Map<string, number>();
     for (const id of ids) {
       if (starredOpen.has(id) && !next.has(id)) next.set(id, next.size);
@@ -210,7 +209,7 @@ export function useAllTasks() {
       await notesRepository.reorderStarred(ids);
       return true;
     } catch (e) {
-      console.error('[useAllTasks:reorderStarred] write failed', e);
+      console.error("[useAllTasks:reorderStarred] write failed", e);
       generation.current++;
       apply(before);
       return false;

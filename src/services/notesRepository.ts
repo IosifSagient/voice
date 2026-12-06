@@ -50,24 +50,17 @@ export const notesRepository = {
   searchLiteral: (term: string | string[], limit?: number): Promise<LiteralSearchResult> =>
     searchNotesLiteral(term, limit) as Promise<LiteralSearchResult>,
   get: (id: string): Promise<Note | null> => getNote(id),
-  delete: (id: string): Promise<ReminderIds[]> =>
-    syncWidgetAfter(deleteNote(id)),
-  save: (note: Note): Promise<UpdateNoteDiff> =>
-    syncWidgetAfter(updateNote(note)),
-  setCalendarEvent: (
-    actionItemId: string,
-    eventId: string | null,
-  ): Promise<void> => setActionCalendarEvent(actionItemId, eventId),
-  setNotificationId: (
-    actionItemId: string,
-    notificationId: string | null,
-  ): Promise<void> => setActionNotificationId(actionItemId, notificationId),
+  delete: (id: string): Promise<ReminderIds[]> => syncWidgetAfter(deleteNote(id)),
+  save: (note: Note): Promise<UpdateNoteDiff> => syncWidgetAfter(updateNote(note)),
+  setCalendarEvent: (actionItemId: string, eventId: string | null): Promise<void> =>
+    setActionCalendarEvent(actionItemId, eventId),
+  setNotificationId: (actionItemId: string, notificationId: string | null): Promise<void> =>
+    setActionNotificationId(actionItemId, notificationId),
   // No widget sync: a star doesn't change the open-task set, and the widget ignores it.
   setStarred: (actionItemId: string, starred: boolean): Promise<void> =>
     setActionItemStarred(actionItemId, starred),
   // No widget sync, for the same reason: the widget ignores the starred order.
-  reorderStarred: (ids: string[]): Promise<StarredReorderResult> =>
-    reorderStarredActionItems(ids),
+  reorderStarred: (ids: string[]): Promise<StarredReorderResult> => reorderStarredActionItems(ids),
   getActionItems: (filter: {
     status?: string;
     dueBefore?: string;
@@ -75,22 +68,15 @@ export const notesRepository = {
     overdue?: boolean;
     todayAthens?: string;
   }) => getActionItemsFiltered(filter),
-  getNotesByDateRange: (from: string, to: string): Promise<Note[]> =>
-    getNotesByDateRange(from, to),
-  getNotesByTag: (
-    tagType: "person" | "topic",
-    value: string,
-  ): Promise<Note[]> => getNotesByTag(tagType, value),
-  getRecentByDays: (days: number): Promise<Note[]> =>
-    getRecentNotesByDays(days),
-  completeActionItem: (id: string): Promise<void> =>
-    syncWidgetAfter(completeActionItem(id)),
-  reopenActionItem: (id: string): Promise<void> =>
-    syncWidgetAfter(reopenActionItem(id)),
+  getNotesByDateRange: (from: string, to: string): Promise<Note[]> => getNotesByDateRange(from, to),
+  getNotesByTag: (tagType: "person" | "topic", value: string): Promise<Note[]> =>
+    getNotesByTag(tagType, value),
+  getRecentByDays: (days: number): Promise<Note[]> => getRecentNotesByDays(days),
+  completeActionItem: (id: string): Promise<void> => syncWidgetAfter(completeActionItem(id)),
+  reopenActionItem: (id: string): Promise<void> => syncWidgetAfter(reopenActionItem(id)),
   deleteActionItem: (id: string): Promise<ReminderIds | null> =>
     syncWidgetAfter(deleteActionItem(id)),
-  getTasksWithDueDates: (): Promise<TaskWithDueDate[]> =>
-    getTasksWithDueDates(),
+  getTasksWithDueDates: (): Promise<TaskWithDueDate[]> => getTasksWithDueDates(),
   getAllOpenTasks: (): Promise<TaskWithContext[]> => getAllOpenTasks(),
   getAllDoneTasks: (): Promise<TaskWithContext[]> => getAllDoneTasks(),
 };

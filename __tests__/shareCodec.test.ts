@@ -19,8 +19,7 @@ function makeExtraction(overrides: Partial<ExtractedNote> = {}): ExtractedNote {
 // consistent with the project having no @types/node) so negative-path tests
 // below can construct payloads encodeShare itself would never produce
 // (wrong version, extra keys, wrong-typed fields).
-const BASE64URL_CHARS =
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const BASE64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 function bytesToBase64UrlForTest(bytes: Uint8Array): string {
   let out = "";

@@ -24,9 +24,12 @@ const update = (props: Partial<Props>) =>
   act(() => renderer.update(React.createElement(Snackbar, { ...base, ...props })));
 // Pressable is memo-wrapped, so findByType can't match it.
 const actions = () =>
-  renderer.root.findAll((n) => typeof n.props.onPress === "function" && n.props.accessibilityRole === "button", {
-    deep: false,
-  });
+  renderer.root.findAll(
+    (n) => typeof n.props.onPress === "function" && n.props.accessibilityRole === "button",
+    {
+      deep: false,
+    },
+  );
 const advance = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 
 beforeEach(() => {

@@ -25,7 +25,7 @@ export function groupHomeTasks(openTasks: TaskWithContext[], now: Date): HomeSec
   const d = now.getDate();
   const today = toLocalDateString(now);
   const tomorrow = toLocalDateString(new Date(y, m, d + 1));
-  const sunday = toLocalDateString(new Date(y, m, d + (7 - now.getDay()) % 7));
+  const sunday = toLocalDateString(new Date(y, m, d + ((7 - now.getDay()) % 7)));
 
   const starred: TaskWithContext[] = [];
   const overdue: TaskWithContext[] = [];

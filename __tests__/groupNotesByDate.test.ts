@@ -49,11 +49,7 @@ describe("groupNotesByDate", () => {
 
     const items = groupNotesByDate([mondayNote, tuesdayNote], now);
 
-    expect(summarize(items)).toEqual([
-      "header:Αυτή την εβδομάδα",
-      mondayNote.id,
-      tuesdayNote.id,
-    ]);
+    expect(summarize(items)).toEqual(["header:Αυτή την εβδομάδα", mondayNote.id, tuesdayNote.id]);
   });
 
   it("treats Monday 00:00:00.000 local as the inclusive start of the current week", () => {

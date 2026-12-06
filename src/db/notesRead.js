@@ -16,9 +16,7 @@ export async function getNote(id) {
   note.action_items = items.map((r) => ({
     id: r.id,
     text: r.text,
-    due_date: r.due_date
-      ? new Date(r.due_date).toISOString().slice(0, 10)
-      : null,
+    due_date: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null,
     due_time: r.due_time ?? null,
     all_day: r.all_day !== 0,
     status: r.status,

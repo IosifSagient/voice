@@ -1,8 +1,8 @@
-import * as Calendar from 'expo-calendar';
-import { Platform } from 'react-native';
-import type { CalendarOption } from '../types/calendar';
-import { getPreferredCalendarId } from './calendarPrefs';
-import { colors } from '../config/theme';
+import * as Calendar from "expo-calendar";
+import { Platform } from "react-native";
+import type { CalendarOption } from "../types/calendar";
+import { getPreferredCalendarId } from "./calendarPrefs";
+import { colors } from "../config/theme";
 
 let cachedCalendarId: string | null = null;
 let preferredCalendarStale = false;
@@ -17,7 +17,7 @@ export function isPreferredCalendarStale(): boolean {
 
 export async function ensurePermission(): Promise<boolean> {
   const { status } = await Calendar.requestCalendarPermissionsAsync();
-  return status === 'granted';
+  return status === "granted";
 }
 
 export type CalendarPermissionState = {
@@ -33,7 +33,7 @@ export type CalendarPermissionState = {
 // "grant access" state and request only on explicit user interaction.
 export async function getPermissionStatus(): Promise<CalendarPermissionState> {
   const { status, canAskAgain } = await Calendar.getCalendarPermissionsAsync();
-  return { granted: status === 'granted', canAskAgain };
+  return { granted: status === "granted", canAskAgain };
 }
 
 // Called by calendarPrefs.setPreferredCalendarId() whenever the user changes
@@ -60,7 +60,7 @@ export async function listWritableCalendars(): Promise<CalendarOption[]> {
 // calendar — caching that result would mask the preference becoming valid
 // again on a later call (see getOrCreateCalendarId).
 async function resolveDefaultCalendarId(cache: boolean): Promise<string | null> {
-  if (Platform.OS === 'ios') {
+  if (Platform.OS === "ios") {
     const cal = await Calendar.getDefaultCalendarAsync();
     if (cache) cachedCalendarId = cal.id;
     return cal.id;
@@ -70,9 +70,7 @@ async function resolveDefaultCalendarId(cache: boolean): Promise<string | null> 
   // any writable calendar that's shown. A hidden calendar would take the event
   // and never display it, so it's never picked by default.
   const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
-  const shownWritable = calendars.filter(
-    (c) => c.allowsModifications && c.isVisible !== false
-  );
+  const shownWritable = calendars.filter((c) => c.allowsModifications && c.isVisible !== false);
   const writable = shownWritable.find((c) => c.isPrimary) ?? shownWritable[0];
   if (writable) {
     if (cache) cachedCalendarId = writable.id;
@@ -83,18 +81,18 @@ async function resolveDefaultCalendarId(cache: boolean): Promise<string | null> 
   // Android takes the source as given: getSourcesAsync exists only on iOS.
   try {
     const id = await Calendar.createCalendarAsync({
-      title: 'Ask Lisa',
+      title: "Ask Lisa",
       color: colors.calendarColor,
       entityType: Calendar.EntityTypes.EVENT,
-      source: { isLocalAccount: true, name: 'Ask Lisa', type: Calendar.SourceType.LOCAL },
-      name: 'asklisa',
-      ownerAccount: 'personal',
+      source: { isLocalAccount: true, name: "Ask Lisa", type: Calendar.SourceType.LOCAL },
+      name: "asklisa",
+      ownerAccount: "personal",
       accessLevel: Calendar.CalendarAccessLevel.OWNER,
     });
     if (cache) cachedCalendarId = id;
     return id;
   } catch (err) {
-    console.error('[calendar:resolveDefaultCalendarId] could not create the local calendar', err);
+    console.error("[calendar:resolveDefaultCalendarId] could not create the local calendar", err);
     return null;
   }
 }
@@ -151,7 +149,7 @@ export async function addReminder(actionItem: {
   // All-day event — use UTC midnight so the native calendar provider maps to the right date.
   // Constructing with T00:00:00 (no offset) would be local midnight, which for UTC+ devices
   // shifts to the previous day in UTC and causes the event to land one day early.
-  const [y, m, d] = actionItem.due_date.split('-').map(Number);
+  const [y, m, d] = actionItem.due_date.split("-").map(Number);
   const startDate = new Date(Date.UTC(y, m - 1, d));
   const endDate = new Date(Date.UTC(y, m - 1, d + 1));
   return Calendar.createEventAsync(calendarId, {

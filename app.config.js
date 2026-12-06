@@ -6,11 +6,7 @@ const IS_PREVIEW = process.env.APP_VARIANT === "preview";
 
 export default {
   expo: {
-    name: IS_DEV
-      ? "Ask Lisa Dev"
-      : IS_PREVIEW
-        ? "Ask Lisa Preview"
-        : "Ask Lisa",
+    name: IS_DEV ? "Ask Lisa Dev" : IS_PREVIEW ? "Ask Lisa Preview" : "Ask Lisa",
     slug: "heylisa",
     version: "1.1.0",
     scheme: IS_DEV ? "asklisa-dev" : "asklisa",
@@ -23,18 +19,14 @@ export default {
       appleTeamId: "T58M6DT8J5",
 
       // Dev and TestFlight are now separate iOS apps.
-      bundleIdentifier: IS_DEV
-        ? "com.iosifsagient.heylisa.dev"
-        : "com.iosifsagient.heylisa",
+      bundleIdentifier: IS_DEV ? "com.iosifsagient.heylisa.dev" : "com.iosifsagient.heylisa",
 
       associatedDomains: ["applinks:iosifsagient.github.io"],
 
       // Shared with the widget target (targets/widget), which inherits it.
       entitlements: {
         "com.apple.security.application-groups": [
-          IS_DEV
-            ? "group.com.iosifsagient.heylisa.dev"
-            : "group.com.iosifsagient.heylisa",
+          IS_DEV ? "group.com.iosifsagient.heylisa.dev" : "group.com.iosifsagient.heylisa",
         ],
       },
 

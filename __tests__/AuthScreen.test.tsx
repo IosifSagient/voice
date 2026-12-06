@@ -61,9 +61,7 @@ function render() {
   // Pressables matching a predicate on their text. A press is skipped when any
   // of them is disabled, as the real Pressable would.
   const pressablesWhere = (matches: (text: string) => boolean) =>
-    root.findAll(
-      (node) => typeof node.props.onPress === "function" && matches(textOf(node)),
-    );
+    root.findAll((node) => typeof node.props.onPress === "function" && matches(textOf(node)));
   // The submit button by its label, or, while it loads, by its spinner: the
   // old screen swaps the label for the spinner, the new one lays it over.
   const submitWhere = (label: string) =>
@@ -282,9 +280,7 @@ describe("AuthScreen: B2 look", () => {
     expect(screen.root.findByType(StatusBar).props.style).toBe("light");
     const gradient = jest.requireActual("expo-linear-gradient").LinearGradient;
     expect(screen.root.findAllByType(gradient)).toHaveLength(0);
-    const ground = screen.root.findAll(
-      (node) => style(node)?.backgroundColor === colors.inverseBg,
-    );
+    const ground = screen.root.findAll((node) => style(node)?.backgroundColor === colors.inverseBg);
     expect(ground.length).toBeGreaterThan(0);
   });
 
