@@ -16,6 +16,7 @@ import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { useNote } from "../hooks/useNote";
 import { useNoteDetailMode } from "../hooks/useNoteDetailMode";
+import { useNoteDetailSnackbar } from "../hooks/useNoteDetailSnackbar";
 import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
@@ -46,8 +47,6 @@ import { noteTasks } from "../lib/noteTasks";
 import { colors, floatingBar, spacing, type } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
-// Which message the one bottom snackbar is showing: the newest wins.
-type SnackbarSource = "task" | "copy";
 
 const COPY_SNACKBAR_MS = 1800;
 
@@ -58,7 +57,6 @@ const TRANSCRIPT_MIN_HEIGHT = 220;
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
   const [showTranscript, setShowTranscript] = useState(false);
-  const [snackbarSource, setSnackbarSource] = useState<SnackbarSource>("task");
   const insets = useSafeAreaInsets();
   // Read on every platform (a hook can't be conditional); used only on Android.
   const headerHeight = useHeaderHeight();
@@ -116,21 +114,12 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     confirmRegenerate,
   } = useNoteDetailMode({ note, completionRunning, saveNote, regenerate });
 
-  // One snackbar, so a new message replaces the one showing. Replacing an undo
-  // also drops its target, so a stale Αναίρεση can't fire later.
-  useEffect(() => {
-    if (!taskSnackbar.visible) return;
-    setSnackbarSource("task");
-    dismissCopySnackbar();
-    // Keyed on the snackbar's restart key: each new task message, once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskSnackbar.key]);
-
-  useEffect(() => {
-    if (!copySnackbarVisible) return;
-    setSnackbarSource("copy");
-    dismissTaskSnackbar();
-  }, [copySnackbarVisible, dismissTaskSnackbar]);
+  const snackbarSource = useNoteDetailSnackbar({
+    taskSnackbar,
+    dismissTaskSnackbar,
+    copyVisible: copySnackbarVisible,
+    dismissCopySnackbar,
+  });
 
   if (status !== "ready" || !note) {
     return (
