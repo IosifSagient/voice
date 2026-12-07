@@ -5,6 +5,9 @@ import { copyNote, type Note } from "../types/note";
 export type NoteDetailMode = "view" | "edit" | "transcript";
 
 type Options = {
+  // The route's note id. It changes under an open edit when a notification tap
+  // or a note link reuses this screen for another note.
+  noteId: string;
   note: Note | null;
   // A row mid-completion is already done in the database, and a row mid-delete
   // already gone, but both are still in the note: an edit opened now would save
@@ -23,10 +26,28 @@ type Options = {
 // NoteDetail's three modes and the two drafts behind them. Saving stays in
 // useSaveNote and regenerating in useRegenerateSummary; this hook only decides
 // when to call them and which mode follows.
-export function useNoteDetailMode({ note, taskBusy, dropUndo, saveNote, regenerate }: Options) {
+export function useNoteDetailMode({
+  noteId,
+  note,
+  taskBusy,
+  dropUndo,
+  saveNote,
+  regenerate,
+}: Options) {
   const [mode, setMode] = useState<NoteDetailMode>("view");
   const [draft, setDraft] = useState<Note | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState("");
+
+  // Another note drops both drafts in this same render, so no frame shows the
+  // old note's draft under the new id and nothing typed for it can be saved
+  // into the new note. Unsaved text is lost (spec 003, bug 1).
+  const [modeNoteId, setModeNoteId] = useState(noteId);
+  if (modeNoteId !== noteId) {
+    setModeNoteId(noteId);
+    setMode("view");
+    setDraft(null);
+    setTranscriptDraft("");
+  }
 
   const enterEdit = () => {
     if (!note || taskBusy) return;

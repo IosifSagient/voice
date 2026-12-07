@@ -87,6 +87,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     cancelTranscript,
     confirmRegenerate,
   } = useNoteDetailMode({
+    noteId: route.params.id,
     note,
     taskBusy,
     dropUndo: dismissTaskSnackbar,

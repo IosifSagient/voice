@@ -873,6 +873,88 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
   });
   afterEach(() => jest.useRealTimers());
 
+  describe("criterion 1: another note arrives while editing", () => {
+    const NOTE_A = mkNote({ id: "nA", summary: "Σημείωση Α", transcript: "Κείμενο Α" });
+    const NOTE_B = mkNote({ id: "nB", summary: "Σημείωση Β", transcript: "Κείμενο Β" });
+    // A notification tap or a note/<id> link: the same NoteDetail, a new id.
+    const showNote = (renderer: ReactTestRenderer, id: string) =>
+      act(async () => {
+        renderer.update(
+          React.createElement(NoteDetailScreen, { navigation, route: { params: { id } } } as any),
+        );
+      });
+    const renderNoteA = async () => {
+      let renderer!: ReactTestRenderer;
+      await act(async () => {
+        renderer = create(
+          React.createElement(NoteDetailScreen, {
+            navigation,
+            route: { params: { id: "nA" } },
+          } as any),
+        );
+      });
+      activeRenderers.push(renderer);
+      return renderer;
+    };
+    const savedTexts = () =>
+      mockSave.mock.calls.map(([saved]) => [(saved as Note).summary, (saved as Note).transcript]);
+
+    beforeEach(() => {
+      mockGet.mockImplementation(async (id: string) => (id === "nA" ? NOTE_A : NOTE_B));
+      mockExtractNote.mockResolvedValue({ summary: "Νέα Β", people: [], topics: [] });
+    });
+    afterEach(() => mockGet.mockReset());
+
+    it("transcript edit for A: B shows in view mode, and B's transcript edit saves B's text", async () => {
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-transcript");
+      await act(async () => {
+        renderer.root
+          .findByProps({ testID: "note-detail-transcript-input" })
+          .props.onChangeText("Κείμενο Α, διορθωμένο");
+      });
+
+      await showNote(renderer, "nB");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Σημείωση Α");
+
+      await press(renderer, "note-detail-transcript");
+      expect(
+        renderer.root.findByProps({ testID: "note-detail-transcript-input" }).props.value,
+      ).toBe("Κείμενο Β");
+      await press(renderer, "note-detail-regenerate");
+      await confirmRegenerate();
+
+      expect(savedDraft()).toMatchObject({ id: "nB", transcript: "Κείμενο Β" });
+      expect(JSON.stringify(savedTexts())).not.toContain("Κείμενο Α");
+    });
+
+    it("edit for A: B shows in view mode, and a new edit holds B's fields", async () => {
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-edit");
+      await act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: "Περίληψη" })
+          .props.onChangeText("Γραμμένο για το Α");
+      });
+
+      await showNote(renderer, "nB");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+
+      await press(renderer, "note-detail-edit");
+      expect(renderer.root.findByProps({ accessibilityLabel: "Περίληψη" }).props.value).toBe(
+        "Σημείωση Β",
+      );
+      await press(renderer, "note-detail-save");
+      expect(savedDraft()).toMatchObject({ id: "nB", summary: "Σημείωση Β" });
+      expect(JSON.stringify(savedTexts())).not.toContain("Γραμμένο για το Α");
+    });
+  });
+
   describe("criteria 2 and 3: a task's undo on offer, then an edit", () => {
     const snackbarText = (renderer: ReactTestRenderer) => {
       const { visible, message, actionLabel } = renderer.root

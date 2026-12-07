@@ -35,6 +35,7 @@ beforeEach(() => {
 
 async function renderMode(overrides: Partial<Options> = {}) {
   const options: Options = {
+    noteId: NOTE.id,
     note: NOTE,
     taskBusy: false,
     dropUndo: jest.fn(),
@@ -54,6 +55,11 @@ async function renderMode(overrides: Partial<Options> = {}) {
   activeRenderers.push(renderer);
   return {
     options,
+    // Re-renders with some options changed, as a new route param would.
+    rerender: (changes: Partial<Options>) =>
+      act(async () => {
+        renderer.update(React.createElement(Harness, { ...options, ...changes }));
+      }),
     get result(): Result {
       // Set by the harness on its first render, inside the act above.
       return latest.current as Result;
@@ -195,6 +201,38 @@ describe("useNoteDetailMode", () => {
     await act(async () => empty.result.enterEdit());
     await act(async () => empty.result.enterTranscript());
     expect(empty.options.dropUndo).not.toHaveBeenCalled();
+  });
+
+  it("another note drops edit mode and its draft", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.updateDraft((d) => ({ ...d, summary: "Για το Α" })));
+
+    await hook.rerender({ noteId: "n2", note: { ...NOTE, id: "n2" } });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
+
+    await act(async () => hook.result.saveEdit());
+    expect(hook.options.saveNote).not.toHaveBeenCalled();
+  });
+
+  it("another note drops transcript mode and its draft, even before that note loads", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterTranscript());
+    await act(async () => hook.result.setTranscriptDraft("Κείμενο για το Α"));
+
+    await hook.rerender({ noteId: "n2" });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("going back to the first note doesn't bring its old draft back", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await hook.rerender({ noteId: "n2" });
+    await hook.rerender({ noteId: NOTE.id });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
   });
 
   it("does nothing without a note", async () => {
