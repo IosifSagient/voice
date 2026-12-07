@@ -235,3 +235,25 @@ Review (2026-12-07, `/review-spec`: spec-checker, adversary, security-reviewer):
 - **What the flow caught that the implementation missed:** finding 1, the reverse tap order of bug 2,
   which the plan's tests didn't try.
 - Owner decision: fix 1 and 2 on this branch (steps 6 and 7 below); 3–5 left for a follow-up.
+
+Review fixes (2026-12-07, steps 6 and 7, one commit each, tests run red first):
+- Step 6: `useHomeCompletion`'s `isDeleting(id)` became `isAnyTaskBusy` (any row with a phase, or a
+  delete in progress), and NoteDetail disables both edits with it. Red first: «Επεξεργασία» enabled
+  while an undo's reopen was held. Step 1's `isDeleting` tests moved to it, with completion and undo
+  cases.
+- Step 7: `reopen` puts back only the reopened row (new `lib/restoreActionItem.ts`), drops the
+  `generation` counter, and calls `useNote`'s `reload` when the re-read fails or lacks the task.
+  Red first: the task missing from the screen after a star during the re-read, after a failed
+  re-read, and no error screen when the reload failed too.
+- Assertion changes in tests that existed before step 6, all where the old assertion encoded the
+  bug: `useNoteActionItems` "reopens the task and re-reads the note" compares with `toEqual` (the
+  note is now a merged copy); "drops a re-read that a newer completion overtook" became "a re-read
+  that a newer completion overtook brings back only the reopened row" (a1 now comes back, a dismissed
+  a2 still doesn't). Setup only: `editThenCompleteTask`'s harness passes `reload`.
+- Test baseline: 131 / 1577 → 132 suites / 1592 tests (+6 `restoreActionItem`, +2 net
+  `useHomeCompletion`, +3 net `useNoteActionItems`, +4 screen), on both `npx jest` and
+  `npx jest --no-cache`.
+- Left for a follow-up, as decided: review findings 3–5.
+- Still open: device verification. Add to the list: tick a task, tap «Αναίρεση», then tap
+  «Επεξεργασία» at once (it should do nothing until the row is back).
+
