@@ -341,7 +341,10 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 useRefreshOnActive, useNoteActionItems, useNotificationSettings,
                 useAgentChat, useAuth, useAppLock, useNote, useNotesList (the Notes
                 list's notes, chip snapshot, load/search/refresh and entry plan),
-                useSaveNote (NoteDetail's edit save + reminder diff)
+                useSaveNote (NoteDetail's edit save + reminder diff),
+                useNoteDetailMode (NoteDetail's view/edit/transcript mode and
+                its drafts), useNoteDetailSnackbar (NoteDetail's one snackbar,
+                newest message wins)
   /components — NoteCard, FollowUpRow, Tag, NoteEditForm, TaskRow, TaskCheckbox,
                 SummaryChips, HomeHeader, HomeSectionLabel, CompletedLink,
                 HomeEmptyState, Snackbar, PressableScale, StarButton,
@@ -355,7 +358,9 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 TextField (light-surface input, `variant="inverse"` for plum
                 screens; optional `ref` and multi-line `maxHeight`), ActionButton
                 (primary/secondary and their inverse pair),
-                ChatSendButton (Chat composer's send)
+                ChatSendButton (Chat composer's send),
+                NoteDetailView, NoteDetailEdit, NoteDetailTranscriptEdit
+                (NoteDetail's three modes)
   /services   — transcription.ts, extraction.ts, agent.ts (tool-use loop),
                 calendar.ts, calendarPrefs.ts, notifications.ts,
                 authService.ts, openaiClient.ts (Supabase proxy client),
@@ -375,7 +380,8 @@ itself never imports `expo-notifications` or `expo-calendar`.
                 starredReorder.ts (pure drag math for «Με αστέρι», worklets),
                 confirmTaskDelete.ts (the one «Διαγραφή εργασίας;» confirmation),
                 openSettingsLabel.ts (the open-settings button's text, per platform),
-                noteEntryPlan.ts (which Notes rows animate in, and their stagger)
+                noteEntryPlan.ts (which Notes rows animate in, and their stagger),
+                noteDraft.ts (NoteDetail's edit-draft updates)
   /config     — theme.ts, models.ts, prompts.ts, notifications.ts,
                 supabase.ts (project URL/anon key), recording.ts (take limit,
                 countdown start, meter poll and floor)
@@ -603,8 +609,8 @@ Known deferred:
   no timeline set.
 - `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
   `npm run typecheck` reports 0 errors. Any error is a regression.
-- `npx jest` baseline: 129 suites / 1527 tests passing, 0 failures — ground truth as of
-  2026-12-06 (after spec 001, notes data hooks); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 131 suites / 1552 tests passing, 0 failures — ground truth as of
+  2026-12-07 (after spec 002, notes detail split); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 

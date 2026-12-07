@@ -1,6 +1,6 @@
 # Spec: Split NoteDetailScreen into hooks and components
 
-**Status:** Planned
+**Status:** In progress (review pending)
 **Branch:** `refactor/notes-detail-split`
 
 ## Goal
@@ -37,22 +37,22 @@ safer and easier to change.
   `useHomeCompletion`, `useNoteActions`.
 
 ## Acceptance criteria
-- [ ] Given a note with a summary, tasks, people, topics and a transcript, when it opens, then all of
+- [x] Given a note with a summary, tasks, people, topics and a transcript, when it opens, then all of
       them and the six action rows show as before.
-- [ ] Given a note id that doesn't exist, when the screen opens, then it shows «Η σημείωση δεν
+- [x] Given a note id that doesn't exist, when the screen opens, then it shows «Η σημείωση δεν
       βρέθηκε».
-- [ ] Given view mode, when the user taps «Επεξεργασία», changes the note and taps «Αποθήκευση»,
+- [x] Given view mode, when the user taps «Επεξεργασία», changes the note and taps «Αποθήκευση»,
       then the note is saved and the screen returns to view mode.
-- [ ] Given edit mode, when the save fails, then the draft stays open with what was typed.
-- [ ] Given edit mode, when the user taps «Άκυρο», then the draft is discarded and the note is
+- [x] Given edit mode, when the save fails, then the draft stays open with what was typed.
+- [x] Given edit mode, when the user taps «Άκυρο», then the draft is discarded and the note is
       unchanged.
-- [ ] Given transcript mode, when the user confirms «Ενημέρωση», then the summary and tags update
+- [x] Given transcript mode, when the user confirms «Ενημέρωση», then the summary and tags update
       and the screen returns to view mode.
-- [ ] Given transcript mode while regenerating, then «Άκυρο» is disabled.
-- [ ] Given a task is mid-completion, then «Επεξεργασία» and «Επεξεργασία κειμένου» are disabled.
-- [ ] Given a task snackbar is showing, when the copy snackbar appears (or the other way round), then
+- [x] Given transcript mode while regenerating, then «Άκυρο» is disabled.
+- [x] Given a task is mid-completion, then «Επεξεργασία» and «Επεξεργασία κειμένου» are disabled.
+- [x] Given a task snackbar is showing, when the copy snackbar appears (or the other way round), then
       the new message replaces the old one, and the replaced «Αναίρεση» can't fire later.
-- [ ] `npm run check` passes
+- [x] `npm run check` passes
 - [ ] Verified on device (iOS dev build; Android doesn't break)
 
 ## Open questions
@@ -137,3 +137,15 @@ complete a task (undo), copy, delete; Android: edit with the keyboard open.
 - Sharing `ActionRow` with `TagFilterSheet`.
 
 ## Review notes
+Implementation notes (2026-12-07):
+- Done in the planned 7 steps, one commit each. `NoteDetailScreen.tsx` went from 537 to 236 lines;
+  no new file is over 218 (`NoteDetailView`).
+- Step 1's 8 screen tests passed against the screen before any move, as planned, and every later
+  step kept them and the 21 existing NoteDetail tests green with no assertion changed.
+- Small addition inside the planned `NoteDetailView`: the identical «Άτομα» and «Θέματα» blocks
+  share a private `TagSection` with the same keys and styles.
+- `completionRunning` is now computed before the loading return (the mode hook needs it there).
+  With no note there are no tasks, so it is `false`, as before.
+- Test baseline: 129 suites / 1527 tests → 131 / 1552 (+8 screen, +7 `noteDraft`, +10
+  `useNoteDetailMode`), on both `npx jest` and `npx jest --no-cache`.
+- Still to do: device verification (see the plan's on-device list), then `/review-spec`.
