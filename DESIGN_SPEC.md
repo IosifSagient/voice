@@ -843,9 +843,8 @@ This spec fully defines Home and the shared components, Notes and the note detai
 
 - Dark mode
 - Android design
-- Swipe actions (needs gesture-handler)
+- Swipe actions (react-native-gesture-handler is now installed, for the starred-row drag)
 - Blur or real Liquid Glass (needs expo-blur or native tabs)
 - Record as modal
-- Widget target
 - Record auto-start
 - Tab bar collapse on scroll
