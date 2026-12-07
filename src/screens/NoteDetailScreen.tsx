@@ -31,8 +31,18 @@ import { Tag } from "../components/Tag";
 import { TaskRow } from "../components/TaskRow";
 import { TextField } from "../components/TextField";
 import { noteDetailTitle } from "../lib/noteDetailTitle";
+import {
+  addActionItem,
+  addPerson,
+  addTopic,
+  removeActionItem,
+  removePerson,
+  removeTopic,
+  replaceActionItem,
+  setSummary,
+} from "../lib/noteDraft";
 import { noteTasks } from "../lib/noteTasks";
-import type { Note, ActionItem } from "../types/note";
+import type { Note } from "../types/note";
 import { copyNote } from "../types/note";
 import { colors, floatingBar, spacing, type } from "../config/theme";
 
@@ -326,40 +336,14 @@ export function NoteDetailScreen({ route, navigation }: Props) {
             <>
               <NoteEditForm
                 draft={draft}
-                onSummaryChange={(s) => updateDraft((d) => ({ ...d, summary: s }))}
-                onActionItemChange={(i, item: ActionItem) =>
-                  updateDraft((d) => {
-                    const items = [...d.action_items];
-                    items[i] = item;
-                    return { ...d, action_items: items };
-                  })
-                }
-                onActionItemDelete={(i) =>
-                  updateDraft((d) => ({
-                    ...d,
-                    action_items: d.action_items.filter((_, idx) => idx !== i),
-                  }))
-                }
-                onActionItemAdd={() =>
-                  updateDraft((d) => ({
-                    ...d,
-                    action_items: [...d.action_items, { text: "", due_date: null }],
-                  }))
-                }
-                onPersonRemove={(i) =>
-                  updateDraft((d) => ({
-                    ...d,
-                    people: d.people.filter((_, idx) => idx !== i),
-                  }))
-                }
-                onPersonAdd={(p) => updateDraft((d) => ({ ...d, people: [...d.people, p] }))}
-                onTopicRemove={(i) =>
-                  updateDraft((d) => ({
-                    ...d,
-                    topics: d.topics.filter((_, idx) => idx !== i),
-                  }))
-                }
-                onTopicAdd={(t) => updateDraft((d) => ({ ...d, topics: [...d.topics, t] }))}
+                onSummaryChange={(s) => updateDraft((d) => setSummary(d, s))}
+                onActionItemChange={(i, item) => updateDraft((d) => replaceActionItem(d, i, item))}
+                onActionItemDelete={(i) => updateDraft((d) => removeActionItem(d, i))}
+                onActionItemAdd={() => updateDraft(addActionItem)}
+                onPersonRemove={(i) => updateDraft((d) => removePerson(d, i))}
+                onPersonAdd={(p) => updateDraft((d) => addPerson(d, p))}
+                onTopicRemove={(i) => updateDraft((d) => removeTopic(d, i))}
+                onTopicAdd={(t) => updateDraft((d) => addTopic(d, t))}
               />
               <View style={styles.editActions}>
                 <ActionButton
