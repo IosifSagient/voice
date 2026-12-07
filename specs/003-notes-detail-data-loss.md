@@ -171,6 +171,24 @@ case by tapping it while A's «Ενημέρωση» is running.
   database and re-reads B, which is correct; it only reads oddly.
 - Giving NoteDetail a `getId` (the other option for bug 1), as the open question decided.
 
+### Review fixes (added 2026-12-07, after `/review-spec`; the owner asked for findings 1 and 2)
+6. **Finding 1: no edit while any task is busy.** Screen test first: tick, 800 ms, «Αναίρεση» with
+   the reopen held, then «Επεξεργασία» (and «Επεξεργασία κειμένου») must read disabled and do
+   nothing; once the reopen lands, an edit saved keeps the task open. Then `useHomeCompletion`'s
+   `isDeleting(id)` becomes `isAnyTaskBusy` (any row with a phase, or a delete in progress): with it
+   the undo of a task no longer in the note counts too. NoteDetail's `taskBusy` is that boolean.
+   Step 1's `isDeleting` tests become `isAnyTaskBusy` tests (they're this branch's own), plus undo
+   and completion cases. `isDeleting` goes, since nothing else would read it.
+7. **Finding 2: a restored task always comes back into the note.** Tests first (`lib` helper, hook,
+   screen: the adversary's star-during-re-read sequence, and a failed re-read). `reopen` stops
+   replacing the whole note with its re-read, which is why a newer write had to make it drop the
+   result; it puts back only the reopened item, from the re-read, in its stored order, and keeps
+   every other item as the screen has it. A new pure `lib/restoreActionItem.ts` does that merge.
+   With nothing left to protect, `useNoteActionItems`' `generation` counter goes. If the re-read
+   fails, or doesn't hold the task, `reopen` calls `useNote`'s `reload` (passed in by the screen):
+   the screen reloads, and if that fails too it shows the load error, so no stale note can be
+   edited. `reopen` still resolves true: the task is reopened in the database.
+
 ## Review notes
 Implementation notes (2026-12-07):
 - Done in the planned 5 steps, one commit each. Every fix step started from its failing tests, run
@@ -193,3 +211,27 @@ Implementation notes (2026-12-07):
   `useNoteDetailMode`, +4 `useNote`, +10 screen), on both `npx jest` and `npx jest --no-cache`.
 - Still open: device verification (the four Context sequences, plus a notification tap for B while
   A's «Ενημέρωση» runs).
+
+Review (2026-12-07, `/review-spec`: spec-checker, adversary, security-reviewer):
+- **Security:** no findings. No data leaves the device, no new logs, no new packages.
+- **Spec check:** every criterion, constraint and out-of-scope item met on the tested sequences;
+  only device verification open. Low: criterion 4's "no edit saved afterwards" is tested through an
+  edit save, not a regenerate (same code path).
+- **Adversary**, each reproduced with a screen test and checked against the code:
+  1. High, breaks criterion 2: «Αναίρεση» tapped first, then «Επεξεργασία» before the reopen lands.
+     The edit was enabled, because `taskBusy` only asked about tasks in the note and the task being
+     undone had already been dismissed; saving deleted the restored task and cancelled its new
+     reminder. Same through transcript edit. Not covered by the plan's tests, which used the
+     other tap order.
+  2. Medium, older than this spec: an undo whose re-read is overtaken by another write (a star or a
+     completion of another task of the note) or fails leaves the restored task open in the database
+     but missing from the note; the next edit save or regenerate deletes it.
+  3. Low (also raised by spec-checker): a save or regenerate for A that lands after the switch to B
+     closes B's open edit and drops what was typed for B; B's transcript edit shows A's regenerate
+     as running, and A's failure alert shows over B. Nothing stored is lost.
+  4. Low (also raised by spec-checker): the first render after the switch still shows A in view
+     mode, edits enabled, until `useNote`'s effect runs; a tap there edits A and saves to A.
+  5. Low, older than this spec: B's "not found" / error screen keeps A's date in the header.
+- **What the flow caught that the implementation missed:** finding 1, the reverse tap order of bug 2,
+  which the plan's tests didn't try.
+- Owner decision: fix 1 and 2 on this branch (steps 6 and 7 below); 3–5 left for a follow-up.
