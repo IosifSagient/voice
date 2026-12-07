@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-  Text,
-  Alert,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -22,25 +14,18 @@ import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
 import { useSaveNote } from "../hooks/useSaveNote";
-import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
-import { HomeSectionLabel } from "../components/HomeSectionLabel";
 import { NoteDetailEdit } from "../components/NoteDetailEdit";
+import { NoteDetailView } from "../components/NoteDetailView";
 import { NoteDetailTranscriptEdit } from "../components/NoteDetailTranscriptEdit";
-import { PressableScale } from "../components/PressableScale";
 import { Snackbar } from "../components/Snackbar";
-import { Tag } from "../components/Tag";
-import { TaskRow } from "../components/TaskRow";
 import { noteDetailTitle } from "../lib/noteDetailTitle";
 import { noteTasks } from "../lib/noteTasks";
-import { colors, floatingBar, spacing, type } from "../config/theme";
+import { colors, floatingBar, spacing } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
 
 const COPY_SNACKBAR_MS = 1800;
-
-// DESIGN_SPEC.md section 5: every touch target is at least 44pt.
-const ACTION_MIN_HEIGHT = 44;
 
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
@@ -163,95 +148,26 @@ export function NoteDetailScreen({ route, navigation }: Props) {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          {/* ── VIEW ─────────────────────────────────────────────────── */}
-          {/* DESIGN_SPEC.md Note detail: summary, Εργασίες, Άτομα, Θέματα,
-          Απομαγνητοφώνηση, actions. */}
           {mode === "view" && (
-            <>
-              {note.summary ? <Text style={styles.summary}>{note.summary}</Text> : null}
-
-              {tasks.length > 0 && (
-                <>
-                  <HomeSectionLabel title="Εργασίες" tone="default" />
-                  {tasks.map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      now={now}
-                      phase={phaseOf(task.id)}
-                      onToggle={onToggle}
-                      onDelete={onDelete}
-                      onStar={onStar}
-                      calendar={
-                        task.dueDate
-                          ? {
-                              inCalendar: task.calendarEventId !== null,
-                              onToggle: () => handleToggleCalendar(task.id, task.calendarEventId),
-                            }
-                          : undefined
-                      }
-                    />
-                  ))}
-                </>
-              )}
-
-              {note.people.length > 0 && (
-                <>
-                  <HomeSectionLabel title="Άτομα" tone="default" />
-                  <View style={styles.chips}>
-                    {note.people.map((p, i) => (
-                      <Tag key={`pe-${i}`} label={p} variant="person" />
-                    ))}
-                  </View>
-                </>
-              )}
-
-              {note.topics.length > 0 && (
-                <>
-                  <HomeSectionLabel title="Θέματα" tone="default" />
-                  <View style={styles.chips}>
-                    {note.topics.map((t, i) => (
-                      <Tag key={`to-${i}`} label={t} variant="topic" />
-                    ))}
-                  </View>
-                </>
-              )}
-
-              {note.transcript ? (
-                <>
-                  <CompletedLink
-                    label="Απομαγνητοφώνηση"
-                    expanded={showTranscript}
-                    onPress={() => setShowTranscript((shown) => !shown)}
-                  />
-                  {showTranscript ? <Text style={styles.transcript}>{note.transcript}</Text> : null}
-                </>
-              ) : null}
-
-              <View style={styles.actions}>
-                <ActionRow label="Αντιγραφή" onPress={handleCopy} />
-                <ActionRow label="Κοινοποίηση" onPress={handleShare} />
-                <ActionRow label="Αποστολή σε…" onPress={handleSendToUser} />
-                <ActionRow
-                  testID="note-detail-edit"
-                  label="Επεξεργασία"
-                  disabled={completionRunning}
-                  onPress={enterEdit}
-                />
-                <ActionRow
-                  testID="note-detail-transcript"
-                  label="Επεξεργασία κειμένου"
-                  disabled={completionRunning}
-                  onPress={enterTranscript}
-                />
-                <ActionRow
-                  testID="note-detail-delete"
-                  label="Διαγραφή"
-                  destructive
-                  onPress={handleDelete}
-                />
-              </View>
-            </>
+            <NoteDetailView
+              note={note}
+              tasks={tasks}
+              now={now}
+              phaseOf={phaseOf}
+              onTaskToggle={onToggle}
+              onTaskDelete={onDelete}
+              onTaskStar={onStar}
+              onTaskCalendarToggle={handleToggleCalendar}
+              transcriptShown={showTranscript}
+              onTranscriptToggle={() => setShowTranscript((shown) => !shown)}
+              editDisabled={completionRunning}
+              onCopy={handleCopy}
+              onShare={handleShare}
+              onSendToUser={handleSendToUser}
+              onEdit={enterEdit}
+              onEditTranscript={enterTranscript}
+              onDelete={handleDelete}
+            />
           )}
 
           {mode === "edit" && draft && (
@@ -302,36 +218,6 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   );
 }
 
-// One full-width hairline action row. Local to this screen — same convention
-// as TagFilterSheet's FilterRow.
-function ActionRow({
-  label,
-  onPress,
-  destructive = false,
-  disabled = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  destructive?: boolean;
-  disabled?: boolean;
-  testID?: string;
-}) {
-  return (
-    <PressableScale
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={disabled ? { disabled: true } : undefined}
-      onPress={onPress}
-      style={styles.actionRow}
-      contentStyle={styles.actionContent}
-    >
-      <Text style={destructive ? styles.actionDestructive : styles.actionLabel}>{label}</Text>
-    </PressableScale>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   keyboardAvoid: { flex: 1 },
@@ -346,43 +232,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: floatingBar.sideMargin,
     right: floatingBar.sideMargin,
-  },
-  summary: {
-    ...type.homeBody,
-    color: colors.text,
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  transcript: {
-    ...type.homeBody,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-  // The hairlines stay on the unscaled hit areas, as in TaskRow.
-  actions: {
-    marginTop: spacing.xl,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  actionRow: {
-    minHeight: ACTION_MIN_HEIGHT,
-    justifyContent: "center",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  actionContent: {
-    paddingVertical: spacing.md,
-  },
-  actionLabel: {
-    ...type.homeBody,
-    color: colors.text,
-  },
-  actionDestructive: {
-    ...type.button,
-    color: colors.overdue,
   },
 });
