@@ -450,6 +450,14 @@ Hard invariants — a violation is a BUG, not a style choice:
   given and hold no timers. TaskRow's `longPress={false}` hands its long press to a parent
   gesture (only `DraggableStarredRow` does this), and `move` adds the «Μετακίνηση πάνω» /
   «Μετακίνηση κάτω» actions; every other row keeps long press = delete confirmation.
+  `isDeleting(id)` is true from a confirmed delete until the row is dismissed or the delete
+  fails (wider than the `deleting` phase); only NoteDetail reads it.
+- NoteDetail never builds an edit draft or a regenerate from a note that can change under it
+  (spec 003): both edit buttons are disabled while any task is mid-completion or mid-delete
+  (`isCompleting || isDeleting`); opening either edit takes the task snackbar's «Αναίρεση» away;
+  a new route id resets `useNoteDetailMode` to view mode with no drafts; and `useNote`'s
+  `setNote` ignores a whole note for another id, so a late save or regenerate for the old
+  note never shows under the new one.
 - Chat's VoiceOver: ChatScreen announces each new assistant turn (the error turn
   included) once, through `markdownToPlainText`, by comparing the message count with
   the last one it saw: never on mount, on a re-render or for a user message. ChatBubble
@@ -609,8 +617,8 @@ Known deferred:
   no timeline set.
 - `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
   `npm run typecheck` reports 0 errors. Any error is a regression.
-- `npx jest` baseline: 131 suites / 1552 tests passing, 0 failures — ground truth as of
-  2026-12-07 (after spec 002, notes detail split); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 131 suites / 1577 tests passing, 0 failures — ground truth as of
+  2026-12-07 (after spec 003, NoteDetail data-loss fixes); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 

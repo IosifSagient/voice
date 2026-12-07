@@ -1,6 +1,6 @@
 # Spec: NoteDetail edits never delete, restore or cross-write the user's data
 
-**Status:** Planned
+**Status:** In progress (review pending)
 **Branch:** `fix/notes-detail-data-loss` (rebased onto `main` after spec 002 was merged)
 
 ## Goal
@@ -172,3 +172,24 @@ case by tapping it while A's «Ενημέρωση» is running.
 - Giving NoteDetail a `getId` (the other option for bug 1), as the open question decided.
 
 ## Review notes
+Implementation notes (2026-12-07):
+- Done in the planned 5 steps, one commit each. Every fix step started from its failing tests, run
+  red first for the reason in Context: step 1, «Επεξεργασία» enabled during the delete; step 2,
+  «Αναίρεση» still on offer after an edit opened (with that check removed, the undo ran and reopened
+  the task the save then dropped); step 3, A's transcript field and edit form still showing under
+  B; step 4, A's content shown under B after a late regenerate or save.
+- Step 3: the reset during render passed the React Compiler lint rules, so the planned fallback
+  wasn't needed.
+- Step 4, a small change from the plan: a failed load for an id the screen has left is still
+  logged (`[useNote:reload] failed`, per AGENTS.md "never swallow an error"), it just sets no error
+  status. Also added beyond the plan's list: a screen test for an edit save for A landing after the
+  switch (the plan named only the regenerate case), since `useSaveNote` re-reads and calls
+  `setNote` the same way.
+- AGENTS.md: `isDeleting`, a NoteDetail invariant bullet for the four guards, the test baseline.
+- No existing assertion changed. `useNoteDetailMode`'s harness passes `taskBusy` (renamed from
+  `completionRunning`), `noteId` and `dropUndo`, and can re-render with new options; `useNote`'s
+  harness can change the id.
+- Test baseline: 131 suites / 1552 tests → 131 / 1577 (+6 `useHomeCompletion`, +5
+  `useNoteDetailMode`, +4 `useNote`, +10 screen), on both `npx jest` and `npx jest --no-cache`.
+- Still open: device verification (the four Context sequences, plus a notification tap for B while
+  A's «Ενημέρωση» runs).
