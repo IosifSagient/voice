@@ -5,7 +5,6 @@
 spec 002 is merged)
 
 ## Goal
-<!-- Owner: suggested wording, change it freely. -->
 A user editing a note on NoteDetail never loses a task they just restored, never gets a deleted task
 back, and never has one note's transcript written into another. Today four tap sequences do exactly
 that, silently, and the user only notices later, if at all.
@@ -39,7 +38,6 @@ different note, an undo, a delete), and `updateNote` treats the draft as the who
 open rows the draft lacks and inserts items it can't match).
 
 ## Constraints
-<!-- Owner: suggested, keep / change / drop. -->
 - No db or schema change: `updateNote`'s "the draft is the whole list" rule stays. The fix is that
   NoteDetail never hands it a stale draft.
 - No new path that writes a note or schedules a reminder (`reminders` skill, hooks-only).
@@ -48,13 +46,11 @@ open rows the draft lacks and inserts items it can't match).
   explained in the plan.
 
 ## Out of scope
-<!-- Owner: suggested. -->
 - Changing how `updateNote` matches, deletes or inserts rows.
 - `useRegenerateSummary`'s raw error text in its «Σφάλμα» alert.
 - Home's own completion, undo and delete behaviour.
 
 ## Acceptance criteria
-<!-- Owner: suggested; each becomes at least one test, starting from the reproductions above. -->
 - [ ] Given NoteDetail in transcript-edit or edit mode for note A, when the screen switches to note B,
       then it shows note B in view mode, and nothing typed for A can be saved into B.
 - [ ] Given a task was just completed and its «Αναίρεση» is on offer, when the user opens edit or
@@ -68,23 +64,25 @@ open rows the draft lacks and inserts items it can't match).
 - [ ] Verified on device (each of the four sequences above; iOS dev build, Android doesn't break)
 
 ## Open questions
-<!-- Each has a recommended answer; resolve before /plan-spec. -->
+All resolved by the owner on 2026-12-07: the suggested goal, constraints, out of scope and
+acceptance criteria are accepted as written, and every recommendation below is approved.
+
 - **Bug 1, how to handle another note arriving.** (a) `useNoteDetailMode` drops its mode and drafts
   when the note id changes: small and testable, but unsaved text for A is lost without a word.
   (b) Give NoteDetail a `getId` so each note gets its own screen and A's edit stays on the back stack:
   no lost text, but it changes navigation (`App.tsx`, `linking.ts`'s comment, back behaviour after a
-  notification tap). **Recommended: (a)** now, (b) as a later navigation spec if lost drafts matter.
+  notification tap). **Resolved: (a)**; (b) stays a possible later navigation spec.
 - **Bugs 2 and 3, the undo and an open edit.** (a) Opening edit or transcript edit dismisses the task
   snackbar, so its undo can't run under a draft (the completion simply stands). (b) Keep the undo but
   disable both edit buttons while it's on offer (about 4 s of "the button doesn't work"). (c) Rebuild
-  the draft when the note changes (merging what the user typed: complex). **Recommended: (a)**; it
+  the draft when the note changes (merging what the user typed: complex). **Resolved: (a)**; it
   closes bug 3 too, since transcript edit can't start with an undo pending and tasks aren't tappable
   there.
 - **Bug 3, belt and braces.** Should `useRegenerateSummary` also save onto the latest note rather than
-  the one it captured (it would touch an existing hook)? **Recommended: no**, if (a) above is chosen;
+  the one it captured (it would touch an existing hook)? **Resolved: no**, since (a) above is chosen;
   revisit if another path can change the note during a regenerate.
 - **Bug 4, how long "a delete is running" is.** It starts at the confirmation tap, before the
-  `deleting` phase, because the write is awaited first. **Recommended:** `useHomeCompletion` exposes a
+  `deleting` phase, because the write is awaited first. **Resolved:** `useHomeCompletion` exposes a
   busy check covering the whole delete (additive), and NoteDetail disables both edits with it, the
   same way it does for a completion.
 
