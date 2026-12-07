@@ -125,9 +125,10 @@ complete a task (undo), copy, delete; Android: edit with the keyboard open.
 ### Risks
 - **Hook order:** the new hooks must run before the screen's early return (loading / not found).
 - **Transcript toggle reset:** see Open questions; `showTranscript` stays in the screen.
-- **Stale closures:** the regenerate confirmation must read the latest transcript draft and note,
-  not the ones from when the alert opened. Same as today, since it reads them when the alert's button
-  is pressed; the hook test covers it.
+- **Stale closures:** ~~the regenerate confirmation reads the latest transcript draft and note when
+  the alert's button is pressed; the hook test covers it.~~ Corrected by review: it uses the draft and
+  note from the render that opened the alert, as the old screen did, and the hook test doesn't
+  cover a change in between. Behaviour is unchanged; the resulting bug is in spec 003.
 - **Tests that search the whole tree** (`findByProps({ label: "Άκυρο" })`, `findByType(ScrollView)`)
   keep working as long as each mode renders only its own buttons and there's still one ScrollView.
 - No db, migration, stored data, reminder or widget change. No new dependencies.
@@ -148,4 +149,23 @@ Implementation notes (2026-12-07):
   With no note there are no tasks, so it is `false`, as before.
 - Test baseline: 129 suites / 1527 tests → 131 / 1552 (+8 screen, +7 `noteDraft`, +10
   `useNoteDetailMode`), on both `npx jest` and `npx jest --no-cache`.
-- Still to do: device verification (see the plan's on-device list), then `/review-spec`.
+- Still to do: device verification (see the plan's on-device list).
+
+Review (2026-12-07, `/review-spec`: spec-checker, adversary, security-reviewer):
+- **Spec check:** every criterion, constraint and out-of-scope item met; only device verification
+  open. Low: through the screen only the summary field's edit wiring is tested; the other seven
+  handlers are tested as `noteDraft` functions.
+- **Security:** no findings.
+- **Adversary:** no regression from the split. It found four data bugs that already exist on
+  `main`, in the code this spec moved, and reproduced each. They are left as they are here, because
+  this spec preserves behaviour, and moved to spec 003:
+  1. High: a notification tap for another note while NoteDetail is in transcript or edit mode keeps
+     the old note's drafts; regenerate then writes note A's transcript into note B.
+  2. High: «Αναίρεση» tapped in edit mode, then «Αποθήκευση», permanently deletes the restored task.
+  3. Medium: «Αναίρεση» while a regenerate is running; the regenerate saves the note from before the
+     undo and deletes the restored task.
+  4. Medium: «Επεξεργασία» opened during a task delete brings the deleted task back on save.
+- **What the flow caught that the implementation missed:** the stale-closure risk above was wrong
+  in the plan, and only the adversary's tests showed it.
+- Owner decision: merge spec 002 as a pure refactor after device verification; fix the four bugs in
+  spec 003.
