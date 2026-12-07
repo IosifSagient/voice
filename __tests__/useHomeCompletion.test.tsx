@@ -454,6 +454,69 @@ describe("delete", () => {
   });
 });
 
+describe("isDeleting", () => {
+  it("is true from the delete call until the row is dismissed", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    expect(hook.isDeleting("a")).toBe(false);
+
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isDeleting("a")).toBe(true);
+    expect(hook.isDeleting("b")).toBe(false);
+
+    await act(async () => write.resolve(true));
+    await advance(299);
+    expect(hook.isDeleting("a")).toBe(true);
+    await advance(1);
+    expect(actions.dismiss).toHaveBeenCalledWith("a");
+    expect(hook.isDeleting("a")).toBe(false);
+  });
+
+  it("is true while the delete waits on a mid-completion write", async () => {
+    const completion = deferred<boolean>();
+    actions.complete.mockReturnValue(completion.promise);
+    await tap(mkTask("a"));
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isDeleting("a")).toBe(true);
+    expect(actions.remove).not.toHaveBeenCalled();
+
+    await act(async () => completion.resolve(true));
+    expect(hook.isDeleting("a")).toBe(true);
+    await advance(300);
+    expect(hook.isDeleting("a")).toBe(false);
+  });
+
+  it("is false again after a failed delete", async () => {
+    actions.remove.mockResolvedValue(false);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isDeleting("a")).toBe(false);
+    expect(actions.dismiss).not.toHaveBeenCalled();
+  });
+
+  it("a repeated delete changes nothing", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isDeleting("a")).toBe(true);
+
+    await act(async () => write.resolve(true));
+    await advance(300);
+    expect(hook.isDeleting("a")).toBe(false);
+  });
+
+  it("a delete ignored while the row is being undone doesn't count", async () => {
+    const reopenWrite = deferred<boolean>();
+    actions.reopen.mockReturnValue(reopenWrite.promise);
+    await tap(mkTask("a"));
+    await pressUndo();
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(actions.remove).not.toHaveBeenCalled();
+    expect(hook.isDeleting("a")).toBe(false);
+    await act(async () => reopenWrite.resolve(true));
+  });
+});
+
 // React's scheduler also uses setTimeout, always with a delay of 0.
 const visualDelays = (spy: jest.SpyInstance) =>
   spy.mock.calls.map(([, ms]) => ms).filter((ms) => ms > 0);
@@ -496,6 +559,16 @@ describe("reduced motion", () => {
     expect(actions.dismiss).toHaveBeenCalledWith("a");
     expect(visualDelays(timers)).toEqual([]);
     timers.mockRestore();
+  });
+
+  it("isDeleting is false once the delete write resolves", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isDeleting("a")).toBe(true);
+    await act(async () => write.resolve(true));
+    expect(actions.dismiss).toHaveBeenCalledWith("a");
+    expect(hook.isDeleting("a")).toBe(false);
   });
 });
 

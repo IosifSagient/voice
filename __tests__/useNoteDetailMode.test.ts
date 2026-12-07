@@ -36,7 +36,7 @@ beforeEach(() => {
 async function renderMode(overrides: Partial<Options> = {}) {
   const options: Options = {
     note: NOTE,
-    completionRunning: false,
+    taskBusy: false,
     saveNote: jest.fn(async () => true),
     regenerate: jest.fn(async () => {}),
     ...overrides,
@@ -121,7 +121,7 @@ describe("useNoteDetailMode", () => {
   });
 
   it("neither edit mode opens while a task is mid-completion", async () => {
-    const hook = await renderMode({ completionRunning: true });
+    const hook = await renderMode({ taskBusy: true });
     await act(async () => hook.result.enterEdit());
     expect(hook.result.mode).toBe("view");
     await act(async () => hook.result.enterTranscript());

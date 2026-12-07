@@ -6,9 +6,10 @@ export type NoteDetailMode = "view" | "edit" | "transcript";
 
 type Options = {
   note: Note | null;
-  // A row mid-completion is already done in the database but still in the
-  // note, so an edit opened now would save it back as open.
-  completionRunning: boolean;
+  // A row mid-completion is already done in the database, and a row mid-delete
+  // already gone, but both are still in the note: an edit opened now would save
+  // the first back as open and the second back as new.
+  taskBusy: boolean;
   // useSaveNote's saveNote: false only when the write itself failed.
   saveNote: (draft: Note) => Promise<boolean>;
   // useRegenerateSummary's regenerate: rejects after showing its own alert.
@@ -18,13 +19,13 @@ type Options = {
 // NoteDetail's three modes and the two drafts behind them. Saving stays in
 // useSaveNote and regenerating in useRegenerateSummary; this hook only decides
 // when to call them and which mode follows.
-export function useNoteDetailMode({ note, completionRunning, saveNote, regenerate }: Options) {
+export function useNoteDetailMode({ note, taskBusy, saveNote, regenerate }: Options) {
   const [mode, setMode] = useState<NoteDetailMode>("view");
   const [draft, setDraft] = useState<Note | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState("");
 
   const enterEdit = () => {
-    if (!note || completionRunning) return;
+    if (!note || taskBusy) return;
     setDraft(copyNote(note));
     setMode("edit");
   };
@@ -47,7 +48,7 @@ export function useNoteDetailMode({ note, completionRunning, saveNote, regenerat
   };
 
   const enterTranscript = () => {
-    if (!note || completionRunning) return;
+    if (!note || taskBusy) return;
     setTranscriptDraft(note.transcript);
     setMode("transcript");
   };

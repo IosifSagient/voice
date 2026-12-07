@@ -55,6 +55,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   const {
     phaseOf,
     isCompleting,
+    isDeleting,
     onToggle,
     onDelete,
     onStar,
@@ -72,7 +73,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
   const { saveNote } = useSaveNote(setNote);
-  const completionRunning = tasks.some((task) => isCompleting(task.id));
+  const taskBusy = tasks.some((task) => isCompleting(task.id) || isDeleting(task.id));
   const {
     mode,
     draft,
@@ -85,7 +86,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     enterTranscript,
     cancelTranscript,
     confirmRegenerate,
-  } = useNoteDetailMode({ note, completionRunning, saveNote, regenerate });
+  } = useNoteDetailMode({ note, taskBusy, saveNote, regenerate });
 
   const snackbarSource = useNoteDetailSnackbar({
     taskSnackbar,
@@ -160,7 +161,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
               onTaskCalendarToggle={handleToggleCalendar}
               transcriptShown={showTranscript}
               onTranscriptToggle={() => setShowTranscript((shown) => !shown)}
-              editDisabled={completionRunning}
+              editDisabled={taskBusy}
               onCopy={handleCopy}
               onShare={handleShare}
               onSendToUser={handleSendToUser}

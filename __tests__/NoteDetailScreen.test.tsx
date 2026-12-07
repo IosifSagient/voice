@@ -851,3 +851,88 @@ describe("NoteDetailScreen — spec 002 behaviour lock", () => {
     });
   });
 });
+
+// Spec 003: an edit draft or a regenerate is never built from a note that changes
+// underneath it. Each describe starts from the tap sequence in the spec's Context.
+describe("NoteDetailScreen — spec 003: no stale drafts", () => {
+  const TASK = { id: "a1", text: "Call the plumber", due_date: null, status: "open" };
+  const withTask = (overrides: Partial<Note> = {}) =>
+    mkNote({ action_items: [{ ...TASK }], ...overrides });
+  const pressable = (renderer: ReactTestRenderer, testID: string) =>
+    renderer.root.findAllByType(PressableScale).find((node) => node.props.testID === testID)!;
+  const press = (renderer: ReactTestRenderer, testID: string) =>
+    act(async () => {
+      await renderer.root.findByProps({ testID }).props.onPress();
+    });
+  const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  const savedDraft = () => mockSave.mock.calls[mockSave.mock.calls.length - 1][0] as Note;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  describe("criterion 4: edit during a task delete", () => {
+    function deferredDelete() {
+      let resolve!: (ids: unknown) => void;
+      (notesRepository.deleteActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise((res) => {
+          resolve = res;
+        }),
+      );
+      return { resolve };
+    }
+    const startDelete = (renderer: ReactTestRenderer) =>
+      act(async () => {
+        // TaskRow is memoized, so it's found by its props rather than its type.
+        const [row] = renderer.root.findAll(
+          (node) => node.props.task?.id === "a1" && typeof node.props.onDelete === "function",
+        );
+        void row.props.onDelete(row.props.task);
+      });
+
+    it("disables both edits from the delete until the row is gone, then saves without the task", async () => {
+      mockGet.mockResolvedValue(withTask());
+      const write = deferredDelete();
+      const renderer = await renderScreen();
+
+      await startDelete(renderer);
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toEqual({ disabled: true });
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-transcript");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+
+      await act(async () => write.resolve({ calendarEventId: null, notificationId: null }));
+      await advance(300);
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+      expect(pressable(renderer, "note-detail-edit").props.accessibilityState).toBeUndefined();
+
+      mockGet.mockResolvedValue(mkNote());
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("a failed delete enables both edits again, with the task still there", async () => {
+      jest.spyOn(console, "error").mockImplementationOnce(() => {});
+      mockGet.mockResolvedValue(withTask());
+      (notesRepository.deleteActionItem as jest.Mock).mockRejectedValueOnce(new Error("locked"));
+      const renderer = await renderScreen();
+
+      await startDelete(renderer);
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toBeUndefined();
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([expect.objectContaining({ id: "a1" })]);
+    });
+  });
+});
