@@ -1,6 +1,6 @@
 # Spec: Split NoteDetailScreen into hooks and components
 
-**Status:** In progress (review pending)
+**Status:** Done
 **Branch:** `refactor/notes-detail-split`
 
 ## Goal
@@ -53,7 +53,7 @@ safer and easier to change.
 - [x] Given a task snackbar is showing, when the copy snackbar appears (or the other way round), then
       the new message replaces the old one, and the replaced «Αναίρεση» can't fire later.
 - [x] `npm run check` passes
-- [ ] Verified on device (iOS dev build; Android doesn't break)
+- [x] Verified on device (iOS dev build; Android doesn't break)
 
 ## Open questions
 All resolved by the owner on 2026-12-07 ("do the recommended"):
@@ -149,7 +149,7 @@ Implementation notes (2026-12-07):
   With no note there are no tasks, so it is `false`, as before.
 - Test baseline: 129 suites / 1527 tests → 131 / 1552 (+8 screen, +7 `noteDraft`, +10
   `useNoteDetailMode`), on both `npx jest` and `npx jest --no-cache`.
-- Still to do: device verification (see the plan's on-device list).
+- Verified on device by the owner on 2026-12-07 (the plan's on-device list).
 
 Review (2026-12-07, `/review-spec`: spec-checker, adversary, security-reviewer):
 - **Spec check:** every criterion, constraint and out-of-scope item met; only device verification
