@@ -866,6 +866,17 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
     });
   const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
   const savedDraft = () => mockSave.mock.calls[mockSave.mock.calls.length - 1][0] as Note;
+  // Taps «Ενημέρωση» without waiting for the regenerate, which a test may hold.
+  const startRegenerate = async (renderer: ReactTestRenderer) => {
+    await press(renderer, "note-detail-regenerate");
+    const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+    const confirm = (buttons as { style?: string; onPress?: () => Promise<void> }[]).find(
+      (b) => b.style === "destructive",
+    );
+    await act(async () => {
+      void confirm?.onPress?.();
+    });
+  };
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -953,6 +964,56 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
       expect(savedDraft()).toMatchObject({ id: "nB", summary: "Σημείωση Β" });
       expect(JSON.stringify(savedTexts())).not.toContain("Γραμμένο για το Α");
     });
+
+    it("a regenerate for A that lands after the switch saves to A, and B stays on screen", async () => {
+      let finishExtract!: (value: unknown) => void;
+      mockExtractNote.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishExtract = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-transcript");
+      await act(async () => {
+        renderer.root
+          .findByProps({ testID: "note-detail-transcript-input" })
+          .props.onChangeText("Κείμενο Α, διορθωμένο");
+      });
+      await startRegenerate(renderer);
+
+      await showNote(renderer, "nB");
+      await act(async () => finishExtract({ summary: "Νέα Α", people: [], topics: [] }));
+
+      expect(savedDraft()).toMatchObject({ id: "nA", transcript: "Κείμενο Α, διορθωμένο" });
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Νέα Α");
+    });
+
+    it("an edit save for A that lands after the switch saves to A, and B stays on screen", async () => {
+      let finishSave!: (value: unknown) => void;
+      mockSave.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-edit");
+      await act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: "Περίληψη" })
+          .props.onChangeText("Γραμμένο για το Α");
+      });
+      await act(async () => {
+        void renderer.root.findByProps({ testID: "note-detail-save" }).props.onPress();
+      });
+
+      await showNote(renderer, "nB");
+      await act(async () => finishSave({ removed: [], changed: [] }));
+
+      expect(savedDraft()).toMatchObject({ id: "nA", summary: "Γραμμένο για το Α" });
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Σημείωση Α");
+    });
   });
 
   describe("criteria 2 and 3: a task's undo on offer, then an edit", () => {
@@ -976,17 +1037,6 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
       );
       await advance(800);
       expect(snackbarText(renderer)).toContain("Αναίρεση");
-    };
-    // Taps «Ενημέρωση» without waiting for the regenerate, which a test may hold.
-    const startRegenerate = async (renderer: ReactTestRenderer) => {
-      await press(renderer, "note-detail-regenerate");
-      const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
-      const confirm = (buttons as { style?: string; onPress?: () => Promise<void> }[]).find(
-        (b) => b.style === "destructive",
-      );
-      await act(async () => {
-        void confirm?.onPress?.();
-      });
     };
 
     beforeEach(() => {
