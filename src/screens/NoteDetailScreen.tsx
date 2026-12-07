@@ -54,8 +54,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   // Home's completion and delete timelines, fed the way useAllTasks feeds Home.
   const {
     phaseOf,
-    isCompleting,
-    isDeleting,
+    isAnyTaskBusy,
     onToggle,
     onDelete,
     onStar,
@@ -73,7 +72,6 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
   const { saveNote } = useSaveNote(setNote);
-  const taskBusy = tasks.some((task) => isCompleting(task.id) || isDeleting(task.id));
   const {
     mode,
     draft,
@@ -89,7 +87,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteDetailMode({
     noteId: route.params.id,
     note,
-    taskBusy,
+    taskBusy: isAnyTaskBusy,
     dropUndo: dismissTaskSnackbar,
     saveNote,
     regenerate,
@@ -168,7 +166,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
               onTaskCalendarToggle={handleToggleCalendar}
               transcriptShown={showTranscript}
               onTranscriptToggle={() => setShowTranscript((shown) => !shown)}
-              editDisabled={taskBusy}
+              editDisabled={isAnyTaskBusy}
               onCopy={handleCopy}
               onShare={handleShare}
               onSendToUser={handleSendToUser}

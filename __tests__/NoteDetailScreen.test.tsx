@@ -1093,6 +1093,39 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
       expect(savedDraft().action_items).toEqual([]);
     });
 
+    it("both edits stay disabled while an undo's reopen is still running (review finding 1)", async () => {
+      let finishReopen!: () => void;
+      (notesRepository.reopenActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishReopen = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toEqual({ disabled: true });
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-transcript");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+
+      await act(async () => finishReopen());
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      expect(pressable(renderer, "note-detail-edit").props.accessibilityState).toBeUndefined();
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+    });
+
     it("an undo pressed before opening edit keeps the task open through the save", async () => {
       const renderer = await renderScreen();
       await tickAndWait(renderer);

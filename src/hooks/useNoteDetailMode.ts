@@ -10,8 +10,9 @@ type Options = {
   noteId: string;
   note: Note | null;
   // A row mid-completion is already done in the database, and a row mid-delete
-  // already gone, but both are still in the note: an edit opened now would save
-  // the first back as open and the second back as new.
+  // already gone, but both are still in the note; a row mid-undo is open again
+  // but not yet back in it. An edit opened now would save the first back as
+  // open, the second back as new, and delete the third.
   taskBusy: boolean;
   // Takes down the task snackbar and its «Αναίρεση». An undo run under an open
   // draft would reopen a task the draft doesn't hold, and saving the draft (or

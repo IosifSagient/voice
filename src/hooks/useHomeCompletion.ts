@@ -57,7 +57,7 @@ export function useHomeCompletion({
   const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
   // Rows with a delete running, from the confirmation until the row is dismissed
   // or the delete fails. Wider than the "deleting" phase, which starts only once
-  // the write has landed. Home doesn't read it.
+  // the write has landed.
   const [deletingIds, setDeletingIds] = useState<Record<string, true>>({});
   const [snackbar, setSnackbar] = useState<HomeSnackbar>({
     key: 0,
@@ -366,14 +366,15 @@ export function useHomeCompletion({
     [phases],
   );
 
-  // NoteDetail blocks its edits with this: until the row is dismissed, the
-  // deleted task is still in the note, so a draft would save it back.
-  const isDeleting = useCallback((id: string) => id in deletingIds, [deletingIds]);
+  // NoteDetail blocks its edits while any row is busy: the note on screen is
+  // about to change (a row leaving after a completion or delete, a row coming
+  // back after an undo), so a draft taken now would be stale. Home doesn't read it.
+  const isAnyTaskBusy = Object.keys(phases).length > 0 || Object.keys(deletingIds).length > 0;
 
   return {
     phaseOf,
     isCompleting,
-    isDeleting,
+    isAnyTaskBusy,
     onToggle,
     onDelete,
     onStar,
