@@ -637,3 +637,217 @@ describe("NoteDetailScreen — keyboard handling per platform", () => {
     expect(renderer.root.findByType(ScrollView).props.automaticallyAdjustKeyboardInsets).toBe(true);
   });
 });
+
+// Spec 002: behaviour the split must keep, locked against the screen before it moved.
+describe("NoteDetailScreen — spec 002 behaviour lock", () => {
+  const TASK = { id: "a1", text: "Call the plumber", due_date: null, status: "open" };
+  const fullNote = () =>
+    mkNote({
+      summary: "Να πάρω τη Μαρία",
+      transcript: "Πρέπει να πάρω τη Μαρία για το σπίτι",
+      people: ["Μαρία"],
+      topics: ["Σπίτι"],
+      action_items: [{ ...TASK }],
+    });
+  const pressableByTestID = (renderer: ReactTestRenderer, testID: string) =>
+    renderer.root.findAllByType(PressableScale).find((node) => node.props.testID === testID)!;
+  const snackbarText = (renderer: ReactTestRenderer) => {
+    const { visible, message, actionLabel } = renderer.root
+      .findByProps({ testID: "note-detail-snackbar" })
+      .findByType(Snackbar).props;
+    return visible ? [message, actionLabel].filter(Boolean).join(" | ") : "";
+  };
+  const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  it("view mode shows the summary, tasks, people, topics, the transcript on demand and six actions", async () => {
+    mockGet.mockResolvedValue(fullNote());
+    const renderer = await renderScreen();
+
+    const text = renderedText(renderer);
+    for (const shown of [
+      "Να πάρω τη Μαρία",
+      "Εργασίες",
+      "Call the plumber",
+      "Άτομα",
+      "Μαρία",
+      "Θέματα",
+      "Σπίτι",
+    ]) {
+      expect(text).toContain(shown);
+    }
+    expect(text).not.toContain("Πρέπει να πάρω τη Μαρία για το σπίτι");
+
+    await act(async () => {
+      renderer.root.findByProps({ accessibilityLabel: "Απομαγνητοφώνηση" }).props.onPress();
+    });
+    expect(renderedText(renderer)).toContain("Πρέπει να πάρω τη Μαρία για το σπίτι");
+
+    const labels = renderer.root
+      .findAllByType(PressableScale)
+      .map((node) => node.props.accessibilityLabel);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Αντιγραφή",
+        "Κοινοποίηση",
+        "Αποστολή σε…",
+        "Επεξεργασία",
+        "Επεξεργασία κειμένου",
+        "Διαγραφή",
+      ]),
+    );
+  });
+
+  it("keeps an expanded transcript expanded after a trip to edit mode and back", async () => {
+    mockGet.mockResolvedValue(fullNote());
+    const renderer = await renderScreen();
+    await act(async () => {
+      renderer.root.findByProps({ accessibilityLabel: "Απομαγνητοφώνηση" }).props.onPress();
+    });
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-edit" }).props.onPress();
+    });
+    await act(async () => {
+      renderer.root.findByProps({ label: "Άκυρο" }).props.onPress();
+    });
+
+    expect(renderedText(renderer)).toContain("Πρέπει να πάρω τη Μαρία για το σπίτι");
+  });
+
+  it("a failed save keeps what was typed in the draft", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockGet.mockResolvedValue(mkNote());
+    mockSave.mockRejectedValue(new Error("disk full"));
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-edit" }).props.onPress();
+    });
+    await act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: "Περίληψη" })
+        .props.onChangeText("Νέα περίληψη");
+    });
+    await act(async () => {
+      await renderer.root.findByProps({ testID: "note-detail-save" }).props.onPress();
+    });
+
+    expect(renderer.root.findByProps({ accessibilityLabel: "Περίληψη" }).props.value).toBe(
+      "Νέα περίληψη",
+    );
+    errorSpy.mockRestore();
+  });
+
+  it("Άκυρο throws away what was typed and shows the stored note", async () => {
+    mockGet.mockResolvedValue(mkNote({ summary: "Stored summary" }));
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-edit" }).props.onPress();
+    });
+    await act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: "Περίληψη" })
+        .props.onChangeText("Νέα περίληψη");
+    });
+    await act(async () => {
+      renderer.root.findByProps({ label: "Άκυρο" }).props.onPress();
+    });
+
+    const text = renderedText(renderer);
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(text).toContain("Stored summary");
+    expect(text).not.toContain("Νέα περίληψη");
+  });
+
+  it("regenerating updates people and topics and returns to view mode", async () => {
+    mockGet.mockResolvedValue(mkNote({ transcript: "old transcript" }));
+    mockExtractNote.mockResolvedValue({
+      summary: "new summary",
+      people: ["Νέο Πρόσωπο"],
+      topics: ["new topic"],
+      action_items: [],
+    });
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+    const renderer = await renderScreen();
+
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-transcript" }).props.onPress();
+    });
+    await act(async () => {
+      renderer.root
+        .findByProps({ testID: "note-detail-transcript-input" })
+        .props.onChangeText("new transcript");
+    });
+    await act(async () => {
+      renderer.root.findByProps({ testID: "note-detail-regenerate" }).props.onPress();
+    });
+    await confirmRegenerate();
+
+    const text = renderedText(renderer);
+    expect(text).toContain("new summary");
+    expect(text).toContain("Νέο Πρόσωπο");
+    expect(text).toContain("new topic");
+    expect(renderer.root.findAllByProps({ testID: "note-detail-regenerate" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: "note-detail-edit" }).length).toBeGreaterThan(0);
+  });
+
+  describe("with fake timers", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const tickTask = (renderer: ReactTestRenderer) =>
+      act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+
+    it("Επεξεργασία κειμένου does nothing, and reads as disabled, while a task is mid-completion", async () => {
+      mockGet.mockResolvedValueOnce(mkNote({ action_items: [{ ...TASK }] }));
+      const renderer = await renderScreen();
+      await tickTask(renderer);
+
+      const transcriptButton = () => pressableByTestID(renderer, "note-detail-transcript");
+      expect(transcriptButton().props.accessibilityState).toEqual({ disabled: true });
+      await act(async () => transcriptButton().props.onPress());
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+
+      await advance(800);
+      expect(transcriptButton().props.accessibilityState).toBeUndefined();
+    });
+
+    it("a task message replaces the copy message", async () => {
+      mockGet.mockResolvedValueOnce(mkNote({ action_items: [{ ...TASK }] }));
+      const renderer = await renderScreen();
+
+      await act(async () => {
+        await renderer.root.findByProps({ accessibilityLabel: "Αντιγραφή" }).props.onPress();
+      });
+      expect(snackbarText(renderer)).toContain("Αντιγράφηκε");
+
+      await tickTask(renderer);
+      await advance(600);
+      expect(snackbarText(renderer)).toContain("Η εργασία ολοκληρώθηκε");
+      expect(snackbarText(renderer)).not.toContain("Αντιγράφηκε");
+      expect(renderer.root.findAllByType(Snackbar)).toHaveLength(1);
+    });
+
+    it("an undo replaced by the copy message can't fire later", async () => {
+      mockGet.mockResolvedValueOnce(mkNote({ action_items: [{ ...TASK }] }));
+      const renderer = await renderScreen();
+      await tickTask(renderer);
+      await advance(800);
+      expect(snackbarText(renderer)).toContain("Αναίρεση");
+
+      await act(async () => {
+        await renderer.root.findByProps({ accessibilityLabel: "Αντιγραφή" }).props.onPress();
+      });
+      await advance(10000);
+
+      expect(renderer.root.findAllByProps({ accessibilityLabel: "Αναίρεση" })).toHaveLength(0);
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -1,0 +1,183 @@
+import * as React from "react";
+import { Alert } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { useNoteDetailMode } from "../src/hooks/useNoteDetailMode";
+import type { Note } from "../src/types/note";
+
+const NOTE: Note = {
+  id: "n1",
+  timestamp: 0,
+  transcript: "Να πάρω τον γιατρό αύριο",
+  summary: "Τηλέφωνο στον γιατρό",
+  people: ["Μαρία"],
+  topics: ["Υγεία"],
+  decisions: [],
+  action_items: [{ id: "a1", text: "Να πάρω τον γιατρό", due_date: null, status: "open" }],
+};
+
+type Options = Parameters<typeof useNoteDetailMode>[0];
+type Result = ReturnType<typeof useNoteDetailMode>;
+
+const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+
+let activeRenderers: ReactTestRenderer[] = [];
+
+afterEach(async () => {
+  await act(async () => {
+    activeRenderers.forEach((r) => r.unmount());
+  });
+  activeRenderers = [];
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+async function renderMode(overrides: Partial<Options> = {}) {
+  const options: Options = {
+    note: NOTE,
+    completionRunning: false,
+    saveNote: jest.fn(async () => true),
+    regenerate: jest.fn(async () => {}),
+    ...overrides,
+  };
+  const latest: { current: Result | null } = { current: null };
+  function Harness(props: Options) {
+    latest.current = useNoteDetailMode(props);
+    return null;
+  }
+  let renderer!: ReactTestRenderer;
+  await act(async () => {
+    renderer = create(React.createElement(Harness, options));
+  });
+  activeRenderers.push(renderer);
+  return {
+    options,
+    get result(): Result {
+      // Set by the harness on its first render, inside the act above.
+      return latest.current as Result;
+    },
+  };
+}
+
+async function pressConfirm() {
+  const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+  const confirm = (buttons as { style?: string; onPress?: () => Promise<void> }[]).find(
+    (b) => b.style === "destructive",
+  );
+  await act(async () => {
+    await confirm?.onPress?.();
+  });
+}
+
+describe("useNoteDetailMode", () => {
+  it("starts in view mode with no drafts", async () => {
+    const hook = await renderMode();
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("enterEdit opens a copy of the note, and updateDraft changes the copy only", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    expect(hook.result.mode).toBe("edit");
+    expect(hook.result.draft).toEqual(NOTE);
+
+    await act(async () => hook.result.updateDraft((d) => ({ ...d, summary: "Νέα περίληψη" })));
+    expect(hook.result.draft?.summary).toBe("Νέα περίληψη");
+    expect(NOTE.summary).toBe("Τηλέφωνο στον γιατρό");
+  });
+
+  it("saveEdit returns to view mode when the save succeeds", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.updateDraft((d) => ({ ...d, summary: "Νέα περίληψη" })));
+    await act(async () => hook.result.saveEdit());
+
+    expect(hook.options.saveNote).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: "Νέα περίληψη" }),
+    );
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
+  });
+
+  it("saveEdit keeps edit mode and the typed draft when the save fails", async () => {
+    const hook = await renderMode({ saveNote: jest.fn(async () => false) });
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.updateDraft((d) => ({ ...d, summary: "Νέα περίληψη" })));
+    await act(async () => hook.result.saveEdit());
+
+    expect(hook.result.mode).toBe("edit");
+    expect(hook.result.draft?.summary).toBe("Νέα περίληψη");
+  });
+
+  it("cancelEdit drops the draft and returns to view mode", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.cancelEdit());
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
+  });
+
+  it("neither edit mode opens while a task is mid-completion", async () => {
+    const hook = await renderMode({ completionRunning: true });
+    await act(async () => hook.result.enterEdit());
+    expect(hook.result.mode).toBe("view");
+    await act(async () => hook.result.enterTranscript());
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("enterTranscript starts from the stored transcript, and cancelTranscript clears it", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterTranscript());
+    expect(hook.result.mode).toBe("transcript");
+    expect(hook.result.transcriptDraft).toBe("Να πάρω τον γιατρό αύριο");
+
+    await act(async () => hook.result.cancelTranscript());
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("confirmRegenerate asks first, then regenerates the edited transcript and returns to view", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterTranscript());
+    await act(async () => hook.result.setTranscriptDraft("Να πάρω τον γιατρό μεθαύριο"));
+    await act(async () => hook.result.confirmRegenerate());
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      "Ενημέρωση περίληψης",
+      expect.any(String),
+      expect.any(Array),
+    );
+    expect(hook.options.regenerate).not.toHaveBeenCalled();
+
+    await pressConfirm();
+    expect(hook.options.regenerate).toHaveBeenCalledWith("Να πάρω τον γιατρό μεθαύριο");
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("a failed regenerate keeps transcript mode and the edited text", async () => {
+    const hook = await renderMode({
+      regenerate: jest.fn(async () => {
+        throw new Error("network down");
+      }),
+    });
+    await act(async () => hook.result.enterTranscript());
+    await act(async () => hook.result.setTranscriptDraft("Να πάρω τον γιατρό μεθαύριο"));
+    await act(async () => hook.result.confirmRegenerate());
+    await pressConfirm();
+
+    expect(hook.result.mode).toBe("transcript");
+    expect(hook.result.transcriptDraft).toBe("Να πάρω τον γιατρό μεθαύριο");
+  });
+
+  it("does nothing without a note", async () => {
+    const hook = await renderMode({ note: null });
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.enterTranscript());
+    expect(hook.result.mode).toBe("view");
+  });
+});
