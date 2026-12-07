@@ -15,6 +15,7 @@ import type { RootStackParamList } from "../../App";
 import { useCalendarToggle } from "../hooks/useCalendarToggle";
 import { useHomeCompletion } from "../hooks/useHomeCompletion";
 import { useNote } from "../hooks/useNote";
+import { useNoteDetailMode } from "../hooks/useNoteDetailMode";
 import { useRegenerateSummary } from "../hooks/useRegenerateSummary";
 import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
@@ -42,12 +43,9 @@ import {
   setSummary,
 } from "../lib/noteDraft";
 import { noteTasks } from "../lib/noteTasks";
-import type { Note } from "../types/note";
-import { copyNote } from "../types/note";
 import { colors, floatingBar, spacing, type } from "../config/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NoteDetail">;
-type Mode = "view" | "edit" | "transcript";
 // Which message the one bottom snackbar is showing: the newest wins.
 type SnackbarSource = "task" | "copy";
 
@@ -59,9 +57,6 @@ const TRANSCRIPT_MIN_HEIGHT = 220;
 
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
-  const [mode, setMode] = useState<Mode>("view");
-  const [draft, setDraft] = useState<Note | null>(null);
-  const [transcriptDraft, setTranscriptDraft] = useState("");
   const [showTranscript, setShowTranscript] = useState(false);
   const [snackbarSource, setSnackbarSource] = useState<SnackbarSource>("task");
   const insets = useSafeAreaInsets();
@@ -106,6 +101,20 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
   const { saveNote } = useSaveNote(setNote);
+  const completionRunning = tasks.some((task) => isCompleting(task.id));
+  const {
+    mode,
+    draft,
+    transcriptDraft,
+    setTranscriptDraft,
+    updateDraft,
+    enterEdit,
+    saveEdit,
+    cancelEdit,
+    enterTranscript,
+    cancelTranscript,
+    confirmRegenerate,
+  } = useNoteDetailMode({ note, completionRunning, saveNote, regenerate });
 
   // One snackbar, so a new message replaces the one showing. Replacing an undo
   // also drops its target, so a stale Αναίρεση can't fire later.
@@ -140,33 +149,6 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  // A row mid-completion is already done in the database but still in the
-  // note, so an edit opened now would save it back as open.
-  const completionRunning = tasks.some((task) => isCompleting(task.id));
-
-  const enterEdit = () => {
-    if (completionRunning) return;
-    setDraft(copyNote(note));
-    setMode("edit");
-  };
-
-  const saveEdit = async () => {
-    if (!draft) return;
-    // A failed write keeps the draft open, so nothing typed is lost.
-    if (!(await saveNote(draft))) return;
-    setDraft(null);
-    setMode("view");
-  };
-
-  const cancelEdit = () => {
-    setDraft(null);
-    setMode("view");
-  };
-
-  const updateDraft = (updater: (d: Note) => Note) => {
-    setDraft((prev) => (prev ? updater(prev) : null));
-  };
-
   const handleDelete = () => {
     Alert.alert("Διαγραφή σημείωσης;", undefined, [
       { text: "Άκυρο", style: "cancel" },
@@ -178,40 +160,6 @@ export function NoteDetailScreen({ route, navigation }: Props) {
         },
       },
     ]);
-  };
-
-  const enterTranscript = () => {
-    if (completionRunning) return;
-    setTranscriptDraft(note.transcript);
-    setMode("transcript");
-  };
-
-  const cancelTranscript = () => {
-    setTranscriptDraft("");
-    setMode("view");
-  };
-
-  const handleRegenerate = () => {
-    Alert.alert(
-      "Ενημέρωση περίληψης",
-      "Η περίληψη και οι ετικέτες θα ενημερωθούν από το νέο κείμενο. Οι εργασίες δεν επηρεάζονται. Συνέχεια;",
-      [
-        { text: "Άκυρο", style: "cancel" },
-        {
-          text: "Ενημέρωση",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await regenerate(transcriptDraft);
-              setTranscriptDraft("");
-              setMode("view");
-            } catch {
-              // Alert already shown by useRegenerateSummary
-            }
-          },
-        },
-      ],
-    );
   };
 
   // automaticallyAdjustKeyboardInsets is iOS-only, and an edge-to-edge Android
@@ -382,7 +330,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
                   label="Ενημέρωση περίληψης"
                   variant="primary"
                   loading={regenerating}
-                  onPress={handleRegenerate}
+                  onPress={confirmRegenerate}
                 />
                 <ActionButton
                   label="Άκυρο"

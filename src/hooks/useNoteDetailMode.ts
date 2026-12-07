@@ -1,0 +1,97 @@
+import { useState } from "react";
+import { Alert } from "react-native";
+import { copyNote, type Note } from "../types/note";
+
+export type NoteDetailMode = "view" | "edit" | "transcript";
+
+type Options = {
+  note: Note | null;
+  // A row mid-completion is already done in the database but still in the
+  // note, so an edit opened now would save it back as open.
+  completionRunning: boolean;
+  // useSaveNote's saveNote: false only when the write itself failed.
+  saveNote: (draft: Note) => Promise<boolean>;
+  // useRegenerateSummary's regenerate: rejects after showing its own alert.
+  regenerate: (transcript: string) => Promise<void>;
+};
+
+// NoteDetail's three modes and the two drafts behind them. Saving stays in
+// useSaveNote and regenerating in useRegenerateSummary; this hook only decides
+// when to call them and which mode follows.
+export function useNoteDetailMode({ note, completionRunning, saveNote, regenerate }: Options) {
+  const [mode, setMode] = useState<NoteDetailMode>("view");
+  const [draft, setDraft] = useState<Note | null>(null);
+  const [transcriptDraft, setTranscriptDraft] = useState("");
+
+  const enterEdit = () => {
+    if (!note || completionRunning) return;
+    setDraft(copyNote(note));
+    setMode("edit");
+  };
+
+  const saveEdit = async () => {
+    if (!draft) return;
+    // A failed write keeps the draft open, so nothing typed is lost.
+    if (!(await saveNote(draft))) return;
+    setDraft(null);
+    setMode("view");
+  };
+
+  const cancelEdit = () => {
+    setDraft(null);
+    setMode("view");
+  };
+
+  const updateDraft = (updater: (d: Note) => Note) => {
+    setDraft((prev) => (prev ? updater(prev) : null));
+  };
+
+  const enterTranscript = () => {
+    if (!note || completionRunning) return;
+    setTranscriptDraft(note.transcript);
+    setMode("transcript");
+  };
+
+  const cancelTranscript = () => {
+    setTranscriptDraft("");
+    setMode("view");
+  };
+
+  const confirmRegenerate = () => {
+    Alert.alert(
+      "Ενημέρωση περίληψης",
+      "Η περίληψη και οι ετικέτες θα ενημερωθούν από το νέο κείμενο. Οι εργασίες δεν επηρεάζονται. Συνέχεια;",
+      [
+        { text: "Άκυρο", style: "cancel" },
+        {
+          text: "Ενημέρωση",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await regenerate(transcriptDraft);
+              setTranscriptDraft("");
+              setMode("view");
+            } catch {
+              // useRegenerateSummary has already shown the alert; staying in
+              // transcript mode keeps the edited text for another try.
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  return {
+    mode,
+    draft,
+    transcriptDraft,
+    setTranscriptDraft,
+    updateDraft,
+    enterEdit,
+    saveEdit,
+    cancelEdit,
+    enterTranscript,
+    cancelTranscript,
+    confirmRegenerate,
+  };
+}
