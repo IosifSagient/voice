@@ -52,10 +52,11 @@ function mkNote(actionItems: ActionItem[]): Note {
 async function renderUseNoteActionItems(initialNote: Note) {
   let hookResult!: ReturnType<typeof useNoteActionItems>;
   let currentNote!: Note | null;
+  const reload = jest.fn(async () => {});
   function TestComponent() {
     const [note, setNote] = React.useState<Note | null>(initialNote);
     currentNote = note;
-    hookResult = useNoteActionItems(note, setNote);
+    hookResult = useNoteActionItems(note, setNote, reload);
     return null;
   }
   await act(async () => {
@@ -64,6 +65,7 @@ async function renderUseNoteActionItems(initialNote: Note) {
   return {
     getResult: () => hookResult,
     getNote: () => currentNote,
+    reload,
   };
 }
 
@@ -172,7 +174,7 @@ describe("useNoteActionItems — reopen", () => {
     expect(ok).toBe(true);
     expect(mockReopen).toHaveBeenCalledWith("a1");
     expect(mockGet).toHaveBeenCalledWith("n1");
-    expect(getNote()).toBe(fresh);
+    expect(getNote()).toEqual(fresh);
   });
 
   it("resolves false without re-reading when the reopen write fails", async () => {
@@ -190,12 +192,12 @@ describe("useNoteActionItems — reopen", () => {
     errorSpy.mockRestore();
   });
 
-  it("drops a re-read that a newer completion overtook", async () => {
+  it("a re-read that a newer completion overtook brings back only the reopened row", async () => {
     mockGetTasksWithDueDates.mockResolvedValueOnce([]);
     let resolveGet!: (note: Note) => void;
     mockGet.mockReturnValueOnce(new Promise<Note>((resolve) => (resolveGet = resolve)));
     const start = mkNote([{ id: "a2", text: "second", due_date: null }]);
-    const { getResult, getNote } = await renderUseNoteActionItems(start);
+    const { getResult, getNote, reload } = await renderUseNoteActionItems(start);
 
     let reopening!: Promise<boolean>;
     await act(async () => {
@@ -204,9 +206,42 @@ describe("useNoteActionItems — reopen", () => {
     });
     await act(async () => {
       await getResult().complete(mkTask("a2"));
+      getResult().dismiss("a2");
     });
+    let ok!: boolean;
     await act(async () => {
       // Read before a2's completion landed, so it still has a2 open.
+      resolveGet(
+        mkNote([
+          { id: "a1", text: "first", due_date: null },
+          { id: "a2", text: "second", due_date: null },
+        ]),
+      );
+      ok = await reopening;
+    });
+
+    expect(ok).toBe(true);
+    expect(getNote()!.action_items.map((it) => it.id)).toEqual(["a1"]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("keeps a star given while the re-read ran", async () => {
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    let resolveGet!: (note: Note) => void;
+    mockGet.mockReturnValueOnce(new Promise<Note>((resolve) => (resolveGet = resolve)));
+    const { getResult, getNote } = await renderUseNoteActionItems(
+      mkNote([{ id: "a2", text: "second", due_date: null }]),
+    );
+
+    let reopening!: Promise<boolean>;
+    await act(async () => {
+      reopening = getResult().reopen("a1");
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await getResult().star(mkTask("a2"), true);
+    });
+    await act(async () => {
       resolveGet(
         mkNote([
           { id: "a1", text: "first", due_date: null },
@@ -216,7 +251,44 @@ describe("useNoteActionItems — reopen", () => {
       await reopening;
     });
 
+    expect(getNote()!.action_items).toEqual([
+      { id: "a1", text: "first", due_date: null },
+      { id: "a2", text: "second", due_date: null, starred: true },
+    ]);
+  });
+
+  it("reloads the note when the re-read fails, and still resolves true", async () => {
+    const errorSpy = silenceErrors();
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    const failure = new Error("db busy");
+    mockGet.mockRejectedValueOnce(failure);
+    const start = mkNote([]);
+    const { getResult, getNote, reload } = await renderUseNoteActionItems(start);
+
+    let ok!: boolean;
+    await act(async () => {
+      ok = await getResult().reopen("a1");
+    });
+
+    expect(ok).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith(
+      "[useNoteActionItems:reopen] failed to re-read the note",
+      failure,
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
     expect(getNote()).toBe(start);
+    errorSpy.mockRestore();
+  });
+
+  it("reloads the note when the re-read doesn't hold the reopened task", async () => {
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    mockGet.mockResolvedValueOnce(mkNote([]));
+    const { getResult, reload } = await renderUseNoteActionItems(mkNote([]));
+
+    await act(async () => {
+      await getResult().reopen("a1");
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

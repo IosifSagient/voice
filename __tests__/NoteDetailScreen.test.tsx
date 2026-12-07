@@ -1141,6 +1141,82 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
     });
   });
 
+  describe("review finding 2: an undo's task always comes back into the note", () => {
+    const SECOND = { id: "a2", text: "Buy milk", due_date: null, status: "open" };
+    const bothTasks = () => mkNote({ action_items: [{ ...TASK }, { ...SECOND }] });
+    const undoAfterTick = async (renderer: ReactTestRenderer) => {
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+    };
+
+    it("a star on another task during the undo's re-read keeps both, and a save keeps both", async () => {
+      let finishRead!: (note: Note) => void;
+      mockGet.mockReset();
+      mockGet.mockResolvedValueOnce(bothTasks()).mockReturnValueOnce(
+        new Promise<Note>((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+
+      await act(async () => {
+        const [row] = renderer.root.findAll(
+          (node) => node.props.task?.id === "a2" && typeof node.props.onStar === "function",
+        );
+        await row.props.onStar(row.props.task);
+      });
+      await act(async () => finishRead(bothTasks()));
+      expect(renderedText(renderer)).toContain("Call the plumber");
+
+      mockGet.mockResolvedValue(bothTasks());
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+        expect.objectContaining({ id: "a2", starred: true }),
+      ]);
+    });
+
+    it("a failed re-read reloads the note, so the task is back before any edit", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockReset();
+      mockGet
+        .mockResolvedValueOnce(withTask())
+        .mockRejectedValueOnce(new Error("db busy"))
+        .mockResolvedValue(withTask());
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+      errorSpy.mockRestore();
+    });
+
+    it("when the reload fails too, the load error shows and nothing can be edited", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockReset();
+      mockGet.mockResolvedValueOnce(withTask()).mockRejectedValue(new Error("db busy"));
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+
+      expect(renderedText(renderer)).toContain("Δεν φορτώθηκε η σημείωση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-edit" })).toHaveLength(0);
+      expect(mockSave).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+  });
+
   describe("criterion 4: edit during a task delete", () => {
     function deferredDelete() {
       let resolve!: (ids: unknown) => void;

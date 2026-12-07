@@ -71,7 +71,7 @@ async function renderNoteDetailHooks(id: string) {
   function TestComponent() {
     const note = useNote(id);
     const save = useSaveNote(note.setNote);
-    const items = useNoteActionItems(note.note, note.setNote);
+    const items = useNoteActionItems(note.note, note.setNote, note.reload);
     result = { ...note, ...save, ...items };
     return null;
   }

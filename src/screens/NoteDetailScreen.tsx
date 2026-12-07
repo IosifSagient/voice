@@ -50,7 +50,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   // Must be called before the early return so the hooks run unconditionally.
   const { regenerating, regenerate } = useRegenerateSummary(note, setNote);
   const handleToggleCalendar = useCalendarToggle(note, setNote);
-  const { complete, reopen, remove, dismiss, star } = useNoteActionItems(note, setNote);
+  const { complete, reopen, remove, dismiss, star } = useNoteActionItems(note, setNote, reload);
   // Home's completion and delete timelines, fed the way useAllTasks feeds Home.
   const {
     phaseOf,
