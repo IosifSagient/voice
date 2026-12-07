@@ -22,27 +22,16 @@ import { useNoteActionItems } from "../hooks/useNoteActionItems";
 import { useNoteActions } from "../hooks/useNoteActions";
 import { useDeleteNote } from "../hooks/useDeleteNote";
 import { useSaveNote } from "../hooks/useSaveNote";
-import { ActionButton } from "../components/ActionButton";
 import { CompletedLink } from "../components/CompletedLink";
 import { HomeEmptyState } from "../components/HomeEmptyState";
 import { HomeSectionLabel } from "../components/HomeSectionLabel";
-import { NoteEditForm } from "../components/NoteEditForm";
+import { NoteDetailEdit } from "../components/NoteDetailEdit";
+import { NoteDetailTranscriptEdit } from "../components/NoteDetailTranscriptEdit";
 import { PressableScale } from "../components/PressableScale";
 import { Snackbar } from "../components/Snackbar";
 import { Tag } from "../components/Tag";
 import { TaskRow } from "../components/TaskRow";
-import { TextField } from "../components/TextField";
 import { noteDetailTitle } from "../lib/noteDetailTitle";
-import {
-  addActionItem,
-  addPerson,
-  addTopic,
-  removeActionItem,
-  removePerson,
-  removeTopic,
-  replaceActionItem,
-  setSummary,
-} from "../lib/noteDraft";
 import { noteTasks } from "../lib/noteTasks";
 import { colors, floatingBar, spacing, type } from "../config/theme";
 
@@ -52,7 +41,6 @@ const COPY_SNACKBAR_MS = 1800;
 
 // DESIGN_SPEC.md section 5: every touch target is at least 44pt.
 const ACTION_MIN_HEIGHT = 44;
-const TRANSCRIPT_MIN_HEIGHT = 220;
 
 export function NoteDetailScreen({ route, navigation }: Props) {
   const { note, setNote, status, reload } = useNote(route.params.id);
@@ -266,69 +254,23 @@ export function NoteDetailScreen({ route, navigation }: Props) {
             </>
           )}
 
-          {/* ── EDIT ─────────────────────────────────────────────────── */}
-          {/* DESIGN_SPEC.md Note detail, edit mode: no card; buttons stacked so the
-          labels fit at the largest Dynamic Type. */}
           {mode === "edit" && draft && (
-            <>
-              <NoteEditForm
-                draft={draft}
-                onSummaryChange={(s) => updateDraft((d) => setSummary(d, s))}
-                onActionItemChange={(i, item) => updateDraft((d) => replaceActionItem(d, i, item))}
-                onActionItemDelete={(i) => updateDraft((d) => removeActionItem(d, i))}
-                onActionItemAdd={() => updateDraft(addActionItem)}
-                onPersonRemove={(i) => updateDraft((d) => removePerson(d, i))}
-                onPersonAdd={(p) => updateDraft((d) => addPerson(d, p))}
-                onTopicRemove={(i) => updateDraft((d) => removeTopic(d, i))}
-                onTopicAdd={(t) => updateDraft((d) => addTopic(d, t))}
-              />
-              <View style={styles.editActions}>
-                <ActionButton
-                  testID="note-detail-save"
-                  label="Αποθήκευση"
-                  variant="primary"
-                  onPress={saveEdit}
-                />
-                <ActionButton label="Άκυρο" variant="secondary" onPress={cancelEdit} />
-              </View>
-            </>
+            <NoteDetailEdit
+              draft={draft}
+              onChange={updateDraft}
+              onSave={saveEdit}
+              onCancel={cancelEdit}
+            />
           )}
 
-          {/* ── TRANSCRIPT RE-GENERATE ───────────────────────────────── */}
-          {/* DESIGN_SPEC.md Note detail, transcript-edit mode. Άκυρο is disabled
-          while regenerating, since it can't stop the save already running. */}
           {mode === "transcript" && (
-            <>
-              <HomeSectionLabel title="Επεξεργασία απομαγνητοφώνησης" tone="default" />
-              <TextField
-                testID="note-detail-transcript-input"
-                accessibilityLabel="Απομαγνητοφώνηση"
-                value={transcriptDraft}
-                onChangeText={setTranscriptDraft}
-                multiline
-                minHeight={TRANSCRIPT_MIN_HEIGHT}
-                placeholder="Κείμενο απομαγνητοφώνησης…"
-                style={styles.transcriptField}
-              />
-              <Text style={styles.transcriptWarning}>
-                Θα ενημερωθούν μόνο η περίληψη και οι ετικέτες. Οι εργασίες παραμένουν όπως είναι.
-              </Text>
-              <View style={styles.editActions}>
-                <ActionButton
-                  testID="note-detail-regenerate"
-                  label="Ενημέρωση περίληψης"
-                  variant="primary"
-                  loading={regenerating}
-                  onPress={confirmRegenerate}
-                />
-                <ActionButton
-                  label="Άκυρο"
-                  variant="secondary"
-                  disabled={regenerating}
-                  onPress={cancelTranscript}
-                />
-              </View>
-            </>
+            <NoteDetailTranscriptEdit
+              value={transcriptDraft}
+              onChangeText={setTranscriptDraft}
+              regenerating={regenerating}
+              onRegenerate={confirmRegenerate}
+              onCancel={cancelTranscript}
+            />
           )}
         </ScrollView>,
       )}
@@ -442,17 +384,5 @@ const styles = StyleSheet.create({
   actionDestructive: {
     ...type.button,
     color: colors.overdue,
-  },
-  editActions: {
-    marginTop: spacing.xl,
-    gap: spacing.sm,
-  },
-  transcriptField: {
-    marginTop: spacing.xs,
-  },
-  transcriptWarning: {
-    ...type.homeMeta,
-    color: colors.textMuted,
-    marginTop: spacing.md,
   },
 });
