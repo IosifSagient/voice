@@ -257,3 +257,24 @@ Review fixes (2026-12-07, steps 6 and 7, one commit each, tests run red first):
 - Still open: device verification. Add to the list: tick a task, tap «Αναίρεση», then tap
   «Επεξεργασία» at once (it should do nothing until the row is back).
 
+
+Second review (2026-12-07, `/review-spec` after steps 6 and 7): **not passed, do not merge yet.**
+- **Security:** no findings.
+- **Must fix 1 (spec-checker + adversary, reproduced):** an «Αναίρεση» on note A whose re-read lands
+  after note B has loaded puts A's task into B. `reopen` writes through an updater
+  (`setNote(prev => restoreActionItem(prev, freshA, id))`) and `useNote.setNote` lets every
+  updater through, so `prev` is B. Saving an edit or regenerate of B then inserts the task under B
+  (`updateNote` can't match it). Breaks criterion 1; step 7 reopened what step 4 had closed.
+  Fix direction: in `reopen`, restore only when `prev.id === fresh.id`.
+- **Must fix 2 (adversary, reproduced):** same sequence, but A's re-read fails or lacks the task:
+  `reopen` calls the `reload` it captured (A's). `reload` sets status "loading" before its id
+  check, then returns early because the screen is on B, so B stays blank with no retry. Fix
+  direction: `reopen` reloads only when the screen still shows the re-read note, and `reload`
+  checks the id before touching status (or sets "loading" only for the current id).
+- Low: an undo for A tapped after B fully loaded (A's snackbar carried over) makes B reload and
+  flash blank; no data touched. Low: the plan's Files list still says `useNoteActionItems` is
+  unchanged (step 7 changed it).
+- Next: step 8 for the two must-fixes, failing tests first (the adversary's repro: hold
+  `reopenActionItem`, render `nA`, tick, 800 ms, «Αναίρεση», re-render `nB`, resolve; expect B has
+  no `a1` and an edit save of B has no `a1`; and the failing-re-read variant, expect B's summary
+  still shows), then `npm run check`, a short re-review, push, PR, merge after CI and device check.
