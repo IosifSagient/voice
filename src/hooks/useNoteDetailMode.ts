@@ -10,6 +10,10 @@ type Options = {
   // already gone, but both are still in the note: an edit opened now would save
   // the first back as open and the second back as new.
   taskBusy: boolean;
+  // Takes down the task snackbar and its «Αναίρεση». An undo run under an open
+  // draft would reopen a task the draft doesn't hold, and saving the draft (or
+  // the regenerate's note) would then delete it.
+  dropUndo: () => void;
   // useSaveNote's saveNote: false only when the write itself failed.
   saveNote: (draft: Note) => Promise<boolean>;
   // useRegenerateSummary's regenerate: rejects after showing its own alert.
@@ -19,13 +23,14 @@ type Options = {
 // NoteDetail's three modes and the two drafts behind them. Saving stays in
 // useSaveNote and regenerating in useRegenerateSummary; this hook only decides
 // when to call them and which mode follows.
-export function useNoteDetailMode({ note, taskBusy, saveNote, regenerate }: Options) {
+export function useNoteDetailMode({ note, taskBusy, dropUndo, saveNote, regenerate }: Options) {
   const [mode, setMode] = useState<NoteDetailMode>("view");
   const [draft, setDraft] = useState<Note | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState("");
 
   const enterEdit = () => {
     if (!note || taskBusy) return;
+    dropUndo();
     setDraft(copyNote(note));
     setMode("edit");
   };
@@ -49,6 +54,7 @@ export function useNoteDetailMode({ note, taskBusy, saveNote, regenerate }: Opti
 
   const enterTranscript = () => {
     if (!note || taskBusy) return;
+    dropUndo();
     setTranscriptDraft(note.transcript);
     setMode("transcript");
   };

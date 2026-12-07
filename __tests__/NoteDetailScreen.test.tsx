@@ -873,6 +873,109 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
   });
   afterEach(() => jest.useRealTimers());
 
+  describe("criteria 2 and 3: a task's undo on offer, then an edit", () => {
+    const snackbarText = (renderer: ReactTestRenderer) => {
+      const { visible, message, actionLabel } = renderer.root
+        .findByProps({ testID: "note-detail-snackbar" })
+        .findByType(Snackbar).props;
+      return visible ? [message, actionLabel].filter(Boolean).join(" | ") : "";
+    };
+    // Presses «Αναίρεση» if any is still on screen: today's bug sequence does.
+    const pressAnyUndo = async (renderer: ReactTestRenderer) => {
+      for (const button of renderer.root.findAllByProps({ accessibilityLabel: "Αναίρεση" })) {
+        await act(async () => {
+          await button.props.onPress?.();
+        });
+      }
+    };
+    const tickAndWait = async (renderer: ReactTestRenderer) => {
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      expect(snackbarText(renderer)).toContain("Αναίρεση");
+    };
+    // Taps «Ενημέρωση» without waiting for the regenerate, which a test may hold.
+    const startRegenerate = async (renderer: ReactTestRenderer) => {
+      await press(renderer, "note-detail-regenerate");
+      const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+      const confirm = (buttons as { style?: string; onPress?: () => Promise<void> }[]).find(
+        (b) => b.style === "destructive",
+      );
+      await act(async () => {
+        void confirm?.onPress?.();
+      });
+    };
+
+    beforeEach(() => {
+      // The undo's re-read brings the reopened task back, as the database would.
+      mockGet.mockResolvedValue(withTask());
+      mockExtractNote.mockResolvedValue({ summary: "Νέα περίληψη", people: [], topics: [] });
+    });
+
+    it("opening edit takes the undo away, so saving leaves the task done (bug 2)", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-edit");
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await press(renderer, "note-detail-save");
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("opening transcript edit takes the undo away, so the regenerate leaves the task done", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-transcript");
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await startRegenerate(renderer);
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+      expect(savedDraft().summary).toBe("Νέα περίληψη");
+    });
+
+    it("no undo can run while a regenerate is running (bug 3)", async () => {
+      let finishExtract!: (value: unknown) => void;
+      mockExtractNote.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishExtract = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-transcript");
+      await startRegenerate(renderer);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await act(async () => finishExtract({ summary: "Νέα περίληψη", people: [], topics: [] }));
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("an undo pressed before opening edit keeps the task open through the save", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+      await pressAnyUndo(renderer);
+      expect(notesRepository.reopenActionItem).toHaveBeenCalledWith("a1");
+      expect(renderedText(renderer)).toContain("Call the plumber");
+
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+    });
+  });
+
   describe("criterion 4: edit during a task delete", () => {
     function deferredDelete() {
       let resolve!: (ids: unknown) => void;

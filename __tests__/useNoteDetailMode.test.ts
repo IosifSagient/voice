@@ -37,6 +37,7 @@ async function renderMode(overrides: Partial<Options> = {}) {
   const options: Options = {
     note: NOTE,
     taskBusy: false,
+    dropUndo: jest.fn(),
     saveNote: jest.fn(async () => true),
     regenerate: jest.fn(async () => {}),
     ...overrides,
@@ -172,6 +173,28 @@ describe("useNoteDetailMode", () => {
 
     expect(hook.result.mode).toBe("transcript");
     expect(hook.result.transcriptDraft).toBe("Να πάρω τον γιατρό μεθαύριο");
+  });
+
+  it("drops the task undo whenever edit or transcript edit opens", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    expect(hook.options.dropUndo).toHaveBeenCalledTimes(1);
+
+    await act(async () => hook.result.cancelEdit());
+    await act(async () => hook.result.enterTranscript());
+    expect(hook.options.dropUndo).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the task undo when a busy task or a missing note stops the edit opening", async () => {
+    const busy = await renderMode({ taskBusy: true });
+    await act(async () => busy.result.enterEdit());
+    await act(async () => busy.result.enterTranscript());
+    expect(busy.options.dropUndo).not.toHaveBeenCalled();
+
+    const empty = await renderMode({ note: null });
+    await act(async () => empty.result.enterEdit());
+    await act(async () => empty.result.enterTranscript());
+    expect(empty.options.dropUndo).not.toHaveBeenCalled();
   });
 
   it("does nothing without a note", async () => {

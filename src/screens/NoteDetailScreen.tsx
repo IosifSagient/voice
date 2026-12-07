@@ -86,7 +86,13 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     enterTranscript,
     cancelTranscript,
     confirmRegenerate,
-  } = useNoteDetailMode({ note, taskBusy, saveNote, regenerate });
+  } = useNoteDetailMode({
+    note,
+    taskBusy,
+    dropUndo: dismissTaskSnackbar,
+    saveNote,
+    regenerate,
+  });
 
   const snackbarSource = useNoteDetailSnackbar({
     taskSnackbar,
