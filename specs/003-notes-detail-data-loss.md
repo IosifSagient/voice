@@ -1,8 +1,7 @@
 # Spec: NoteDetail edits never delete, restore or cross-write the user's data
 
-**Status:** Draft
-**Branch:** `fix/notes-detail-data-loss` (from `refactor/notes-detail-split`; rebase onto `main` once
-spec 002 is merged)
+**Status:** Planned
+**Branch:** `fix/notes-detail-data-loss` (rebased onto `main` after spec 002 was merged)
 
 ## Goal
 A user editing a note on NoteDetail never loses a task they just restored, never gets a deleted task
@@ -86,7 +85,90 @@ acceptance criteria are accepted as written, and every recommendation below is a
   busy check covering the whole delete (additive), and NoteDetail disables both edits with it, the
   same way it does for a completion.
 
+Added by `/plan-spec` (2026-12-07):
+
+- **Bug 1, a write for A that lands after the switch.** Resetting the mode doesn't stop a save or
+  regenerate for A that is already running (both take seconds; regenerate calls OpenAI), nor an
+  «Αναίρεση» re-read for A. Each one writes to A, which is correct, but then calls `setNote` with
+  note A, so screen B shows A's content under B's route until it's reloaded. Nothing is written to the
+  wrong note, but the first criterion ("it shows note B") fails. (a) `useNote` ignores a note whose
+  id isn't the current route id, and drops a load result for an id it has left: small, inside one
+  existing hook. (b) Leave it, as a display-only issue. **Resolved by the owner on 2026-12-07: (a)**,
+  step 4 below is in.
+
 ## Plan
-<!-- Filled in by the agent via /plan-spec. -->
+Restated goal: NoteDetail never builds an edit draft or a regenerate from a note that can change
+underneath it (another note arriving, an undo, a delete), so `updateNote` is never handed a stale list.
+
+### Files
+- `src/hooks/useHomeCompletion.ts`: additive. A `deletingIds` state, set when `onDelete` starts a
+  delete (after its "already busy" guard) and cleared when the row is dismissed or the delete fails;
+  a new returned `isDeleting(id)`. Home doesn't read it.
+- `src/hooks/useNoteDetailMode.ts`: three changes. The option `completionRunning` becomes `taskBusy`
+  (a completion or a delete). A new `dropUndo` option is called whenever edit or transcript edit
+  actually opens. A new `noteId` option: when it changes, mode, draft and transcript draft go back to
+  view / empty in the same render.
+- `src/screens/NoteDetailScreen.tsx`: `taskBusy = tasks.some(t => isCompleting(t.id) ||
+  isDeleting(t.id))` feeds both the mode hook and `editDisabled`; passes `dropUndo:
+  dismissTaskSnackbar` and `noteId: route.params.id`.
+- `src/hooks/useNote.ts` (step 4): `setNote` drops a note whose id isn't the
+  current `id`; `reload` drops a result for an id it has since left.
+- Tests: `__tests__/useHomeCompletion.test.tsx`, `__tests__/useNoteDetailMode.test.ts`,
+  `__tests__/NoteDetailScreen.test.tsx`, `__tests__/useNote.test.ts`.
+- `AGENTS.md`: `useHomeCompletion`'s `isDeleting`, the test baseline.
+
+No change to `db/`, `notesRepository`, `useSaveNote`, `useRegenerateSummary`, `useNoteActionItems`,
+any component, Home, or navigation.
+
+### Steps (one commit each; each starts with its failing tests, run red, then the fix)
+1. **Bug 4: no edit while a delete runs.** Hook tests for `isDeleting`, then the screen repro (bug 4
+   in Context), run red. Add `isDeleting`, rename `completionRunning` → `taskBusy`, wire the screen.
+2. **Bugs 2 and 3: opening an edit drops the undo.** Screen repros for bugs 2 and 3 and a hook test
+   for `dropUndo`, run red. Add `dropUndo`; the screen passes `dismissTaskSnackbar`.
+3. **Bug 1: another note resets the mode.** Screen repro for bug 1 (transcript and edit) and hook
+   tests for `noteId`, run red. Add the reset to `useNoteDetailMode`.
+4. **Bug 1, late writes.** `useNote` tests and a screen
+   test for a regenerate for A that lands after the switch, run red. Add the guard to `useNote`.
+5. **Docs.** AGENTS.md (`isDeleting`, test baseline on `npx jest` and `npx jest --no-cache`), this
+   spec's Status and Review notes.
+
+### Tests per acceptance criterion
+| Criterion | Test |
+|---|---|
+| 1. Another note while editing | screen: transcript mode for A, re-render with `id: "B"` → B's summary in view mode, no transcript field; open transcript edit → B's transcript; confirm → saved `{ id: "B", transcript: B's text }`, never A's text. Same for edit mode with a typed summary: back in view showing B, a new edit holds B's fields. Hook: a new `noteId` drops edit mode and its draft, and transcript mode and its draft. Step 4: a regenerate for A held across the switch saves to A, and the screen still shows B; `useNote` ignores `setNote` with another id and a late load for the old id |
+| 2. Undo on offer, then edit and save | screen (bug 2 repro): tick, 800 ms, open edit → no «Αναίρεση» on screen, save → `reopenActionItem` never called, the task isn't in the saved draft (done, so `updateNote` leaves the row alone: it only deletes open rows, `updateNoteActionItemWipe` covers that). Same through transcript edit. Undo *before* opening edit → the saved draft still holds the open task. Hook: `dropUndo` is called when either mode opens, and not when `taskBusy` or a missing note blocks it |
+| 3. Restore during a regenerate | screen (bug 3 repro): tick, 800 ms, transcript edit, confirm with `extractNote` held → no «Αναίρεση» can be pressed while it runs; resolve → `reopenActionItem` never called and the save holds the note as it was when transcript edit opened. Met by making the restore impossible, as the open question decided |
+| 4. Edit during a delete | screen (bug 4 repro): `onDelete` with `deleteActionItem` held → «Επεξεργασία» and «Επεξεργασία κειμένου» read disabled and do nothing; resolve, 300 ms → enabled, the task is gone, and an edit saved now has no task. A failed delete re-enables both with the task still there. Hook: `isDeleting` is true from `onDelete` to the dismiss, also while waiting on a mid-completion write; false after a failure; with reduced motion, false once the write resolves; a repeated delete changes nothing |
+| `npm run check` | every step |
+
+Existing tests: no assertion changes. The `useNoteDetailMode` tests' harness passes the renamed
+`taskBusy` and the two new options (`noteId`, `dropUndo`); the test named "…mid-completion" keeps its
+assertions with `taskBusy: true`.
+
+On device (iOS dev build; Android doesn't break): each of the four Context sequences. Bug 1 through
+a scheduled reminder notification for note B tapped while note A is in transcript edit; the step-4
+case by tapping it while A's «Ενημέρωση» is running.
+
+### Risks
+- **Lost undo:** opening an edit within ~4 s of ticking a task now takes the «Αναίρεση» away. That is
+  the decision (open question 2, (a)); the task stays done, nothing is deleted.
+- **Lost text on a note switch:** unsaved text for A is dropped without a word (decision (a), bug 1).
+- **Reset in render:** the `noteId` reset uses React's "adjust state when a prop changes" pattern
+  (compare with the previous id held in state, set state during render), so no frame shows A's draft
+  under B. If the React Compiler lint rules refuse it, fall back to an effect plus a guard that hides
+  and refuses a draft opened for another id; I'll say so in the commit.
+- **Home:** `isDeleting` adds one state update per delete to Home's hook but nothing reads it there;
+  Home's 30+ `useHomeCompletion` tests and its screen tests must stay green unchanged.
+- **Stale alert:** the regenerate alert keeps the `regenerate` from the render that opened it, so a
+  confirm tapped after a switch saves A's text into A, never into B (spec 002's corrected risk). With
+  step 4 the screen keeps showing B.
+- No db, migration, stored-data or widget change; no new write or reminder path (the `reminders`
+  skill's hooks-only rule holds). No new dependencies.
+
+### Out of scope, flagged not planned
+- `showTranscript` (the view-mode transcript toggle) carries over from A to B. View-only, no data.
+- An undo snackbar for A's task still showing after a switch to B: its undo reopens A's task in the
+  database and re-reads B, which is correct; it only reads oddly.
+- Giving NoteDetail a `getId` (the other option for bug 1), as the open question decided.
 
 ## Review notes
