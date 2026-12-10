@@ -184,5 +184,22 @@ describe("useNote", () => {
         expect.objectContaining({ message: "db down" }),
       );
     });
+
+    it("a reload kept from the old id neither reads nor shows loading", async () => {
+      mockGet.mockResolvedValueOnce(NOTE).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      const oldReload = result().reload;
+      await result.changeId("n2");
+      expect(mockGet).toHaveBeenCalledTimes(2);
+
+      let reloading!: Promise<void>;
+      await act(async () => {
+        reloading = oldReload();
+      });
+      expect(result().status).toBe("ready");
+      expect(result().note).toBe(NOTE_2);
+      await act(async () => reloading);
+      expect(mockGet).toHaveBeenCalledTimes(2);
+    });
   });
 });

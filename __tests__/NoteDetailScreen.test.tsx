@@ -878,6 +878,27 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
     });
   };
 
+  // A notification tap or a note/<id> link: the same NoteDetail, a new id.
+  const showNote = (renderer: ReactTestRenderer, id: string) =>
+    act(async () => {
+      renderer.update(
+        React.createElement(NoteDetailScreen, { navigation, route: { params: { id } } } as any),
+      );
+    });
+  const renderNoteA = async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        React.createElement(NoteDetailScreen, {
+          navigation,
+          route: { params: { id: "nA" } },
+        } as any),
+      );
+    });
+    activeRenderers.push(renderer);
+    return renderer;
+  };
+
   beforeEach(() => {
     jest.useFakeTimers();
     mockSave.mockResolvedValue({ removed: [], changed: [] });
@@ -887,26 +908,6 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
   describe("criterion 1: another note arrives while editing", () => {
     const NOTE_A = mkNote({ id: "nA", summary: "Σημείωση Α", transcript: "Κείμενο Α" });
     const NOTE_B = mkNote({ id: "nB", summary: "Σημείωση Β", transcript: "Κείμενο Β" });
-    // A notification tap or a note/<id> link: the same NoteDetail, a new id.
-    const showNote = (renderer: ReactTestRenderer, id: string) =>
-      act(async () => {
-        renderer.update(
-          React.createElement(NoteDetailScreen, { navigation, route: { params: { id } } } as any),
-        );
-      });
-    const renderNoteA = async () => {
-      let renderer!: ReactTestRenderer;
-      await act(async () => {
-        renderer = create(
-          React.createElement(NoteDetailScreen, {
-            navigation,
-            route: { params: { id: "nA" } },
-          } as any),
-        );
-      });
-      activeRenderers.push(renderer);
-      return renderer;
-    };
     const savedTexts = () =>
       mockSave.mock.calls.map(([saved]) => [(saved as Note).summary, (saved as Note).transcript]);
 
@@ -1214,6 +1215,74 @@ describe("NoteDetailScreen — spec 003: no stale drafts", () => {
       expect(renderer.root.findAllByProps({ testID: "note-detail-edit" })).toHaveLength(0);
       expect(mockSave).not.toHaveBeenCalled();
       errorSpy.mockRestore();
+    });
+  });
+
+  // Second review: «Αναίρεση» on A, then B arrives before the reopen and its re-read land.
+  describe("second review: an undo for A that lands after B", () => {
+    const NOTE_B = mkNote({ id: "nB", summary: "Σημείωση Β" });
+    const noteA = (actionItems: Note["action_items"] = [{ ...TASK }]) =>
+      mkNote({ id: "nA", summary: "Σημείωση Α", action_items: actionItems });
+    const undoAThenShowB = async () => {
+      let finishReopen!: () => void;
+      (notesRepository.reopenActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishReopen = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+      await showNote(renderer, "nB");
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      await act(async () => finishReopen());
+      return renderer;
+    };
+    // The first read of A (the load) has the task; a later one (the undo's re-read) is `reread`.
+    const readsOfA = (reread: () => Promise<Note>) => {
+      let readsA = 0;
+      mockGet.mockImplementation(async (id: string) => {
+        if (id === "nB") return NOTE_B;
+        readsA += 1;
+        return readsA === 1 ? noteA() : reread();
+      });
+    };
+    const expectBShownAndSavedWithoutTheTask = async (renderer: ReactTestRenderer) => {
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft()).toMatchObject({ id: "nB", action_items: [] });
+    };
+
+    afterEach(() => mockGet.mockReset());
+
+    it("A's task doesn't come back into B, and a save of B doesn't carry it", async () => {
+      readsOfA(async () => noteA());
+      const renderer = await undoAThenShowB();
+      expect(notesRepository.reopenActionItem).toHaveBeenCalledWith("a1");
+      await expectBShownAndSavedWithoutTheTask(renderer);
+    });
+
+    it("a failed re-read of A leaves B shown, not stuck loading", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      readsOfA(async () => {
+        throw new Error("db busy");
+      });
+      const renderer = await undoAThenShowB();
+      await expectBShownAndSavedWithoutTheTask(renderer);
+      errorSpy.mockRestore();
+    });
+
+    it("a re-read of A without the task leaves B shown, not stuck loading", async () => {
+      readsOfA(async () => noteA([]));
+      const renderer = await undoAThenShowB();
+      await expectBShownAndSavedWithoutTheTask(renderer);
     });
   });
 

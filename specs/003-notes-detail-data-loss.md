@@ -116,9 +116,11 @@ underneath it (another note arriving, an undo, a delete), so `updateNote` is nev
 - Tests: `__tests__/useHomeCompletion.test.tsx`, `__tests__/useNoteDetailMode.test.ts`,
   `__tests__/NoteDetailScreen.test.tsx`, `__tests__/useNote.test.ts`.
 - `AGENTS.md`: `useHomeCompletion`'s `isDeleting`, the test baseline.
+- Added by the review fixes: `src/hooks/useNoteActionItems.ts` and the new
+  `src/lib/restoreActionItem.ts` (step 7), `useNote`'s `reload` id check (step 8).
 
-No change to `db/`, `notesRepository`, `useSaveNote`, `useRegenerateSummary`, `useNoteActionItems`,
-any component, Home, or navigation.
+No change to `db/`, `notesRepository`, `useSaveNote`, `useRegenerateSummary`, any component, Home,
+or navigation.
 
 ### Steps (one commit each; each starts with its failing tests, run red, then the fix)
 1. **Bug 4: no edit while a delete runs.** Hook tests for `isDeleting`, then the screen repro (bug 4
@@ -188,6 +190,15 @@ case by tapping it while A's «Ενημέρωση» is running.
    fails, or doesn't hold the task, `reopen` calls `useNote`'s `reload` (passed in by the screen):
    the screen reloads, and if that fails too it shows the load error, so no stale note can be
    edited. `reopen` still resolves true: the task is reopened in the database.
+
+### Second review fixes (added 2026-12-10; the two must-fixes)
+8. **An undo for A that lands after B arrives.** Tests first: the screen sequence (hold the
+   reopen, render `nA`, tick, 800 ms, «Αναίρεση», show `nB`, release) with A's re-read holding the
+   task, failing, and lacking it: B shows, without `a1`, and an edit save of B has no `a1`. Plus a
+   hook test (`reopen` leaves another note alone) and a `useNote` test (a reload kept from the old
+   id neither reads nor sets "loading"). Then `reopen` restores only when `prev.id === fresh.id`,
+   and `useNote`'s `reload` returns before touching status when its id is no longer current, which
+   makes the fallback reload a no-op for a note the screen has left.
 
 ## Review notes
 Implementation notes (2026-12-07):
@@ -278,3 +289,21 @@ Second review (2026-12-07, `/review-spec` after steps 6 and 7): **not passed, do
   `reopenActionItem`, render `nA`, tick, 800 ms, «Αναίρεση», re-render `nB`, resolve; expect B has
   no `a1` and an edit save of B has no `a1`; and the failing-re-read variant, expect B's summary
   still shows), then `npm run check`, a short re-review, push, PR, merge after CI and device check.
+
+Second review fixes (2026-12-10, step 8, one commit, tests run red first):
+- Red first, for the reviewed reasons: `a1` shown under B after the re-read (must fix 1); B blank
+  ("loading") after a failed re-read or one without the task (must fix 2); the hook test's note
+  replaced by the restored copy; the `useNote` test's status "loading".
+- `reopen`'s updater restores only into the note it re-read (`prev?.id === fresh.id`), otherwise
+  leaves the note as it is. The reload fallback is unchanged in `reopen`: `useNote`'s `reload`
+  now returns at once when its id is no longer the screen's, before setting "loading", so the old
+  note's reload can't touch B. A reload for the current id (the retry button, the fallback while
+  A is still shown) behaves as before.
+- The plan's Files list now names `useNoteActionItems` and `restoreActionItem` (the low finding).
+- Still left, low: an undo for A tapped only after B fully loaded (A's snackbar carried over)
+  re-reads B, finds no `a1` and reloads B, a short blank flash; no data touched.
+- No existing assertion changed. Harness only: `useNoteActionItems`' harness can show another note;
+  the screen tests' `showNote` / `renderNoteA` moved up to the spec 003 describe, unchanged.
+- Test baseline: 132 / 1592 → 132 suites / 1597 tests (+1 `useNote`, +1 `useNoteActionItems`,
+  +3 screen), on both `npx jest` and `npx jest --no-cache`.
+- Next: a short re-review, then push, PR, merge after CI and device check.

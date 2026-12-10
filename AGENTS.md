@@ -459,8 +459,9 @@ Hard invariants — a violation is a BUG, not a style choice:
   `useNoteDetailMode` to view mode with no drafts; and `useNote`'s `setNote` ignores a whole
   note for another id, so a late save or regenerate for the old note never shows under the new
   one. `useNoteActionItems.reopen` puts back only the reopened row from its re-read
-  (`restoreActionItem`), and reloads the note when it can't: a task open in the database but
-  missing from the note would be deleted by the next save.
+  (`restoreActionItem`), only into the note it re-read, and reloads the note when it can't: a
+  task open in the database but missing from the note would be deleted by the next save.
+  `useNote`'s `reload` does nothing once its id is no longer the screen's.
 - Chat's VoiceOver: ChatScreen announces each new assistant turn (the error turn
   included) once, through `markdownToPlainText`, by comparing the message count with
   the last one it saw: never on mount, on a re-render or for a user message. ChatBubble
@@ -620,8 +621,8 @@ Known deferred:
   no timeline set.
 - `supabase/functions/` is Deno code: excluded from `tsconfig.json` (and lint), so
   `npm run typecheck` reports 0 errors. Any error is a regression.
-- `npx jest` baseline: 132 suites / 1592 tests passing, 0 failures — ground truth as of
-  2026-12-07 (after spec 003, NoteDetail data-loss fixes and their review fixes); a future run producing a different count signals drift to investigate.
+- `npx jest` baseline: 132 suites / 1597 tests passing, 0 failures — ground truth as of
+  2026-12-10 (after spec 003, NoteDetail data-loss fixes and both rounds of review fixes); a future run producing a different count signals drift to investigate.
   The baseline must hold on both `npx jest` and `npx jest --no-cache`.
 - db tests use `node:sqlite` (real in-memory SQLite) and require Node ≥ 22.5.
 

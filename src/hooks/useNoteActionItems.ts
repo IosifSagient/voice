@@ -25,14 +25,16 @@ export function useNoteActionItems(
   // come back: open in the database but missing from the note, the next edit
   // save or regenerate would delete it. So if the read fails or lacks it, the
   // whole note is reloaded (a failed reload shows the load error, with nothing
-  // to edit). Still true: the task is reopened either way.
+  // to edit). Still true: the task is reopened either way. If another note took
+  // the screen meanwhile, the row goes nowhere: it isn't that note's (spec 003),
+  // and the reload, still the old note's, does nothing.
   const reopen = async (id: string): Promise<boolean> => {
     const ok = await reopenTask(id);
     if (!ok || !note) return ok;
     try {
       const fresh = await notesRepository.get(note.id);
       if (fresh?.action_items.some((item) => item.id === id)) {
-        setNote((prev) => (prev ? restoreActionItem(prev, fresh, id) : null));
+        setNote((prev) => (prev?.id === fresh.id ? restoreActionItem(prev, fresh, id) : prev));
         return true;
       }
     } catch (e) {

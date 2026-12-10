@@ -52,10 +52,12 @@ function mkNote(actionItems: ActionItem[]): Note {
 async function renderUseNoteActionItems(initialNote: Note) {
   let hookResult!: ReturnType<typeof useNoteActionItems>;
   let currentNote!: Note | null;
+  let setCurrentNote!: (note: Note) => void;
   const reload = jest.fn(async () => {});
   function TestComponent() {
     const [note, setNote] = React.useState<Note | null>(initialNote);
     currentNote = note;
+    setCurrentNote = setNote;
     hookResult = useNoteActionItems(note, setNote, reload);
     return null;
   }
@@ -65,6 +67,11 @@ async function renderUseNoteActionItems(initialNote: Note) {
   return {
     getResult: () => hookResult,
     getNote: () => currentNote,
+    // Another note on the same screen, as a notification tap does.
+    showNote: (note: Note) =>
+      act(async () => {
+        setCurrentNote(note);
+      }),
     reload,
   };
 }
@@ -289,6 +296,30 @@ describe("useNoteActionItems — reopen", () => {
       await getResult().reopen("a1");
     });
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't put the row into another note that arrived during the re-read", async () => {
+    mockGetTasksWithDueDates.mockResolvedValueOnce([]);
+    let resolveGet!: (note: Note) => void;
+    mockGet.mockReturnValueOnce(new Promise<Note>((resolve) => (resolveGet = resolve)));
+    const { getResult, getNote, showNote, reload } = await renderUseNoteActionItems(mkNote([]));
+
+    let reopening!: Promise<boolean>;
+    await act(async () => {
+      reopening = getResult().reopen("a1");
+      await Promise.resolve();
+    });
+    const other = { ...mkNote([]), id: "n2" };
+    await showNote(other);
+    let ok!: boolean;
+    await act(async () => {
+      resolveGet(mkNote([{ id: "a1", text: "first", due_date: null }]));
+      ok = await reopening;
+    });
+
+    expect(ok).toBe(true);
+    expect(getNote()).toBe(other);
+    expect(reload).not.toHaveBeenCalled();
   });
 });
 

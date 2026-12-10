@@ -24,7 +24,10 @@ export function useNote(id: string) {
     currentId.current = id;
   }, [id]);
 
+  // A reload kept from the old id (an undo's fallback that lands after the switch)
+  // must not touch the new note's status: it would stay "loading" for good.
   const reload = useCallback(async () => {
+    if (currentId.current !== id) return;
     setStatus("loading");
     try {
       const found = await notesRepository.get(id);
