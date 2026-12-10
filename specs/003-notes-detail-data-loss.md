@@ -1,6 +1,6 @@
 # Spec: NoteDetail edits never delete, restore or cross-write the user's data
 
-**Status:** In progress (review pending)
+**Status:** In progress (reviews passed; device check and merge pending)
 **Branch:** `fix/notes-detail-data-loss` (rebased onto `main` after spec 002 was merged)
 
 ## Goal
@@ -114,7 +114,8 @@ underneath it (another note arriving, an undo, a delete), so `updateNote` is nev
 - `src/hooks/useNote.ts` (step 4): `setNote` drops a note whose id isn't the
   current `id`; `reload` drops a result for an id it has since left.
 - Tests: `__tests__/useHomeCompletion.test.tsx`, `__tests__/useNoteDetailMode.test.ts`,
-  `__tests__/NoteDetailScreen.test.tsx`, `__tests__/useNote.test.ts`.
+  `__tests__/NoteDetailScreen.test.tsx`, `__tests__/useNote.test.ts`; added by the review fixes,
+  `__tests__/useNoteActionItems.test.ts` and `__tests__/restoreActionItem.test.ts`.
 - `AGENTS.md`: `useHomeCompletion`'s `isDeleting`, the test baseline.
 - Added by the review fixes: `src/hooks/useNoteActionItems.ts` and the new
   `src/lib/restoreActionItem.ts` (step 7), `useNote`'s `reload` id check (step 8).
@@ -307,3 +308,21 @@ Second review fixes (2026-12-10, step 8, one commit, tests run red first):
 - Test baseline: 132 / 1592 → 132 suites / 1597 tests (+1 `useNote`, +1 `useNoteActionItems`,
   +3 screen), on both `npx jest` and `npx jest --no-cache`.
 - Next: a short re-review, then push, PR, merge after CI and device check.
+
+Step 8 re-review (2026-12-10, spec-checker and adversary on `bee2e54`): **passed.**
+- **Spec check:** both must-fixes met, each covered on its own (with either fix reverted, only
+  its tests fail); checks green, 132 / 1597 on both jest runs; no existing assertion changed;
+  constraints and out of scope respected. Low, docs: the plan's Tests list missed two files (fixed).
+- **Adversary:** nothing breaks. Passing scratch tests for A → B → A (re-read with the task, and
+  failed), a re-read landing while B still loads, and B's load failing then retried; mount, id
+  change, StrictMode, the retry button and step 7's fallback reasoned through unaffected.
+- Low, by choice: `reopen` still calls `reload` every time; only `reload`'s id check guards it
+  (one of the review's two suggested guards, enough per the tests). An undo tapped in the very
+  first render after a switch, with a failed re-read, makes B reload and flash blank; no data.
+- Low, theoretical, not a regression (before step 8 the same sequence lost the row too): undo on A
+  with the reopen held, switch to B, back to A, and A's load reads before the reopen write but
+  resolves after the re-read. A then shows without `a1`, and an edit save would delete it. Needs
+  out-of-order reads, which one expo-sqlite connection likely doesn't do (not confirmed). Fix
+  direction if ever wanted: drop a load result older than a newer `setNote` for the same id.
+- Left for a follow-up with review findings 3–5: both lows above and the carried-over undo flash.
+- Next: push, PR, merge after CI and the device check.
