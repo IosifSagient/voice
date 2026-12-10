@@ -40,15 +40,35 @@ beforeEach(() => {
 // Manual render-hook helper — no @testing-library/react-hooks is installed.
 async function renderUseNote(id = "n1") {
   let hookResult!: ReturnType<typeof useNote>;
-  function TestComponent() {
-    hookResult = useNote(id);
+  function TestComponent({ noteId }: { noteId: string }) {
+    hookResult = useNote(noteId);
     return null;
   }
+  let renderer!: ReactTestRenderer;
   await act(async () => {
-    activeRenderers.push(create(React.createElement(TestComponent)));
+    renderer = create(React.createElement(TestComponent, { noteId: id }));
   });
-  return () => hookResult;
+  activeRenderers.push(renderer);
+  const result = () => hookResult;
+  // The route's id changing under the same screen, as a notification tap does.
+  result.changeId = (noteId: string) =>
+    act(async () => {
+      renderer.update(React.createElement(TestComponent, { noteId }));
+    });
+  return result;
 }
+
+function deferredNote() {
+  let resolve!: (note: Note | null) => void;
+  let reject!: (e: Error) => void;
+  const promise = new Promise<Note | null>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const NOTE_2: Note = { ...NOTE, id: "n2", summary: "second" };
 
 describe("useNote", () => {
   it("starts loading, then is ready with the note", async () => {
@@ -106,5 +126,80 @@ describe("useNote", () => {
       result().setNote(edited);
     });
     expect(result().note).toBe(edited);
+  });
+
+  describe("after the id changes", () => {
+    it("ignores setNote with the old note, e.g. a save that lands late", async () => {
+      mockGet.mockResolvedValueOnce(NOTE).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      await result.changeId("n2");
+      expect(result().note).toBe(NOTE_2);
+
+      await act(async () => {
+        result().setNote({ ...NOTE, summary: "late save" });
+      });
+      expect(result().note).toBe(NOTE_2);
+      expect(result().status).toBe("ready");
+    });
+
+    it("still takes setNote with the current note and with an updater", async () => {
+      mockGet.mockResolvedValueOnce(NOTE).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      await result.changeId("n2");
+
+      const edited = { ...NOTE_2, summary: "edited" };
+      await act(async () => {
+        result().setNote(edited);
+      });
+      expect(result().note).toBe(edited);
+      await act(async () => {
+        result().setNote((prev) => (prev ? { ...prev, summary: "updated" } : null));
+      });
+      expect(result().note?.summary).toBe("updated");
+    });
+
+    it("drops a load for the old id that lands after the new one", async () => {
+      const first = deferredNote();
+      mockGet.mockReturnValueOnce(first.promise).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      await result.changeId("n2");
+      expect(result().note).toBe(NOTE_2);
+
+      await act(async () => first.resolve(NOTE));
+      expect(result().note).toBe(NOTE_2);
+      expect(result().status).toBe("ready");
+    });
+
+    it("logs a failed load for the old id, but shows no error for it", async () => {
+      const first = deferredNote();
+      mockGet.mockReturnValueOnce(first.promise).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      await result.changeId("n2");
+
+      await act(async () => first.reject(new Error("db down")));
+      expect(result().status).toBe("ready");
+      expect(result().note).toBe(NOTE_2);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "[useNote:reload] failed",
+        expect.objectContaining({ message: "db down" }),
+      );
+    });
+
+    it("a reload kept from the old id neither reads nor shows loading", async () => {
+      mockGet.mockResolvedValueOnce(NOTE).mockResolvedValueOnce(NOTE_2);
+      const result = await renderUseNote();
+      const oldReload = result().reload;
+      await result.changeId("n2");
+      expect(mockGet).toHaveBeenCalledTimes(2);
+
+      let reloading!: Promise<void>;
+      await act(async () => {
+        reloading = oldReload();
+      });
+      expect(result().status).toBe("ready");
+      expect(result().note).toBe(NOTE_2);
+      await act(async () => reloading);
+      expect(mockGet).toHaveBeenCalledTimes(2);
+    });
   });
 });

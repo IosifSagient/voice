@@ -454,6 +454,82 @@ describe("delete", () => {
   });
 });
 
+describe("isAnyTaskBusy", () => {
+  it("is false with nothing running", () => {
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+
+  it("is true through a completion until its row is dismissed", async () => {
+    await tap(mkTask("a"));
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await advance(799);
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await advance(1);
+    expect(actions.dismiss).toHaveBeenCalledWith("a");
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+
+  it("is true while an undo waits on its reopen, after the row was dismissed", async () => {
+    const reopenWrite = deferred<boolean>();
+    actions.reopen.mockReturnValue(reopenWrite.promise);
+    await tap(mkTask("a"));
+    await advance(800);
+    expect(hook.isAnyTaskBusy).toBe(false);
+
+    await pressUndo();
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await act(async () => reopenWrite.resolve(true));
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+
+  it("is true from the delete call until the row is dismissed", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isAnyTaskBusy).toBe(true);
+
+    await act(async () => write.resolve(true));
+    await advance(299);
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await advance(1);
+    expect(actions.dismiss).toHaveBeenCalledWith("a");
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+
+  it("is true while a delete waits on a mid-completion write", async () => {
+    const completion = deferred<boolean>();
+    actions.complete.mockReturnValue(completion.promise);
+    await tap(mkTask("a"));
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(actions.remove).not.toHaveBeenCalled();
+    expect(hook.isAnyTaskBusy).toBe(true);
+
+    await act(async () => completion.resolve(true));
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await advance(300);
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+
+  it("is false again after a failed delete", async () => {
+    actions.remove.mockResolvedValue(false);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isAnyTaskBusy).toBe(false);
+    expect(actions.dismiss).not.toHaveBeenCalled();
+  });
+
+  it("a repeated delete changes nothing", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isAnyTaskBusy).toBe(true);
+
+    await act(async () => write.resolve(true));
+    await advance(300);
+    expect(hook.isAnyTaskBusy).toBe(false);
+  });
+});
+
 // React's scheduler also uses setTimeout, always with a delay of 0.
 const visualDelays = (spy: jest.SpyInstance) =>
   spy.mock.calls.map(([, ms]) => ms).filter((ms) => ms > 0);
@@ -496,6 +572,16 @@ describe("reduced motion", () => {
     expect(actions.dismiss).toHaveBeenCalledWith("a");
     expect(visualDelays(timers)).toEqual([]);
     timers.mockRestore();
+  });
+
+  it("isAnyTaskBusy is false once the delete write resolves", async () => {
+    const write = deferred<boolean>();
+    actions.remove.mockReturnValue(write.promise);
+    await act(async () => void hook.onDelete(mkTask("a")));
+    expect(hook.isAnyTaskBusy).toBe(true);
+    await act(async () => write.resolve(true));
+    expect(actions.dismiss).toHaveBeenCalledWith("a");
+    expect(hook.isAnyTaskBusy).toBe(false);
   });
 });
 

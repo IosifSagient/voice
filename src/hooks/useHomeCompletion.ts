@@ -55,6 +55,10 @@ export function useHomeCompletion({
 }: Actions) {
   const reducedMotion = useReducedMotionPreference();
   const [phases, setPhases] = useState<Record<string, TaskPhase>>({});
+  // Rows with a delete running, from the confirmation until the row is dismissed
+  // or the delete fails. Wider than the "deleting" phase, which starts only once
+  // the write has landed.
+  const [deletingIds, setDeletingIds] = useState<Record<string, true>>({});
   const [snackbar, setSnackbar] = useState<HomeSnackbar>({
     key: 0,
     visible: false,
@@ -84,6 +88,16 @@ export function useHomeCompletion({
       const next = { ...current };
       if (phase === "idle") delete next[id];
       else next[id] = phase;
+      return next;
+    });
+  }, []);
+
+  const setDeleting = useCallback((id: string, deleting: boolean) => {
+    setDeletingIds((current) => {
+      if (deleting === id in current) return current;
+      const next = { ...current };
+      if (deleting) next[id] = true;
+      else delete next[id];
       return next;
     });
   }, []);
@@ -261,6 +275,7 @@ export function useHomeCompletion({
       if (prior && prior.kind !== "completion" && prior.kind !== "reversal") return;
 
       const run = beginRun(id, "delete");
+      setDeleting(id, true);
       dropUndoFor(id);
       // The confirmation can land mid-completion: let that write finish first.
       const wasCompleted = prior?.write ? await prior.write : false;
@@ -270,16 +285,21 @@ export function useHomeCompletion({
       if (!ok) {
         endRun(id, run);
         setPhase(id, "idle");
+        setDeleting(id, false);
         if (wasCompleted) dismiss(id);
         showSnackbar(COPY.deleteFailed);
         return;
       }
-      if (reducedMotion) {
+      const finishDelete = () => {
         finishRow(id, run);
+        setDeleting(id, false);
+      };
+      if (reducedMotion) {
+        finishDelete();
         return;
       }
       setPhase(id, "deleting");
-      run.timers.push(setTimeout(() => finishRow(id, run), duration.taskDelete));
+      run.timers.push(setTimeout(finishDelete, duration.taskDelete));
     },
     [
       reducedMotion,
@@ -288,6 +308,7 @@ export function useHomeCompletion({
       beginRun,
       endRun,
       setPhase,
+      setDeleting,
       dropUndoFor,
       showSnackbar,
       finishRow,
@@ -345,9 +366,15 @@ export function useHomeCompletion({
     [phases],
   );
 
+  // NoteDetail blocks its edits while any row is busy: the note on screen is
+  // about to change (a row leaving after a completion or delete, a row coming
+  // back after an undo), so a draft taken now would be stale. Home doesn't read it.
+  const isAnyTaskBusy = Object.keys(phases).length > 0 || Object.keys(deletingIds).length > 0;
+
   return {
     phaseOf,
     isCompleting,
+    isAnyTaskBusy,
     onToggle,
     onDelete,
     onStar,

@@ -50,11 +50,11 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   // Must be called before the early return so the hooks run unconditionally.
   const { regenerating, regenerate } = useRegenerateSummary(note, setNote);
   const handleToggleCalendar = useCalendarToggle(note, setNote);
-  const { complete, reopen, remove, dismiss, star } = useNoteActionItems(note, setNote);
+  const { complete, reopen, remove, dismiss, star } = useNoteActionItems(note, setNote, reload);
   // Home's completion and delete timelines, fed the way useAllTasks feeds Home.
   const {
     phaseOf,
-    isCompleting,
+    isAnyTaskBusy,
     onToggle,
     onDelete,
     onStar,
@@ -72,7 +72,6 @@ export function NoteDetailScreen({ route, navigation }: Props) {
   } = useNoteActions(note);
   const { deleteNote } = useDeleteNote();
   const { saveNote } = useSaveNote(setNote);
-  const completionRunning = tasks.some((task) => isCompleting(task.id));
   const {
     mode,
     draft,
@@ -85,7 +84,14 @@ export function NoteDetailScreen({ route, navigation }: Props) {
     enterTranscript,
     cancelTranscript,
     confirmRegenerate,
-  } = useNoteDetailMode({ note, completionRunning, saveNote, regenerate });
+  } = useNoteDetailMode({
+    noteId: route.params.id,
+    note,
+    taskBusy: isAnyTaskBusy,
+    dropUndo: dismissTaskSnackbar,
+    saveNote,
+    regenerate,
+  });
 
   const snackbarSource = useNoteDetailSnackbar({
     taskSnackbar,
@@ -160,7 +166,7 @@ export function NoteDetailScreen({ route, navigation }: Props) {
               onTaskCalendarToggle={handleToggleCalendar}
               transcriptShown={showTranscript}
               onTranscriptToggle={() => setShowTranscript((shown) => !shown)}
-              editDisabled={completionRunning}
+              editDisabled={isAnyTaskBusy}
               onCopy={handleCopy}
               onShare={handleShare}
               onSendToUser={handleSendToUser}

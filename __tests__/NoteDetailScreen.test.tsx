@@ -851,3 +851,501 @@ describe("NoteDetailScreen — spec 002 behaviour lock", () => {
     });
   });
 });
+
+// Spec 003: an edit draft or a regenerate is never built from a note that changes
+// underneath it. Each describe starts from the tap sequence in the spec's Context.
+describe("NoteDetailScreen — spec 003: no stale drafts", () => {
+  const TASK = { id: "a1", text: "Call the plumber", due_date: null, status: "open" };
+  const withTask = (overrides: Partial<Note> = {}) =>
+    mkNote({ action_items: [{ ...TASK }], ...overrides });
+  const pressable = (renderer: ReactTestRenderer, testID: string) =>
+    renderer.root.findAllByType(PressableScale).find((node) => node.props.testID === testID)!;
+  const press = (renderer: ReactTestRenderer, testID: string) =>
+    act(async () => {
+      await renderer.root.findByProps({ testID }).props.onPress();
+    });
+  const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  const savedDraft = () => mockSave.mock.calls[mockSave.mock.calls.length - 1][0] as Note;
+  // Taps «Ενημέρωση» without waiting for the regenerate, which a test may hold.
+  const startRegenerate = async (renderer: ReactTestRenderer) => {
+    await press(renderer, "note-detail-regenerate");
+    const [, , buttons] = alertSpy.mock.calls[alertSpy.mock.calls.length - 1];
+    const confirm = (buttons as { style?: string; onPress?: () => Promise<void> }[]).find(
+      (b) => b.style === "destructive",
+    );
+    await act(async () => {
+      void confirm?.onPress?.();
+    });
+  };
+
+  // A notification tap or a note/<id> link: the same NoteDetail, a new id.
+  const showNote = (renderer: ReactTestRenderer, id: string) =>
+    act(async () => {
+      renderer.update(
+        React.createElement(NoteDetailScreen, { navigation, route: { params: { id } } } as any),
+      );
+    });
+  const renderNoteA = async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        React.createElement(NoteDetailScreen, {
+          navigation,
+          route: { params: { id: "nA" } },
+        } as any),
+      );
+    });
+    activeRenderers.push(renderer);
+    return renderer;
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockSave.mockResolvedValue({ removed: [], changed: [] });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  describe("criterion 1: another note arrives while editing", () => {
+    const NOTE_A = mkNote({ id: "nA", summary: "Σημείωση Α", transcript: "Κείμενο Α" });
+    const NOTE_B = mkNote({ id: "nB", summary: "Σημείωση Β", transcript: "Κείμενο Β" });
+    const savedTexts = () =>
+      mockSave.mock.calls.map(([saved]) => [(saved as Note).summary, (saved as Note).transcript]);
+
+    beforeEach(() => {
+      mockGet.mockImplementation(async (id: string) => (id === "nA" ? NOTE_A : NOTE_B));
+      mockExtractNote.mockResolvedValue({ summary: "Νέα Β", people: [], topics: [] });
+    });
+    afterEach(() => mockGet.mockReset());
+
+    it("transcript edit for A: B shows in view mode, and B's transcript edit saves B's text", async () => {
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-transcript");
+      await act(async () => {
+        renderer.root
+          .findByProps({ testID: "note-detail-transcript-input" })
+          .props.onChangeText("Κείμενο Α, διορθωμένο");
+      });
+
+      await showNote(renderer, "nB");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Σημείωση Α");
+
+      await press(renderer, "note-detail-transcript");
+      expect(
+        renderer.root.findByProps({ testID: "note-detail-transcript-input" }).props.value,
+      ).toBe("Κείμενο Β");
+      await press(renderer, "note-detail-regenerate");
+      await confirmRegenerate();
+
+      expect(savedDraft()).toMatchObject({ id: "nB", transcript: "Κείμενο Β" });
+      expect(JSON.stringify(savedTexts())).not.toContain("Κείμενο Α");
+    });
+
+    it("edit for A: B shows in view mode, and a new edit holds B's fields", async () => {
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-edit");
+      await act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: "Περίληψη" })
+          .props.onChangeText("Γραμμένο για το Α");
+      });
+
+      await showNote(renderer, "nB");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+
+      await press(renderer, "note-detail-edit");
+      expect(renderer.root.findByProps({ accessibilityLabel: "Περίληψη" }).props.value).toBe(
+        "Σημείωση Β",
+      );
+      await press(renderer, "note-detail-save");
+      expect(savedDraft()).toMatchObject({ id: "nB", summary: "Σημείωση Β" });
+      expect(JSON.stringify(savedTexts())).not.toContain("Γραμμένο για το Α");
+    });
+
+    it("a regenerate for A that lands after the switch saves to A, and B stays on screen", async () => {
+      let finishExtract!: (value: unknown) => void;
+      mockExtractNote.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishExtract = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-transcript");
+      await act(async () => {
+        renderer.root
+          .findByProps({ testID: "note-detail-transcript-input" })
+          .props.onChangeText("Κείμενο Α, διορθωμένο");
+      });
+      await startRegenerate(renderer);
+
+      await showNote(renderer, "nB");
+      await act(async () => finishExtract({ summary: "Νέα Α", people: [], topics: [] }));
+
+      expect(savedDraft()).toMatchObject({ id: "nA", transcript: "Κείμενο Α, διορθωμένο" });
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Νέα Α");
+    });
+
+    it("an edit save for A that lands after the switch saves to A, and B stays on screen", async () => {
+      let finishSave!: (value: unknown) => void;
+      mockSave.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await press(renderer, "note-detail-edit");
+      await act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: "Περίληψη" })
+          .props.onChangeText("Γραμμένο για το Α");
+      });
+      await act(async () => {
+        void renderer.root.findByProps({ testID: "note-detail-save" }).props.onPress();
+      });
+
+      await showNote(renderer, "nB");
+      await act(async () => finishSave({ removed: [], changed: [] }));
+
+      expect(savedDraft()).toMatchObject({ id: "nA", summary: "Γραμμένο για το Α" });
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Σημείωση Α");
+    });
+  });
+
+  describe("criteria 2 and 3: a task's undo on offer, then an edit", () => {
+    const snackbarText = (renderer: ReactTestRenderer) => {
+      const { visible, message, actionLabel } = renderer.root
+        .findByProps({ testID: "note-detail-snackbar" })
+        .findByType(Snackbar).props;
+      return visible ? [message, actionLabel].filter(Boolean).join(" | ") : "";
+    };
+    // Presses «Αναίρεση» if any is still on screen: today's bug sequence does.
+    const pressAnyUndo = async (renderer: ReactTestRenderer) => {
+      for (const button of renderer.root.findAllByProps({ accessibilityLabel: "Αναίρεση" })) {
+        await act(async () => {
+          await button.props.onPress?.();
+        });
+      }
+    };
+    const tickAndWait = async (renderer: ReactTestRenderer) => {
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      expect(snackbarText(renderer)).toContain("Αναίρεση");
+    };
+
+    beforeEach(() => {
+      // The undo's re-read brings the reopened task back, as the database would.
+      mockGet.mockResolvedValue(withTask());
+      mockExtractNote.mockResolvedValue({ summary: "Νέα περίληψη", people: [], topics: [] });
+    });
+
+    it("opening edit takes the undo away, so saving leaves the task done (bug 2)", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-edit");
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await press(renderer, "note-detail-save");
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("opening transcript edit takes the undo away, so the regenerate leaves the task done", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-transcript");
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await startRegenerate(renderer);
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+      expect(savedDraft().summary).toBe("Νέα περίληψη");
+    });
+
+    it("no undo can run while a regenerate is running (bug 3)", async () => {
+      let finishExtract!: (value: unknown) => void;
+      mockExtractNote.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishExtract = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await press(renderer, "note-detail-transcript");
+      await startRegenerate(renderer);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(snackbarText(renderer)).not.toContain("Αναίρεση");
+      await pressAnyUndo(renderer);
+      await act(async () => finishExtract({ summary: "Νέα περίληψη", people: [], topics: [] }));
+
+      expect(notesRepository.reopenActionItem).not.toHaveBeenCalled();
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("both edits stay disabled while an undo's reopen is still running (review finding 1)", async () => {
+      let finishReopen!: () => void;
+      (notesRepository.reopenActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishReopen = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toEqual({ disabled: true });
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-transcript");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+
+      await act(async () => finishReopen());
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      expect(pressable(renderer, "note-detail-edit").props.accessibilityState).toBeUndefined();
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+    });
+
+    it("an undo pressed before opening edit keeps the task open through the save", async () => {
+      const renderer = await renderScreen();
+      await tickAndWait(renderer);
+      await pressAnyUndo(renderer);
+      expect(notesRepository.reopenActionItem).toHaveBeenCalledWith("a1");
+      expect(renderedText(renderer)).toContain("Call the plumber");
+
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+    });
+  });
+
+  describe("review finding 2: an undo's task always comes back into the note", () => {
+    const SECOND = { id: "a2", text: "Buy milk", due_date: null, status: "open" };
+    const bothTasks = () => mkNote({ action_items: [{ ...TASK }, { ...SECOND }] });
+    const undoAfterTick = async (renderer: ReactTestRenderer) => {
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+    };
+
+    it("a star on another task during the undo's re-read keeps both, and a save keeps both", async () => {
+      let finishRead!: (note: Note) => void;
+      mockGet.mockReset();
+      mockGet.mockResolvedValueOnce(bothTasks()).mockReturnValueOnce(
+        new Promise<Note>((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+
+      await act(async () => {
+        const [row] = renderer.root.findAll(
+          (node) => node.props.task?.id === "a2" && typeof node.props.onStar === "function",
+        );
+        await row.props.onStar(row.props.task);
+      });
+      await act(async () => finishRead(bothTasks()));
+      expect(renderedText(renderer)).toContain("Call the plumber");
+
+      mockGet.mockResolvedValue(bothTasks());
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+        expect.objectContaining({ id: "a2", starred: true }),
+      ]);
+    });
+
+    it("a failed re-read reloads the note, so the task is back before any edit", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockReset();
+      mockGet
+        .mockResolvedValueOnce(withTask())
+        .mockRejectedValueOnce(new Error("db busy"))
+        .mockResolvedValue(withTask());
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([
+        expect.objectContaining({ id: "a1", status: "open" }),
+      ]);
+      errorSpy.mockRestore();
+    });
+
+    it("when the reload fails too, the load error shows and nothing can be edited", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockReset();
+      mockGet.mockResolvedValueOnce(withTask()).mockRejectedValue(new Error("db busy"));
+      const renderer = await renderScreen();
+      await undoAfterTick(renderer);
+
+      expect(renderedText(renderer)).toContain("Δεν φορτώθηκε η σημείωση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-edit" })).toHaveLength(0);
+      expect(mockSave).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+  });
+
+  // Second review: «Αναίρεση» on A, then B arrives before the reopen and its re-read land.
+  describe("second review: an undo for A that lands after B", () => {
+    const NOTE_B = mkNote({ id: "nB", summary: "Σημείωση Β" });
+    const noteA = (actionItems: Note["action_items"] = [{ ...TASK }]) =>
+      mkNote({ id: "nA", summary: "Σημείωση Α", action_items: actionItems });
+    const undoAThenShowB = async () => {
+      let finishReopen!: () => void;
+      (notesRepository.reopenActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishReopen = resolve;
+        }),
+      );
+      const renderer = await renderNoteA();
+      await act(async () =>
+        renderer.root.findByProps({ label: "Ολοκλήρωση: Call the plumber" }).props.onPress(),
+      );
+      await advance(800);
+      await act(async () => {
+        void renderer.root.findByProps({ accessibilityLabel: "Αναίρεση" }).props.onPress();
+      });
+      await showNote(renderer, "nB");
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      await act(async () => finishReopen());
+      return renderer;
+    };
+    // The first read of A (the load) has the task; a later one (the undo's re-read) is `reread`.
+    const readsOfA = (reread: () => Promise<Note>) => {
+      let readsA = 0;
+      mockGet.mockImplementation(async (id: string) => {
+        if (id === "nB") return NOTE_B;
+        readsA += 1;
+        return readsA === 1 ? noteA() : reread();
+      });
+    };
+    const expectBShownAndSavedWithoutTheTask = async (renderer: ReactTestRenderer) => {
+      expect(renderedText(renderer)).toContain("Σημείωση Β");
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft()).toMatchObject({ id: "nB", action_items: [] });
+    };
+
+    afterEach(() => mockGet.mockReset());
+
+    it("A's task doesn't come back into B, and a save of B doesn't carry it", async () => {
+      readsOfA(async () => noteA());
+      const renderer = await undoAThenShowB();
+      expect(notesRepository.reopenActionItem).toHaveBeenCalledWith("a1");
+      await expectBShownAndSavedWithoutTheTask(renderer);
+    });
+
+    it("a failed re-read of A leaves B shown, not stuck loading", async () => {
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      readsOfA(async () => {
+        throw new Error("db busy");
+      });
+      const renderer = await undoAThenShowB();
+      await expectBShownAndSavedWithoutTheTask(renderer);
+      errorSpy.mockRestore();
+    });
+
+    it("a re-read of A without the task leaves B shown, not stuck loading", async () => {
+      readsOfA(async () => noteA([]));
+      const renderer = await undoAThenShowB();
+      await expectBShownAndSavedWithoutTheTask(renderer);
+    });
+  });
+
+  describe("criterion 4: edit during a task delete", () => {
+    function deferredDelete() {
+      let resolve!: (ids: unknown) => void;
+      (notesRepository.deleteActionItem as jest.Mock).mockReturnValueOnce(
+        new Promise((res) => {
+          resolve = res;
+        }),
+      );
+      return { resolve };
+    }
+    const startDelete = (renderer: ReactTestRenderer) =>
+      act(async () => {
+        // TaskRow is memoized, so it's found by its props rather than its type.
+        const [row] = renderer.root.findAll(
+          (node) => node.props.task?.id === "a1" && typeof node.props.onDelete === "function",
+        );
+        void row.props.onDelete(row.props.task);
+      });
+
+    it("disables both edits from the delete until the row is gone, then saves without the task", async () => {
+      mockGet.mockResolvedValue(withTask());
+      const write = deferredDelete();
+      const renderer = await renderScreen();
+
+      await startDelete(renderer);
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toEqual({ disabled: true });
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-transcript");
+      expect(renderedText(renderer)).not.toContain("Αποθήκευση");
+      expect(renderer.root.findAllByProps({ testID: "note-detail-transcript-input" })).toHaveLength(
+        0,
+      );
+
+      await act(async () => write.resolve({ calendarEventId: null, notificationId: null }));
+      await advance(300);
+      expect(renderedText(renderer)).not.toContain("Call the plumber");
+      expect(pressable(renderer, "note-detail-edit").props.accessibilityState).toBeUndefined();
+
+      mockGet.mockResolvedValue(mkNote());
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([]);
+    });
+
+    it("a failed delete enables both edits again, with the task still there", async () => {
+      jest.spyOn(console, "error").mockImplementationOnce(() => {});
+      mockGet.mockResolvedValue(withTask());
+      (notesRepository.deleteActionItem as jest.Mock).mockRejectedValueOnce(new Error("locked"));
+      const renderer = await renderScreen();
+
+      await startDelete(renderer);
+      expect(renderedText(renderer)).toContain("Call the plumber");
+      for (const testID of ["note-detail-edit", "note-detail-transcript"]) {
+        expect(pressable(renderer, testID).props.accessibilityState).toBeUndefined();
+      }
+      await press(renderer, "note-detail-edit");
+      await press(renderer, "note-detail-save");
+      expect(savedDraft().action_items).toEqual([expect.objectContaining({ id: "a1" })]);
+    });
+  });
+});

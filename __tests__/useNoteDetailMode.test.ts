@@ -35,8 +35,10 @@ beforeEach(() => {
 
 async function renderMode(overrides: Partial<Options> = {}) {
   const options: Options = {
+    noteId: NOTE.id,
     note: NOTE,
-    completionRunning: false,
+    taskBusy: false,
+    dropUndo: jest.fn(),
     saveNote: jest.fn(async () => true),
     regenerate: jest.fn(async () => {}),
     ...overrides,
@@ -53,6 +55,11 @@ async function renderMode(overrides: Partial<Options> = {}) {
   activeRenderers.push(renderer);
   return {
     options,
+    // Re-renders with some options changed, as a new route param would.
+    rerender: (changes: Partial<Options>) =>
+      act(async () => {
+        renderer.update(React.createElement(Harness, { ...options, ...changes }));
+      }),
     get result(): Result {
       // Set by the harness on its first render, inside the act above.
       return latest.current as Result;
@@ -121,7 +128,7 @@ describe("useNoteDetailMode", () => {
   });
 
   it("neither edit mode opens while a task is mid-completion", async () => {
-    const hook = await renderMode({ completionRunning: true });
+    const hook = await renderMode({ taskBusy: true });
     await act(async () => hook.result.enterEdit());
     expect(hook.result.mode).toBe("view");
     await act(async () => hook.result.enterTranscript());
@@ -172,6 +179,60 @@ describe("useNoteDetailMode", () => {
 
     expect(hook.result.mode).toBe("transcript");
     expect(hook.result.transcriptDraft).toBe("Να πάρω τον γιατρό μεθαύριο");
+  });
+
+  it("drops the task undo whenever edit or transcript edit opens", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    expect(hook.options.dropUndo).toHaveBeenCalledTimes(1);
+
+    await act(async () => hook.result.cancelEdit());
+    await act(async () => hook.result.enterTranscript());
+    expect(hook.options.dropUndo).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the task undo when a busy task or a missing note stops the edit opening", async () => {
+    const busy = await renderMode({ taskBusy: true });
+    await act(async () => busy.result.enterEdit());
+    await act(async () => busy.result.enterTranscript());
+    expect(busy.options.dropUndo).not.toHaveBeenCalled();
+
+    const empty = await renderMode({ note: null });
+    await act(async () => empty.result.enterEdit());
+    await act(async () => empty.result.enterTranscript());
+    expect(empty.options.dropUndo).not.toHaveBeenCalled();
+  });
+
+  it("another note drops edit mode and its draft", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await act(async () => hook.result.updateDraft((d) => ({ ...d, summary: "Για το Α" })));
+
+    await hook.rerender({ noteId: "n2", note: { ...NOTE, id: "n2" } });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
+
+    await act(async () => hook.result.saveEdit());
+    expect(hook.options.saveNote).not.toHaveBeenCalled();
+  });
+
+  it("another note drops transcript mode and its draft, even before that note loads", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterTranscript());
+    await act(async () => hook.result.setTranscriptDraft("Κείμενο για το Α"));
+
+    await hook.rerender({ noteId: "n2" });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.transcriptDraft).toBe("");
+  });
+
+  it("going back to the first note doesn't bring its old draft back", async () => {
+    const hook = await renderMode();
+    await act(async () => hook.result.enterEdit());
+    await hook.rerender({ noteId: "n2" });
+    await hook.rerender({ noteId: NOTE.id });
+    expect(hook.result.mode).toBe("view");
+    expect(hook.result.draft).toBeNull();
   });
 
   it("does nothing without a note", async () => {
